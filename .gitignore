@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+.env
+.data/
+.tools/
+test-results/
+playwright-report/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+*.log

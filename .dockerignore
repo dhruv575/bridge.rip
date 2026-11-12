@@ -1,0 +1,9 @@
+node_modules
+.tools
+.data
+.env
+.git
+mobile
+release
+test-results
+playwright-report
