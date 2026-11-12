@@ -17,10 +17,13 @@ export const ConnectionError: StoryObj<typeof meta> = {
     onConnect: () => {},
   },
 };
+const photo =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=";
 const groups = [
   {
     id: "1",
     name: "Cosign builders",
+    avatar: photo,
     allowed: true,
     preview: "See you on Thursday.",
   },
@@ -40,6 +43,7 @@ export const Conversation = {
           {
             id: "1",
             sender: "Maya",
+            photos: [{ id: "photo", url: photo, width: 600, height: 400 }],
             body: "Anyone around for demo night on Thursday?",
             timestamp: 1794524400000,
             outgoing: 0,

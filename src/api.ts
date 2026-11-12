@@ -16,6 +16,7 @@ export async function api<T = any>(
 export type Group = {
   id: string;
   name: string;
+  avatar?: string;
   allowed?: boolean;
   preview?: string | null;
   updated?: number | null;
@@ -27,4 +28,5 @@ export type Message = {
   timestamp: number;
   outgoing: number;
   expires: number | null;
+  photos?: { id: string; url: string; width: number; height: number }[];
 };

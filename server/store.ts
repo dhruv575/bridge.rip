@@ -25,6 +25,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS selected_groups(user_id TEXT NOT NULL,group_id TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(user_id,group_id));
       CREATE TABLE IF NOT EXISTS memberships(user_id TEXT,group_id TEXT,name TEXT,PRIMARY KEY(user_id,group_id));
       CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,group_id TEXT NOT NULL,sender TEXT NOT NULL,body TEXT NOT NULL,timestamp INTEGER NOT NULL,outgoing INTEGER NOT NULL,expires INTEGER);
+      CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,data BLOB NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS photo_message ON photos(message_id);
       CREATE INDEX IF NOT EXISTS message_room ON messages(user_id,group_id,timestamp);
       CREATE TABLE IF NOT EXISTS deleted_messages(id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sends(user_id TEXT,request_id TEXT,body_hash TEXT,state TEXT,timestamp INTEGER,PRIMARY KEY(user_id,request_id));`);

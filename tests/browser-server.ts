@@ -1,3 +1,10 @@
+import sharp from "sharp";
+import { digest } from "../server/store.ts";
+const fixturePhoto = await sharp({
+  create: { width: 600, height: 400, channels: 3, background: "#668eae" },
+})
+  .png()
+  .toBuffer();
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +16,8 @@ const { app, store } = await createApp({
   signal: {
     close() {},
     async call(user, method) {
+      if (method === "getAvatar")
+        return { data: fixturePhoto.toString("base64") };
       if (method === "startLink")
         return {
           deviceLinkUri: "sgnl://linkdevice?uuid=browser-fixture&pub_key=test",
@@ -44,6 +53,20 @@ const { app, store } = await createApp({
                 samples[i][2],
               );
         }
+        if (
+          store.db
+            .prepare("SELECT 1 FROM messages WHERE id=?")
+            .get(user + "-sample-0")
+        )
+          store.db
+            .prepare("INSERT OR IGNORE INTO photos VALUES(?,?,?,?,?)")
+            .run(
+              digest(user + "-photo"),
+              user + "-sample-0",
+              fixturePhoto,
+              600,
+              400,
+            );
         return [
           { id: "builders", name: "Cosign builders", isMember: true },
           { id: "sf", name: "San Francisco", isMember: true },

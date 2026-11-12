@@ -3,6 +3,7 @@ import {
   Alert,
   AppState,
   Image,
+  Modal,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -26,6 +27,7 @@ const SERVER =
 type Group = {
   id: string;
   name: string;
+  avatar?: string;
   allowed?: boolean;
   preview?: string;
   updated?: number;
@@ -37,12 +39,28 @@ type Message = {
   timestamp: number;
   outgoing: number;
   expires: number | null;
+  photos?: { id: string; url: string; width: number; height: number }[];
 };
 type Me = {
   linked: boolean;
   link?: { status: string; qr?: string; error?: string };
 };
-function GroupIcon() {
+function GroupIcon({ src, token }: { src?: string; token: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (src && !failed)
+    return (
+      <Image
+        accessibilityLabel="Group picture"
+        source={{
+          uri: SERVER + src,
+          headers: { Authorization: "Bearer " + token },
+          cache: "reload",
+        }}
+        style={[s.groupIcon, { overflow: "hidden" }]}
+        onError={() => setFailed(true)}
+      />
+    );
   return (
     <View style={s.groupIcon}>
       <Svg
@@ -56,6 +74,71 @@ function GroupIcon() {
       >
         <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0" />
       </Svg>
+    </View>
+  );
+}
+function NativePhotos({
+  photos,
+  token,
+}: {
+  photos: NonNullable<Message["photos"]>;
+  token: string;
+}) {
+  const [opened, setOpened] = useState<string | null>(null),
+    [failed, setFailed] = useState<Set<string>>(new Set());
+  const selected = photos.find((p) => p.id === opened);
+  const source = (url: string) => ({
+    uri: SERVER + url,
+    headers: { Authorization: "Bearer " + token },
+    cache: "reload" as const,
+  });
+  return (
+    <View style={{ gap: 8, marginVertical: 8 }}>
+      {photos.map((p) => (
+        <Button
+          key={p.id}
+          quiet
+          title="Open photo"
+          disabled={failed.has(p.id)}
+          onPress={() => setOpened(p.id)}
+        >
+          {failed.has(p.id) ? (
+            <Body>Photo unavailable</Body>
+          ) : (
+            <Image
+              accessibilityLabel="Photo shared in chat"
+              source={source(p.url)}
+              style={{
+                width: 250,
+                maxWidth: "100%",
+                aspectRatio: p.width / p.height,
+                borderRadius: 8,
+              }}
+              resizeMode="contain"
+              onError={() => setFailed((v) => new Set([...v, p.id]))}
+            />
+          )}
+        </Button>
+      ))}
+      <Modal
+        visible={!!selected}
+        onRequestClose={() => setOpened(null)}
+        animationType="none"
+      >
+        <SafeAreaView style={s.safe}>
+          <View style={{ padding: 16 }}>
+            <Button quiet title="Close photo" onPress={() => setOpened(null)} />
+          </View>
+          {selected && (
+            <Image
+              accessibilityLabel="Full-size chat photo"
+              source={source(selected.url)}
+              style={{ flex: 1, width: "100%" }}
+              resizeMode="contain"
+            />
+          )}
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }
@@ -344,9 +427,11 @@ function Screen() {
               {privacy && (
                 <Body style={s.note}>
                   Connecting lets this server act as a linked Signal device and
-                  decrypt incoming messages. Only text from your selected chats
-                  is saved. Each device keeps a private session. Revoke access
-                  in Signal’s Linked devices settings.
+                  decrypt incoming messages. Text and supported photos from
+                  selected chats are saved. Signal temporarily downloads
+                  attachments before filtering; other attachments are deleted
+                  after processing. Each device keeps a private session. Revoke
+                  access in Signal’s Linked devices settings.
                 </Body>
               )}
             </View>
@@ -398,7 +483,7 @@ function Screen() {
                     }
                     style={s.chatRow}
                   >
-                    <GroupIcon />
+                    <GroupIcon src={g.avatar} token={token} />
                     <Body style={s.rowTitle}>{g.name}</Body>
                     <View style={[s.check, selected.has(g.id) && s.checked]}>
                       {selected.has(g.id) && <Body style={s.checkMark}>✓</Body>}
@@ -466,7 +551,7 @@ function Screen() {
                     }}
                     style={s.chatRow}
                   >
-                    <GroupIcon />
+                    <GroupIcon src={g.avatar} token={token} />
                     <View style={s.rowCopy}>
                       <Body style={s.rowTitle}>{g.name}</Body>
                       <Body numberOfLines={1} style={s.preview}>
@@ -544,6 +629,9 @@ function Screen() {
                       {m.expires ? " · Disappearing" : ""}
                     </Body>
                   </View>
+                  {m.photos?.length ? (
+                    <NativePhotos photos={m.photos} token={token} />
+                  ) : null}
                   <Body selectable style={s.messageText}>
                     {m.body}
                   </Body>

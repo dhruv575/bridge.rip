@@ -1,3 +1,4 @@
+import { GroupPicture, Photos } from "./Media";
 import { Button } from "@cosign/ui/Button";
 import { CheckboxField, TextAreaField, TextField } from "@cosign/ui/Field";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
@@ -70,9 +71,10 @@ export function ConnectView({
           <summary>How your messages are handled</summary>
           <p>
             Connecting lets this server act as a linked Signal device and
-            decrypt incoming messages. Only text from the chats you select is
-            saved in your inbox. Other messages are discarded by the app; Signal
-            account metadata remains on the server.
+            decrypt incoming messages. Text and supported photos from your
+            selected chats are saved. Signal temporarily downloads attachments
+            before filtering; other attachments are deleted after processing.
+            Signal account metadata remains on the server.
           </p>
           <p>
             Each device keeps a private session. You can revoke the bridge in
@@ -125,9 +127,7 @@ export function ChooseChats({
             .filter((g) => g.name.toLowerCase().includes(query.toLowerCase()))
             .map((g) => (
               <div key={g.id} className="chat-choice">
-                <span className="group-icon">
-                  <Icon name="group" />
-                </span>
+                <GroupPicture src={g.avatar} />
                 <CheckboxField
                   label={g.name}
                   appearance="plain"
@@ -259,9 +259,7 @@ export function InboxView({
                   setMobileDetail(true);
                 }}
               >
-                <span className="group-icon">
-                  <Icon name="group" />
-                </span>
+                <GroupPicture src={g.avatar} />
                 <span className="conversation-copy">
                   <span className="conversation-title">{g.name}</span>
                   <span className="conversation-preview">
@@ -300,9 +298,7 @@ export function InboxView({
               >
                 <Icon name="back" />
               </Button>
-              <span className="group-icon small">
-                <Icon name="group" />
-              </span>
+              <GroupPicture src={group.avatar} small />
               <h2>{group.name}</h2>
               <Button
                 variant="quietMutedSurface"
@@ -315,6 +311,10 @@ export function InboxView({
             </header>
             <div
               className="message-list"
+              onLoadCapture={() => {
+                const el = scroll.current;
+                if (el && nearBottom.current) el.scrollTop = el.scrollHeight;
+              }}
               ref={scroll}
               onScroll={() => {
                 const el = scroll.current;
@@ -355,7 +355,12 @@ export function InboxView({
                           </time>
                           {m.expires && <span>Disappearing</span>}
                         </div>
-                        <p>{m.body}</p>
+                        {m.photos?.length ? <Photos photos={m.photos} /> : null}
+                        {m.body ? (
+                          <p>{m.body}</p>
+                        ) : !m.photos?.length ? (
+                          <p>Photo unavailable</p>
+                        ) : null}
                       </div>
                     </article>
                   </div>

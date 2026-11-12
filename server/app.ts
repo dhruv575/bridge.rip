@@ -9,6 +9,12 @@ import QRCode from "qrcode";
 import { Store, digest, type User } from "./store.ts";
 import { Signal, type SignalPort } from "./signal.ts";
 import { ingest } from "./ingest.ts";
+import {
+  receiveMedia,
+  normalizePhoto,
+  sweepSpool,
+  MAX_PHOTO_BYTES,
+} from "./media.ts";
 import { parseGroups } from "./groups.ts";
 
 declare module "fastify" {
@@ -24,9 +30,17 @@ export async function createApp(options: {
 }) {
   const store = new Store(options.dir);
   let closing = false;
-  const signal =
-    options.signal ??
-    new Signal(options.dir, (user, event) => ingest(store, user, event));
+  const mediaTasks = new Map<string, Promise<void>>();
+  const receive = (user: string, event: any) => {
+    const task = (mediaTasks.get(user) ?? Promise.resolve())
+      .then(() => receiveMedia(store, user, event))
+      .catch(() => {});
+    mediaTasks.set(user, task);
+    void task.finally(() => {
+      if (mediaTasks.get(user) === task) mediaTasks.delete(user);
+    });
+  };
+  const signal = options.signal ?? new Signal(options.dir, receive);
   const app = Fastify({ logger: false, bodyLimit: 32000, trustProxy: false });
   const origin =
     options.origin ?? process.env.PUBLIC_ORIGIN ?? "http://localhost:4310";
@@ -213,11 +227,16 @@ export async function createApp(options: {
       .prepare(
         "SELECT m.group_id AS id,m.name,(SELECT body FROM messages WHERE user_id=m.user_id AND group_id=m.group_id AND (expires IS NULL OR expires>strftime('%s','now')*1000) ORDER BY timestamp DESC LIMIT 1) AS preview,(SELECT MAX(timestamp) FROM messages WHERE user_id=m.user_id AND group_id=m.group_id) AS updated FROM memberships m WHERE m.user_id=? ORDER BY updated DESC,m.name",
       )
-      .all(req.user.id);
+      .all(req.user.id)
+      .map((g) => ({
+        ...g,
+        avatar: "/api/groups/avatar?group=" + encodeURIComponent(String(g.id)),
+      }));
   });
   app.get("/api/groups/available", async (req) => {
     const groups = await refresh(req.user);
     return groups.map((g) => ({
+      avatar: "/api/groups/avatar?group=" + encodeURIComponent(g.id),
       id: g.id,
       name: g.name,
       allowed: !!store.db
@@ -269,7 +288,86 @@ export async function createApp(options: {
       .prepare(
         "SELECT id,sender,body,timestamp,outgoing,expires FROM (SELECT * FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC LIMIT 200) ORDER BY timestamp",
       )
-      .all(req.user.id, group);
+      .all(req.user.id, group)
+      .map((m) => ({
+        ...m,
+        photos: store.db
+          .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
+          .all(m.id as string)
+          .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
+      }));
+  });
+  const avatarRefresh = new Map<string, number>();
+  app.get("/api/groups/avatar", async (req, reply) => {
+    const { group } = z.object({ group: groupId }).parse(req.query);
+    const groups = await refresh(req.user);
+    if (!groups.some((g) => g.id === group))
+      return fail(403, "This group is not available");
+    try {
+      const key = `${req.user.id}:${group}`;
+      if (Date.now() - (avatarRefresh.get(key) ?? 0) > 300000) {
+        // In signal-cli 0.14.10 the filtered listGroups command refreshes the
+        // group from Signal, including an avatar skipped during initial sync.
+        // The unfiltered command only reads the existing local group cache.
+        const current = parseGroups(
+          await signal.call(req.user.id, "listGroups", {
+            account: req.user.account,
+            groupId: [group],
+          }),
+        );
+        if (
+          !current.some(
+            (g) =>
+              g.id === group && g.isMember && !g.isBlocked && !g.isTerminated,
+          )
+        )
+          return reply.code(403).send({ error: "This group is not available" });
+        avatarRefresh.set(key, Date.now());
+      }
+      const result = await signal.call(req.user.id, "getAvatar", {
+        account: req.user.account,
+        groupId: group,
+      });
+      if (
+        typeof result?.data !== "string" ||
+        result.data.length > MAX_PHOTO_BYTES * 1.4
+      )
+        return reply.code(404).send({ error: "No group picture" });
+      const photo = await normalizePhoto(Buffer.from(result.data, "base64"));
+      if (
+        !store.session(
+          req.headers.authorization?.slice(7) ?? req.cookies.session ?? "",
+        )
+      )
+        return reply.code(401).send({ error: "Session ended" });
+      reply.header("Cross-Origin-Resource-Policy", "same-origin");
+      return reply.type("image/webp").send(photo.data);
+    } catch {
+      return reply.code(404).send({ error: "No group picture" });
+    }
+  });
+  app.get("/api/photos/:id", async (req, reply) => {
+    const { id } = z
+      .object({ id: z.string().regex(/^[a-f0-9]{64}$/) })
+      .parse(req.params);
+    const owner = store.db
+      .prepare(
+        "SELECT m.group_id FROM photos p JOIN messages m ON m.id=p.message_id WHERE p.id=? AND m.user_id=?",
+      )
+      .get(id, req.user.id);
+    if (!owner) return fail(404, "Photo unavailable");
+    await refresh(req.user);
+    store.prune();
+    if (!store.permitted(req.user.id, String(owner.group_id)))
+      return fail(404, "Photo unavailable");
+    const photo = store.db
+      .prepare(
+        "SELECT p.data FROM photos p JOIN messages m ON m.id=p.message_id WHERE p.id=? AND m.user_id=?",
+      )
+      .get(id, req.user.id);
+    if (!photo) return fail(404, "Photo unavailable");
+    reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    return reply.type("image/webp").send(Buffer.from(photo.data as Uint8Array));
   });
   app.post("/api/messages", async (req) => {
     const input = z
@@ -336,6 +434,12 @@ export async function createApp(options: {
   });
   if (existsSync(resolve("dist")))
     await app.register(staticFiles, { root: resolve("dist") });
+  void sweepSpool(options.dir).catch(() => {});
+  const sweep = setInterval(
+    () => void sweepSpool(options.dir).catch(() => {}),
+    60000,
+  );
+  sweep.unref();
   const interval = setInterval(() => store.prune(), 1000);
   interval.unref();
   const maintain = setInterval(() => {
@@ -353,9 +457,11 @@ export async function createApp(options: {
   maintain.unref();
   app.addHook("onClose", async () => {
     closing = true;
+    clearInterval(sweep);
     clearInterval(interval);
     clearInterval(maintain);
     signal.close();
+    await Promise.allSettled(mediaTasks.values());
     store.db.close();
   });
   return { app, store, signal };

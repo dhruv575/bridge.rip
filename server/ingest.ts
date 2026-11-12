@@ -29,11 +29,18 @@ export function ingest(store: Store, user: string, event: any) {
       .run(user, group, sender, message.remoteDelete.timestamp);
     return;
   }
-  // Never retain view-once content or attachment pointers. This release is text-only.
+  // View-once content is never retained, even when it includes a caption.
   if (
     message.viewOnce ||
-    typeof message.message !== "string" ||
-    !message.message
+    (!message.message &&
+      !(
+        Array.isArray(message.attachments) &&
+        message.attachments.some((a: any) =>
+          ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+            a.contentType,
+          ),
+        )
+      ))
   )
     return;
   const seconds = Math.max(0, Number(message.expiresInSeconds) || 0);
@@ -50,9 +57,13 @@ export function ingest(store: Store, user: string, event: any) {
       user,
       group,
       sender,
-      message.message.slice(0, 20000),
+      (typeof message.message === "string" ? message.message : "").slice(
+        0,
+        20000,
+      ),
       timestamp,
       +!!sent,
       expires,
     );
+  return id;
 }

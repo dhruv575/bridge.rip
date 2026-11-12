@@ -45,8 +45,6 @@ export class Signal implements SignalPort {
       "--config",
       dir,
       "jsonRpc",
-      "--ignore-attachments",
-      "--ignore-avatars",
       "--ignore-stickers",
       "--ignore-stories",
     ];

@@ -26,3 +26,17 @@ iOS export is not an iPhone runtime test or signed IPA. macOS packaging, signing
 Deployment `18fac5a2-9c91-43dd-bc3c-0d1764245bc4` reached SUCCESS. Before the fix, the existing linked Chrome session returned HTTP 400 on both group endpoints. After accepting null/missing group titles (including nonmember records), the same session returned HTTP 200 and discovered 67 groups. Playwright MCP Extension verified that the selection screen renders 16 Cosign search matches with zero visible errors. No selections changed and no messages sent.
 
 Production build and all six backend tests passed. Regression coverage includes absent group titles and outgoing expiration using signal-cli's actual `messageExpirationTime` field. Terminated groups are excluded from selection and membership access.
+
+## Private photo support
+
+- Seven backend tests passed, including photo-only messages, image decoding, cross-user and anonymous access denial, view-once/unselected/DM cleanup, remote deletion, expiration, deselection, and path traversal rejection.
+- Browser interaction test passed with group pictures, inline photos, full-size viewer, Escape dismissal, existing messaging and mobile navigation. Desktop and mobile screenshots were inspected.
+- Web production build and Storybook build passed. Native typecheck and iOS export passed for the media implementation; the subsequent native change only clarifies privacy copy.
+- Image handling follows signal-cli 0.14.10 `GetAvatarCommand`, `JsonAttachment`, `AttachmentStore`, `PathConfig`, and `MessageEnvelope` source contracts. Actual attachment IDs are local filenames, not external URLs. No Signal attachment paths or keys reach clients.
+- Private media stays off the public CDN. Group identity uses a distinct group icon/photo composition with Cosign tokens, because the canonical Avatar represents people/companies. Photo actions reuse the canonical Button on web and native; the stories render the actual photo components.
+
+Real inbound photo delivery still requires a newly received photo in a selected group. No historical import or photo sending was implemented. Native device behavior remains unverified on this Windows machine.
+
+Live linked-session verification: authenticated Signal group-picture endpoints returned real WebP images; Playwright MCP Extension confirmed nine decoded group pictures in the Cosign-filtered selection screen. Groups without pictures retain the fallback. Existing links fetch skipped avatars using signal-cli's filtered `listGroups` read, which refreshes the group/avatar cache without group changes or chat messages. Small group thumbnails load eagerly after Chrome deferred their lazy requests. No real chat photo was sent during validation.
+
+Final media deployment `63a14976-755d-47b3-a7da-6f8f0f99cc7d` reached SUCCESS. The unmodified live page, after reload, rendered nine eager group pictures among 16 Cosign chat choices in the Playwright MCP Extension session.

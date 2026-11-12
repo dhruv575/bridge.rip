@@ -23,6 +23,19 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await page.getByRole("checkbox", { name: "Design & product" }).check();
   await page.screenshot({ path: "test-results/choose-desktop.png" });
   await page.getByRole("button", { name: "Open inbox" }).click();
+  await expect(page.getByAltText("Photo shared in chat")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .getByAltText("Photo shared in chat")
+        .evaluate((el: HTMLImageElement) => el.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Open photo", exact: true }).click();
+  await expect(page.getByAltText("Full-size chat photo")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByAltText("Full-size chat photo")).toHaveCount(0);
+
   await expect(
     page.getByRole("heading", { name: "Cosign builders" }),
   ).toBeVisible();
