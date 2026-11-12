@@ -29,7 +29,7 @@ For frontend development use `npm run dev:api` plus `npm run dev`, with `PUBLIC_
 
 ## Railway
 
-Deploy the root Dockerfile as one service, one replica, with a persistent volume at `/data`. Set `DATA_DIR=/data`, `HOST=0.0.0.0`, `PORT=4310`, and `PUBLIC_ORIGIN` to the exact HTTPS service origin. Health endpoint: `/api/health` (application readiness, not proof that every Signal worker is connected).
+Deploy the root Dockerfile as one service, one replica, in **US West / California (`us-west2`)**, with a persistent volume at `/data`. Keep this region explicitly configured on the service; do not inherit the workspace region. Set `DATA_DIR=/data`, `HOST=0.0.0.0`, `PORT=4310`, and `PUBLIC_ORIGIN` to the exact HTTPS service origin. Health endpoint: `/api/health` (application readiness, not proof that every Signal worker is connected).
 
 The initial pilot uses SQLite on the same persistent volume as the Signal keys, keeping operations simple. This intentionally differs from the proposed Postgres option. Do not horizontally replicate it. A larger deployment needs Postgres and durable per-account worker ownership; one JVM per linked account has meaningful memory cost. Pin and regularly update signal-cli; unofficial clients can break as Signal changes.
 

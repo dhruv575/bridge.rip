@@ -40,3 +40,8 @@ Real inbound photo delivery still requires a newly received photo in a selected 
 Live linked-session verification: authenticated Signal group-picture endpoints returned real WebP images; Playwright MCP Extension confirmed nine decoded group pictures in the Cosign-filtered selection screen. Groups without pictures retain the fallback. Existing links fetch skipped avatars using signal-cli's filtered `listGroups` read, which refreshes the group/avatar cache without group changes or chat messages. Small group thumbnails load eagerly after Chrome deferred their lazy requests. No real chat photo was sent during validation.
 
 Final media deployment `63a14976-755d-47b3-a7da-6f8f0f99cc7d` reached SUCCESS. The unmodified live page, after reload, rendered nine eager group pictures among 16 Cosign chat choices in the Playwright MCP Extension session.
+
+## US West migration
+
+The service and existing `/data` volume moved from Europe to `us-west2` (California). Deployment `432f2eff-7230-4db2-b8bc-1a5d8a2dceac` reached SUCCESS. The live health endpoint returned HTTP 200 with `X-Railway-Upstream-Zone: railway/us-west2`. The public URL is unchanged.
+Post-migration checks through the existing Playwright extension session returned HTTP 200, linked=true, and all 67 discoverable groups; no relinking was required.
