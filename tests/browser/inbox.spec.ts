@@ -1,25 +1,55 @@
 import { test, expect } from "@playwright/test";
-test("login, approved inbox, compose, and logout", async ({ page }) => {
+test("passwordless linking, private chat selection, messaging and mobile back navigation", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Your people. One quiet place." }),
+    page.getByRole("heading", { name: "Connect Signal" }),
   ).toBeVisible();
-  await page.getByLabel("Username").fill("reviewer");
-  await page.getByLabel("Password").fill("browser-test-password");
-  await page.getByRole("button", { name: "Enter your space" }).click();
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/connect-desktop.png" });
+  await page
+    .getByRole("button", { name: "Connect Signal", exact: true })
+    .click();
+  await expect(page.getByAltText("Signal linking QR code")).toBeVisible();
+  await page.screenshot({ path: "test-results/qr-desktop.png" });
+  await expect(
+    page.getByRole("heading", { name: "Choose your chats" }),
+  ).toBeVisible({ timeout: 15000 });
+  await page.getByRole("checkbox", { name: "Cosign builders" }).check();
+  await page.getByRole("checkbox", { name: "San Francisco" }).check();
+  await page.getByRole("checkbox", { name: "Design & product" }).check();
+  await page.screenshot({ path: "test-results/choose-desktop.png" });
+  await page.getByRole("button", { name: "Open inbox" }).click();
   await expect(
     page.getByRole("heading", { name: "Cosign builders" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Family/ })).toHaveCount(0);
   await page
     .getByRole("textbox", { name: "Message", exact: true })
-    .fill("Hello from the browser test");
-  await page.getByRole("button", { name: "Send ↗" }).click();
-  await expect(page.getByText("Hello from the browser test")).toBeVisible();
-  await page.screenshot({
-    path: "test-results/inbox-desktop.png",
-    fullPage: true,
-  });
+    .fill("I’ll bring the updated designs.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    page.getByRole("log").getByText("I’ll bring the updated designs."),
+  ).toBeVisible();
+  await page.screenshot({ path: "test-results/inbox-desktop.png" });
+  await page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("A draft to keep");
+  await page.getByRole("button", { name: /San Francisco No messages/ }).click();
+  await page.getByRole("button", { name: /Cosign builders/ }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toHaveValue("A draft to keep");
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Back to chats" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Chats", exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: "test-results/inbox-mobile-list.png" });
+  await page.getByRole("button", { name: /Cosign builders/ }).click();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeVisible();
@@ -28,10 +58,11 @@ test("login, approved inbox, compose, and logout", async ({ page }) => {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({
-    path: "test-results/inbox-mobile.png",
-    fullPage: true,
-  });
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.screenshot({ path: "test-results/inbox-mobile.png" });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "End session" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Connect Signal" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });

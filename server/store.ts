@@ -1,13 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  randomBytes,
-  randomUUID,
-  scryptSync,
-  timingSafeEqual,
-  createHash,
-} from "node:crypto";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
 
 export const digest = (v: string) =>
   createHash("sha256").update(v).digest("hex");
@@ -28,42 +22,28 @@ export class Store {
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE NOT NULL,password TEXT NOT NULL,account TEXT,admin INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS allowed_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS selected_groups(user_id TEXT NOT NULL,group_id TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(user_id,group_id));
       CREATE TABLE IF NOT EXISTS memberships(user_id TEXT,group_id TEXT,name TEXT,PRIMARY KEY(user_id,group_id));
       CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,group_id TEXT NOT NULL,sender TEXT NOT NULL,body TEXT NOT NULL,timestamp INTEGER NOT NULL,outgoing INTEGER NOT NULL,expires INTEGER);
       CREATE INDEX IF NOT EXISTS message_room ON messages(user_id,group_id,timestamp);
       CREATE TABLE IF NOT EXISTS deleted_messages(id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sends(user_id TEXT,request_id TEXT,body_hash TEXT,state TEXT,timestamp INTEGER,PRIMARY KEY(user_id,request_id));`);
+    if (this.db.prepare("PRAGMA user_version").get()?.user_version === 0) {
+      this.db.exec(
+        `INSERT OR IGNORE INTO selected_groups SELECT m.user_id,a.id,a.name FROM memberships m JOIN allowed_groups a ON a.id=m.group_id; PRAGMA user_version=1;`,
+      );
+    }
   }
-  addUser(name: string, password: string, admin = false) {
-    const salt = randomBytes(16).toString("hex");
+  addDevice() {
     const id = randomUUID();
     this.db
-      .prepare("INSERT INTO users VALUES(?,?,?,NULL,?)")
-      .run(
-        id,
-        name,
-        `${salt}:${scryptSync(password, salt, 64).toString("hex")}`,
-        +admin,
-      );
+      .prepare("INSERT INTO users VALUES(?,?,?,NULL,0)")
+      .run(id, "device-" + id, "disabled");
     return id;
-  }
-  authenticate(name: string, password: string) {
-    const user = this.db
-      .prepare("SELECT * FROM users WHERE name=?")
-      .get(name) as User | undefined;
-    const [salt, hash] = (
-      user?.password ?? `${"0".repeat(32)}:${"0".repeat(128)}`
-    ).split(":");
-    const valid = timingSafeEqual(
-      scryptSync(password, salt, 64),
-      Buffer.from(hash, "hex"),
-    );
-    return valid ? user : undefined;
   }
   user(id: string) {
     return this.db.prepare("SELECT * FROM users WHERE id=?").get(id) as
-      | User
-      | undefined;
+      User | undefined;
   }
   session(token: string) {
     return this.db
@@ -76,13 +56,13 @@ export class Store {
     const token = randomBytes(32).toString("base64url");
     this.db
       .prepare("INSERT INTO sessions VALUES(?,?,?)")
-      .run(digest(token), user, Date.now() + 7 * 86400000);
+      .run(digest(token), user, Date.now() + 30 * 86400000);
     return token;
   }
   permitted(user: string, group: string) {
     return !!this.db
       .prepare(
-        "SELECT 1 FROM memberships m JOIN allowed_groups a ON a.id=m.group_id WHERE m.user_id=? AND m.group_id=?",
+        "SELECT 1 FROM memberships m JOIN selected_groups a ON a.group_id=m.group_id AND a.user_id=m.user_id WHERE m.user_id=? AND m.group_id=?",
       )
       .get(user, group);
   }

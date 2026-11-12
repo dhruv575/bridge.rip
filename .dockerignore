@@ -7,3 +7,5 @@ mobile
 release
 test-results
 playwright-report
+
+storybook-static/

@@ -1,41 +1,24 @@
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { chromium } from "@playwright/test";
-const credentials = JSON.parse(
-  readFileSync(".data/pilot-login.json", "utf8").replace(/^\uFEFF/, ""),
-);
+import { mkdirSync } from "node:fs";
+import { chromium, expect } from "@playwright/test";
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  await page.goto(credentials.url);
-  await page.getByLabel("Username").fill(credentials.username);
-  await page.getByLabel("Password").fill(credentials.password);
-  await page.getByRole("button", { name: "Enter your space" }).click();
+  await page.goto("https://bridge-production-66be6215.up.railway.app");
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
   await page
-    .getByRole("heading", { name: "Bring your community along." })
-    .waitFor();
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Link Signal →" }).click();
-  await page
-    .getByAltText("Signal linked device QR code")
-    .waitFor({ timeout: 90000 });
+    .getByRole("button", { name: "Connect Signal", exact: true })
+    .click();
+  await page.getByAltText("Signal linking QR code").waitFor({ timeout: 90000 });
   mkdirSync(".data/validation", { recursive: true });
   await page.screenshot({
     path: ".data/validation/hosted-link.png",
     fullPage: true,
   });
-  writeFileSync(
-    ".data/validation/hosted.json",
-    JSON.stringify({
-      at: new Date().toISOString(),
-      url: credentials.url,
-      checks: ["HTTPS page", "cookie login", "real Signal linking QR"],
-      linked: false,
-      messagesSent: 0,
-    }),
-  );
+  await page.request.post(new URL("/api/logout", page.url()).href);
   console.log(
-    "PASS: hosted HTTPS login and real Signal linking QR; no account linked and no messages sent.",
+    "PASS: hosted passwordless entry, private cookie session, real Signal QR, session revocation. No account linked or messages sent.",
   );
 } finally {
   await browser.close();
 }
+

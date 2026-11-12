@@ -1,0 +1,119 @@
+/**
+ * Cosign semantic design tokens.
+ *
+ * Components should consume these roles instead of raw colors. The numbered
+ * neutral scale is available for diagrams and one-off evidence graphics; UI
+ * surfaces should prefer the semantic aliases below it.
+ */
+:root {
+  color-scheme: light;
+
+  --cosign-neutral-0: #ffffff;
+  --cosign-neutral-50: #fafafa;
+  --cosign-neutral-100: #f5f5f5;
+  --cosign-neutral-200: #e5e5e5;
+  --cosign-neutral-300: #d4d4d4;
+  --cosign-neutral-400: #a3a3a3;
+  --cosign-neutral-500: #737373;
+  --cosign-neutral-600: #525252;
+  --cosign-neutral-700: #404040;
+  --cosign-neutral-800: #262626;
+  --cosign-neutral-900: #171717;
+  --cosign-neutral-950: #0a0a0a;
+
+  --cosign-blue-50: #eff6ff;
+  --cosign-blue-100: #dbeafe;
+  --cosign-blue-600: #2563eb;
+  --cosign-blue-700: #1d4ed8;
+
+  --cosign-green-50: #ecfdf5;
+  --cosign-green-700: #047857;
+  --cosign-amber-50: #fffbeb;
+  --cosign-amber-700: #b45309;
+  --cosign-yellow-400: #facc15;
+  --cosign-red-50: #fef2f2;
+  --cosign-red-700: #b91c1c;
+  --cosign-pink-600: #db2777;
+  --cosign-pink-700: #be185d;
+
+  --background: var(--cosign-neutral-0);
+  --chart-canvas: #f5f6f8;
+  --chart-panel: #e9ecf1;
+  --chart-ink: #20252e;
+  --chart-line: #d9dee6;
+  --foreground: var(--cosign-neutral-900);
+  --muted: var(--cosign-neutral-500);
+  --muted-strong: var(--cosign-neutral-600);
+  --line: var(--cosign-neutral-200);
+  --line-strong: var(--cosign-neutral-300);
+  --line-subtle: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --control-outline: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --surface: var(--cosign-neutral-100);
+  --surface-subtle: var(--cosign-neutral-50);
+  --profile-box-background: #f8f9fa;
+  --accent: var(--cosign-blue-600);
+  --accent-hover: var(--cosign-blue-700);
+  --accent-subtle: var(--cosign-blue-50);
+  --accent-line: var(--cosign-blue-100);
+  --success: var(--cosign-green-700);
+  --success-subtle: var(--cosign-green-50);
+  --warning: var(--cosign-amber-700);
+  --warning-subtle: var(--cosign-amber-50);
+  --warning-indicator: var(--cosign-yellow-400);
+  --danger: var(--cosign-red-700);
+  --danger-subtle: var(--cosign-red-50);
+  --admin: var(--cosign-pink-600);
+  --admin-hover: var(--cosign-pink-700);
+  --admin-foreground: #ffffff;
+  --image-outline: oklch(0 0 0 / 0.1);
+
+  --cosign-radius-small: 4px;
+  --cosign-radius: 8px;
+  --cosign-content: 70rem;
+  --cosign-reading: 42rem;
+  --shadow-popover: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 10%);
+  --shadow-dialog: 0 2px 8px rgb(0 0 0 / 8%), 0 24px 64px rgb(0 0 0 / 14%);
+
+  --cosign-space-1: 0.25rem;
+  --cosign-space-2: 0.5rem;
+  --cosign-space-3: 0.75rem;
+  --cosign-space-4: 1rem;
+  --cosign-space-5: 1.25rem;
+  --cosign-space-6: 1.5rem;
+  --cosign-space-8: 2rem;
+  --cosign-space-10: 2.5rem;
+  --cosign-space-12: 3rem;
+  --cosign-space-16: 4rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --chart-canvas: #1c2027;
+  --chart-panel: #272d36;
+  --chart-ink: #edf0f5;
+  --chart-line: #373f4b;
+
+  --background: #16181b;
+  --foreground: #f2f2f0;
+  --muted: var(--cosign-neutral-400);
+  --muted-strong: var(--cosign-neutral-300);
+  --line: #2b2e33;
+  --line-strong: #3a3e44;
+  --surface: #202328;
+  --surface-subtle: #1b1e22;
+  --profile-box-background: #0f1216;
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-subtle: #172554;
+  --accent-line: #1e40af;
+  --success: #34d399;
+  --success-subtle: #052e16;
+  --warning: #fbbf24;
+  --warning-subtle: #422006;
+  --danger: #f87171;
+  --danger-subtle: #450a0a;
+  --admin: #f472b6;
+  --admin-hover: #f9a8d4;
+  --admin-foreground: #171717;
+  --image-outline: oklch(1 0 0 / 0.1);
+}

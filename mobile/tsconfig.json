@@ -1,1 +1,1 @@
-{ "extends": "expo/tsconfig.base", "compilerOptions": { "strict": true } }
+{"extends":"expo/tsconfig.base","compilerOptions":{"strict":true,"paths":{"react":["./node_modules/@types/react"],"react/jsx-runtime":["./node_modules/@types/react/jsx-runtime"],"react-native":["./node_modules/react-native"],"react-native-svg":["./node_modules/react-native-svg"]}}}

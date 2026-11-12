@@ -8,21 +8,54 @@ const { app, store } = await createApp({
   origin: "http://localhost:4312",
   signal: {
     close() {},
-    async call(_u, m) {
-      if (m === "listGroups")
-        return [{ id: "test-group", name: "Cosign builders", isMember: true }];
-      if (m === "send") return { timestamp: Date.now() };
+    async call(user, method) {
+      if (method === "startLink")
+        return {
+          deviceLinkUri: "sgnl://linkdevice?uuid=browser-fixture&pub_key=test",
+        };
+      if (method === "finishLink") {
+        await new Promise((r) => setTimeout(r, 3000));
+        return { number: "+10000000000" };
+      }
+      if (method === "listGroups") {
+        if (
+          store.db
+            .prepare("SELECT 1 FROM selected_groups WHERE user_id=?")
+            .get(user)
+        ) {
+          const samples = [
+            ["Maya", "Anyone around for the demo night on Thursday?", 0],
+            ["Alex", "I’ll be there. Bringing the new prototype.", 0],
+            ["You", "Count me in. See you at 6.", 1],
+            ["Maya", "Perfect. I’ll share the location here tomorrow.", 0],
+          ];
+          for (let i = 0; i < samples.length; i++)
+            store.db
+              .prepare(
+                "INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?,?,NULL)",
+              )
+              .run(
+                user + "-sample-" + i,
+                user,
+                "builders",
+                samples[i][0],
+                samples[i][1],
+                Date.now() - 3600000 + i * 60000,
+                samples[i][2],
+              );
+        }
+        return [
+          { id: "builders", name: "Cosign builders", isMember: true },
+          { id: "sf", name: "San Francisco", isMember: true },
+          { id: "design", name: "Design & product", isMember: true },
+          { id: "private", name: "Family", isMember: true },
+        ];
+      }
+      if (method === "send") return { timestamp: Date.now() };
       return {};
     },
   },
 });
-const id = store.addUser("reviewer", "browser-test-password", true);
-store.db
-  .prepare("UPDATE users SET account=? WHERE id=?")
-  .run("+10000000000", id);
-store.db
-  .prepare("INSERT INTO allowed_groups VALUES(?,?)")
-  .run("test-group", "Cosign builders");
 await app.listen({ port: 4312, host: "127.0.0.1" });
 process.on(
   "SIGTERM",

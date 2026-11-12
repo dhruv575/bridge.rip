@@ -1,0 +1,79 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ConnectView, ChooseChats, InboxView } from "./Views";
+const meta = { title: "Bridge/Screens", component: ConnectView } satisfies Meta<
+  typeof ConnectView
+>;
+export default meta;
+export const Connect: StoryObj<typeof meta> = {
+  args: { busy: false, onConnect: () => {} },
+};
+export const ConnectionError: StoryObj<typeof meta> = {
+  args: {
+    busy: false,
+    link: {
+      status: "error",
+      error: "The QR code expired. Generate a new one.",
+    },
+    onConnect: () => {},
+  },
+};
+const groups = [
+  {
+    id: "1",
+    name: "Cosign builders",
+    allowed: true,
+    preview: "See you on Thursday.",
+  },
+  { id: "2", name: "San Francisco", allowed: true },
+  { id: "3", name: "Design & product", allowed: false },
+];
+export const Selection = {
+  render: () => <ChooseChats groups={groups} busy={false} onSave={() => {}} />,
+};
+export const Conversation = {
+  render: () => (
+    <div className="app-shell">
+      <InboxView
+        groups={groups}
+        selected="1"
+        messages={[
+          {
+            id: "1",
+            sender: "Maya",
+            body: "Anyone around for demo night on Thursday?",
+            timestamp: 1794524400000,
+            outgoing: 0,
+            expires: null,
+          },
+          {
+            id: "2",
+            sender: "You",
+            body: "Count me in. See you at 6.",
+            timestamp: 1794524460000,
+            outgoing: 1,
+            expires: null,
+          },
+        ]}
+        busy={false}
+        onSelect={() => {}}
+        onManage={() => {}}
+        onSend={async () => {}}
+      />
+    </div>
+  ),
+};
+export const EmptyInbox = {
+  render: () => (
+    <div className="app-shell">
+      <InboxView
+        groups={[]}
+        selected=""
+        messages={[]}
+        busy={false}
+        onSelect={() => {}}
+        onManage={() => {}}
+        onSend={async () => {}}
+      />
+    </div>
+  ),
+};

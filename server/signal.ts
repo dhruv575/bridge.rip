@@ -12,6 +12,7 @@ export interface SignalPort {
     timeout?: number,
   ): Promise<any>;
   close(): void;
+  stop?(user: string): void;
 }
 export class Signal implements SignalPort {
   workers = new Map<
@@ -35,6 +36,8 @@ export class Signal implements SignalPort {
   worker(user: string) {
     const existing = this.workers.get(user);
     if (existing) return existing;
+    if (this.workers.size >= Number(process.env.MAX_SIGNAL_WORKERS ?? 24))
+      throw new Error("Signal connection capacity reached");
     const dir = resolve(this.dir, "signal", user);
     mkdirSync(dir, { recursive: true });
     const args = [
@@ -131,6 +134,9 @@ export class Signal implements SignalPort {
         },
       );
     });
+  }
+  stop(user: string) {
+    this.workers.get(user)?.child.kill();
   }
   close() {
     for (const worker of this.workers.values()) worker.child.kill();

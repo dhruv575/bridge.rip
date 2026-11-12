@@ -13,7 +13,13 @@ export async function api<T = any>(
   if (!response.ok) throw new Error(result.error ?? "Request failed");
   return result;
 }
-export type Group = { id: string; name: string; allowed?: boolean };
+export type Group = {
+  id: string;
+  name: string;
+  allowed?: boolean;
+  preview?: string | null;
+  updated?: number | null;
+};
 export type Message = {
   id: string;
   sender: string;

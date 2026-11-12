@@ -1,20 +1,7 @@
 import { createApp } from "./app.ts";
-const { app, store } = await createApp({
+const { app } = await createApp({
   dir: process.env.DATA_DIR ?? ".data",
 });
-if (
-  process.env.BOOTSTRAP_USER &&
-  process.env.BOOTSTRAP_PASSWORD &&
-  !store.db.prepare("SELECT 1 FROM users LIMIT 1").get()
-) {
-  if (process.env.BOOTSTRAP_PASSWORD.length < 16)
-    throw new Error("Bootstrap password must have at least 16 characters");
-  store.addUser(
-    process.env.BOOTSTRAP_USER,
-    process.env.BOOTSTRAP_PASSWORD,
-    true,
-  );
-}
 await app.listen({
   port: Number(process.env.PORT ?? 4310),
   host: process.env.HOST ?? "127.0.0.1",

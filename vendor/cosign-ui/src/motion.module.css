@@ -1,0 +1,168 @@
+/*
+ * Motion for state changes inside the primitives, on the same terms as the
+ * "Motion that carries meaning" block in `app/globals.css`: one easing
+ * (cubic-bezier(0.2, 0, 0, 1)), nothing over 260ms, and every one of these
+ * either confirms an action, preserves continuity, or answers "what just
+ * changed". None of them decorate, and all of them are off under
+ * prefers-reduced-motion (the block at the bottom of this file).
+ *
+ * Fill is `backwards` wherever the animation ends on the element's own resting
+ * style, so nothing is left holding an animated opacity or filter over it
+ * afterwards; `both` only where the end state is the point.
+ */
+
+/* --- A button that is working, then done ----------------------------- */
+
+/*
+ * The one loop here, for the same reason `live-blink` is one: an indeterminate
+ * wait has no end state to animate toward, so the ring just turns.
+ */
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/*
+ * The ring gives way to the check instead of cutting to it: the two overlap
+ * for the length of the draw, so the check reads as the same object settling.
+ */
+@keyframes spinner-settle {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
+@keyframes check-morph-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* One lane for the ring and the check, so neither moves the label. */
+.stateIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.stateIcon > * {
+  grid-area: 1 / 1;
+}
+
+.spinner,
+.spinnerSettling {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 999px;
+}
+.spinner {
+  animation: spinner-turn 700ms linear infinite;
+}
+.loaderSettling,
+.spinnerSettling {
+  animation: spinner-settle 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* 240ms in total with the `check-draw` stroke in `globals.css`. */
+.settledCheck {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  animation: check-morph-in 240ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+/* Only when something follows it; a ring on its own sits centred. */
+.stateIconLeading {
+  margin-right: 0.5rem;
+}
+
+/* --- A message that just arrived ------------------------------------- */
+
+/*
+ * Status and error lines stay where they belong in the form; they only need to
+ * read as new, so they resolve out of a blur rather than sliding in from
+ * somewhere they will never be again.
+ */
+@keyframes status-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+.statusEnter {
+  animation: status-enter 180ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+/* --- A line of text that swapped for another --------------------------- */
+
+/*
+ * Used where one line answers in place of another (the hint under the answer
+ * box). The blur is what separates a swap from a jump; no transform, so the
+ * line it sits under never moves.
+ */
+@keyframes text-swap-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.textSwap {
+  animation: text-swap-in 160ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+/* --- Content taking a skeleton's place --------------------------------- */
+
+/*
+ * The skeletons are layout-true, so the real thing lands exactly where the
+ * placeholder stood: fading in is the whole move, and there is no transform
+ * because nothing should shift.
+ */
+@keyframes content-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.contentReveal {
+  animation: content-reveal 180ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .settledCheck,
+  .statusEnter,
+  .textSwap,
+  .contentReveal {
+    animation: none;
+  }
+  /* Nothing to cross-fade with, so the ring leaves rather than sitting under
+     the check it was meant to become. */
+  .loaderSettling,
+  .spinnerSettling {
+    display: none;
+  }
+}

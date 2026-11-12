@@ -9,8 +9,10 @@ const app = await electron.launch({
 });
 try {
   const page = await app.firstWindow();
-  await expect(page.getByLabel("Username")).toBeVisible({ timeout: 45000 });
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Connect Signal", exact: true }),
+  ).toBeVisible({ timeout: 45000 });
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
   if (
     !page.url().startsWith("https://bridge-production-66be6215.up.railway.app")
   )
@@ -21,7 +23,7 @@ try {
   if (!isolated) throw new Error("Node integration exposed");
   await page.screenshot({ path: "test-results/windows-app.png" });
   console.log(
-    "PASS: packaged Windows app loads HTTPS login with Node integration unavailable in page.",
+    "PASS: packaged Windows app loads HTTPS passwordless entry with Node integration unavailable in page.",
   );
 } finally {
   await app.close();

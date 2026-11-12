@@ -1,0 +1,39 @@
+.loader { display: block; flex: none; }
+.ring {
+  transform-origin: 124.5px 124.5px;
+  animation: pulse 1500ms linear infinite both;
+}
+.ring:nth-child(2) { animation-delay: 140ms; }
+.ring:nth-child(3) { animation-delay: 280ms; }
+.loader[data-paused] .ring { animation-play-state: paused; }
+@keyframes pulse {
+  0% { opacity: 0.3; transform: scale(0.92); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  25.333% { opacity: 1; transform: scale(1); animation-timing-function: cubic-bezier(0.645, 0.045, 0.355, 1); }
+  66.667%, 100% { opacity: 0.3; transform: scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring { animation: none; opacity: 1; transform: none; }
+}
+
+.loader[data-settled] .ring { animation: solidify 180ms cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes solidify { from { opacity: .6; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .loader[data-settled] .ring { animation: none; opacity: 1; transform: none; } }
+
+/* Typing assembles the mark one dot at a time. CSS transitions retarget from
+   their current position when the user types quickly or deletes characters. */
+.loader[data-gathering] { overflow: visible; }
+.loader[data-gathering] .ring { animation: none; }
+.loader[data-gathering] path {
+  transform-origin: 124.5px 124.5px;
+  transition: transform 120ms cubic-bezier(.23, 1, .32, 1), opacity 100ms cubic-bezier(.23, 1, .32, 1);
+}
+.loader[data-gathering] path[data-joined="false"] { opacity: 0; transform: translate(-90px, -70px); }
+.loader[data-gathering] path[data-joined="false"]:nth-child(6n + 2) { transform: translate(105px, -40px); }
+.loader[data-gathering] path[data-joined="false"]:nth-child(6n + 3) { transform: translate(-45px, 110px); }
+.loader[data-gathering] path[data-joined="false"]:nth-child(6n + 4) { transform: translate(75px, 85px); }
+.loader[data-gathering] path[data-joined="false"]:nth-child(6n + 5) { transform: translate(-110px, 25px); }
+.loader[data-gathering] path[data-joined="false"]:nth-child(6n + 6) { transform: translate(30px, -115px); }
+.loader[data-gathering] path[data-joined="true"] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .loader[data-gathering] path[data-joined]:nth-child(n) { transform: none; transition: opacity 120ms ease-out; }
+}

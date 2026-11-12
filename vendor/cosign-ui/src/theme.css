@@ -1,0 +1,128 @@
+@import "./tokens.css";
+@import "./Dialog.css";
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-line: var(--line);
+  --color-line-subtle: var(--line-subtle);
+  --color-line-strong: var(--line-strong);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-line: var(--accent-line);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-indicator: var(--warning-indicator);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-admin: var(--admin);
+  --color-admin-hover: var(--admin-hover);
+  --color-admin-foreground: var(--admin-foreground);
+  --font-sans: var(--font-geist-sans);
+  --spacing-page-wide: 82rem;
+
+  @keyframes live-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.2;
+    }
+  }
+  --animate-live-blink: live-blink 1.2s ease-in-out infinite;
+}
+
+@utility type-mini {
+  font-size: 0.5625rem;
+}
+@utility type-tiny {
+  font-size: 0.625rem;
+}
+@utility type-micro {
+  font-size: 0.6875rem;
+}
+@utility type-caption {
+  font-size: 0.8125rem;
+}
+@utility type-compact {
+  font-size: 0.9rem;
+}
+@utility type-body-small {
+  font-size: 0.9375rem;
+}
+@utility type-body-copy {
+  font-size: 0.95rem;
+}
+@utility type-subheading {
+  font-size: 1.0625rem;
+}
+@utility type-brand {
+  font-size: 1.3rem;
+}
+@utility type-title {
+  font-size: 1.35rem;
+}
+@utility type-title-large {
+  font-size: 1.375rem;
+}
+@utility type-section-heading {
+  font-size: 1.75rem;
+}
+@utility type-display {
+  font-size: 2.5rem;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.dynamic-size {
+  width: var(--dynamic-size);
+  height: var(--dynamic-size);
+}
+.dynamic-font-size {
+  font-size: var(--dynamic-font-size);
+}
+@utility label {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+@utility tracking-code {
+  letter-spacing: 0.2em;
+}
+
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-draw {
+  stroke-dasharray: 24;
+  animation: check-draw 160ms ease-out both;
+}
+
+img {
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-draw {
+    animation: none;
+  }
+}

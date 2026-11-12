@@ -1,0 +1,249 @@
+.headline,
+.composerCompact {
+  field-sizing: content;
+  max-height: 15rem;
+}
+
+.comfortable {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--cosign-radius);
+  background: var(--background);
+  color: var(--foreground);
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: normal;
+  outline: none;
+}
+textarea.comfortable {
+  line-height: 1.5;
+}
+.comfortable:focus {
+  border-color: var(--foreground);
+}
+.comfortable::placeholder {
+  color: var(--muted);
+}
+.comfortable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.comfortable[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+@media (max-width: 640px) {
+  .comfortable {
+    /* Keep iOS from zooming when focusing an application field. */
+    font-size: 16px;
+  }
+}
+
+/* The inline counter owns the clear action so it stays rightmost in all browsers. */
+.inlineCountControl input[data-custom-clear]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Keep native select behavior while painting the closed control consistently. */
+.select {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  margin-top: 0;
+  border-radius: 0;
+  color: var(--foreground);
+}
+
+.select.selectRounded {
+  border-radius: var(--radius-lg, 0.5rem);
+}
+
+/* Native menus do not consistently inherit the closed control's background. */
+.select option,
+.select optgroup {
+  color: var(--foreground);
+  background-color: var(--background);
+}
+
+.select option:disabled {
+  color: var(--muted);
+}
+
+.select:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.withArrow {
+  padding-right: 2rem;
+}
+
+.searchComposer {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+
+.searchComposer::-webkit-scrollbar {
+  width: 6px;
+}
+
+.searchComposer::-webkit-scrollbar-track {
+  background: transparent;
+  border: 0;
+}
+
+.searchComposer::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border-radius: 3px;
+}
+
+.textareaMirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  padding: 8px 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--foreground);
+}
+
+.highlightedTextarea {
+  position: relative;
+  color: transparent;
+  caret-color: var(--foreground);
+  -webkit-text-fill-color: transparent;
+}
+
+.highlightWord {
+  /* Emphasis without changing glyph widths: caret and native selection stay aligned. */
+  font-weight: inherit;
+  text-shadow:
+    0.25px 0 currentColor,
+    -0.25px 0 currentColor;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+@media (forced-colors: active) {
+  .highlightedTextarea {
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+  .textareaMirror {
+    display: none;
+  }
+}
+.inlineCountControl input {
+  /* Keep the counter's positioning box free of inline-input baseline space. */
+  display: block;
+  padding-inline-end: calc(var(--field-count-width) + 1.5rem);
+}
+
+.inlineCountControl[data-has-clear] input {
+  padding-inline-end: calc(var(--field-count-width) + 3.5rem);
+}
+.awardsSearch {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--line, #262626);
+  border-radius: 10px;
+  padding: 0 14px 0 38px;
+  background: transparent;
+  color: var(--foreground, #fafafa);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.awardsSearch:focus {
+  border-color: var(--line-strong, #404040);
+}
+.awardsSearch:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
+}
+.awardsSearch::placeholder {
+  color: var(--muted, #737373);
+}
+.awardsPickerSearch {
+  display: block;
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--line, #262626);
+  border-radius: 10px;
+  padding: 0 12px 0 36px;
+  background: transparent;
+  color: var(--foreground, #fafafa);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: normal;
+  outline: none;
+}
+.awardsPickerSearch:focus {
+  border-color: var(--line-strong, #404040);
+}
+.awardsPickerSearch:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
+}
+.awardsPickerSearch::placeholder {
+  color: var(--awards-faint, #737373);
+}
+@media (max-width: 700px) {
+  .awardsPickerSearch {
+    font-size: 16px;
+  }
+}
+
+.autoGrow[class] {
+  min-height: 2.75rem;
+  max-height: 10rem;
+  resize: none;
+  overflow-y: auto;
+}
+
+
+/* A persistent label inside the control surface, shared by editor fields. */
+.insetField {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--cosign-radius-small);
+  background: var(--background);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.insetField:focus-within {
+  border-color: var(--foreground);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.insetField:has([aria-invalid="true"]) { border-color: var(--danger); }
+.insetField:has(:disabled) { opacity: 0.5; }
+.insetField > div:first-child { padding: 7px 12px 0; }
+.insetField label { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted-strong); }
+.insetField > div:not(:first-child) { margin-top: 0; }
+.insetField :is(input, textarea, select) {
+  display: block;
+  min-height: 30px;
+  margin: 0;
+  padding: 2px 12px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.insetField select { padding-right: 36px; }
+.insetField :is(input, textarea, select):disabled { opacity: 1; }
+
+.autoGrowUnbounded[class] { max-height:none; resize:none; overflow:hidden; }
+
+.prose[class] { display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; outline: none; }
