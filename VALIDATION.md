@@ -20,3 +20,9 @@ Web and native design sources are recorded in `vendor/cosign-ui/provenance.json`
 Automated message tests use a fake Signal transport. Real messaging, primary-phone sync, and membership changes still need an owner-linked test account and explicitly selected test group. No messages have been sent through a real account during these checks.
 
 iOS export is not an iPhone runtime test or signed IPA. macOS packaging, signing and notarization have not been performed on this Windows machine. The existing Windows installer is unsigned; its shell loads the hosted application, so the redesigned screens do not require a new installer.
+
+## Live linked-account discovery fix
+
+Deployment `18fac5a2-9c91-43dd-bc3c-0d1764245bc4` reached SUCCESS. Before the fix, the existing linked Chrome session returned HTTP 400 on both group endpoints. After accepting null/missing group titles (including nonmember records), the same session returned HTTP 200 and discovered 67 groups. Playwright MCP Extension verified that the selection screen renders 16 Cosign search matches with zero visible errors. No selections changed and no messages sent.
+
+Production build and all six backend tests passed. Regression coverage includes absent group titles and outgoing expiration using signal-cli's actual `messageExpirationTime` field. Terminated groups are excluded from selection and membership access.

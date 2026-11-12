@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import { Store, digest, type User } from "./store.ts";
 import { Signal, type SignalPort } from "./signal.ts";
 import { ingest } from "./ingest.ts";
+import { parseGroups } from "./groups.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -74,21 +75,13 @@ export async function createApp(options: {
   };
   async function refresh(user: User) {
     if (!user.account) return [];
-    const groups = z
-      .array(
-        z.object({
-          id: groupId,
-          name: z.string(),
-          isMember: z.boolean(),
-          isBlocked: z.boolean().optional(),
-          expirationTime: z.number().optional(),
-        }),
-      )
-      .parse(
-        await signal.call(user.id, "listGroups", { account: user.account }),
-      );
+    const groups = parseGroups(
+      await signal.call(user.id, "listGroups", { account: user.account }),
+    );
     if (closing) return [];
-    const joined = groups.filter((g) => g.isMember && !g.isBlocked);
+    const joined = groups.filter(
+      (g) => g.isMember && !g.isBlocked && !g.isTerminated,
+    );
     store.db.exec("BEGIN");
     try {
       store.db.prepare("DELETE FROM memberships WHERE user_id=?").run(user.id);
@@ -333,7 +326,8 @@ export async function createApp(options: {
             message: input.body,
             groupInfo: { groupId: input.group },
             expiresInSeconds:
-              groups.find((g) => g.id === input.group)?.expirationTime ?? 0,
+              groups.find((g) => g.id === input.group)?.messageExpirationTime ??
+              0,
           },
         },
       },

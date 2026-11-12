@@ -20,7 +20,7 @@ async function fixture(t: any) {
             id: "approved",
             name: "Cosign test",
             isMember: member,
-            expirationTime: 60,
+            messageExpirationTime: 60,
           },
           { id: "private", name: "Personal group", isMember: true },
         ];
@@ -280,4 +280,43 @@ test("idempotent send and ambiguous delivery never resend automatically", async 
     409,
   );
   assert.equal(f.sends, 2);
+});
+
+test("Signal discovery tolerates null group titles and honors actual expiration field", async (t) => {
+  const f = await fixture(t);
+  const { parseGroups } = await import("../server/groups.ts");
+  const groups = parseGroups([
+    {
+      id: "ready",
+      name: "Cosign",
+      isMember: true,
+      isBlocked: false,
+      messageExpirationTime: 60,
+    },
+    {
+      id: "syncing",
+      name: null,
+      isMember: true,
+      isBlocked: false,
+      messageExpirationTime: 0,
+    },
+    { id: "old", isMember: false, isTerminated: true },
+  ]);
+  assert.equal(groups.length, 3);
+  assert.equal(groups[1].name, "Unnamed Signal group");
+  assert.equal(groups[0].messageExpirationTime, 60);
+  assert.throws(
+    () => parseGroups([{ id: "private-id", name: "private-title" }]),
+    /unexpected format/,
+  );
+  const before = Date.now();
+  await f.request("/api/messages", f.a, "POST", {
+    group: "approved",
+    body: "expires",
+    requestId: randomUUID(),
+  });
+  const rows = (await f.request("/api/messages?group=approved")).json();
+  assert.ok(
+    rows[0].expires >= before + 60000 && rows[0].expires <= Date.now() + 60000,
+  );
 });
