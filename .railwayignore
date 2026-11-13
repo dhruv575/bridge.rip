@@ -1,0 +1,12 @@
+.tools/
+.data/
+.env
+.git/
+node_modules/
+mobile/node_modules/
+mobile/dist/
+mobile/.expo/
+release/
+test-results/
+playwright-report/
+storybook-static/

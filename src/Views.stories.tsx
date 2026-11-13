@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectView, ChooseChats, InboxView } from "./Views";
+import { HistoryImport } from "./HistoryImport";
 const meta = { title: "Bridge/Screens", component: ConnectView } satisfies Meta<
   typeof ConnectView
 >;
 export default meta;
+export const History = {
+  render: () => <HistoryImport onImported={() => {}} />,
+};
 export const Connect: StoryObj<typeof meta> = {
   args: { busy: false, onConnect: () => {} },
 };
@@ -43,6 +47,8 @@ export const Conversation = {
           {
             id: "1",
             sender: "Maya",
+            senderName: "Maya",
+            senderAvatar: photo,
             photos: [{ id: "photo", url: photo, width: 600, height: 400 }],
             body: "Anyone around for demo night on Thursday?",
             timestamp: 1794524400000,

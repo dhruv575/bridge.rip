@@ -49,6 +49,47 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   ).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
   await page
+    .getByRole("button", { name: "Import history", exact: true })
+    .click();
+  const historical = Array.from({ length: 205 }, (_, i) => ({
+    group: "builders",
+    sender: "historical-sender",
+    senderName: "Historical Sender",
+    body: "Historical message " + i,
+    timestamp: Date.now() - 86400000 + i,
+    outgoing: false,
+  }));
+  await page
+    .getByLabel("History file")
+    .setInputFiles({
+      name: "history.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({ account: "+10000000000", messages: historical }),
+      ),
+    });
+  await page
+    .getByRole("button", { name: "Import 205 messages", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("status")
+      .getByText("History imported. Your chats are ready."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Load older messages" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Load older messages" }).click();
+  await expect(
+    page.getByText("Historical message 0", { exact: true }),
+  ).toBeVisible();
+  await page.waitForTimeout(3500);
+  await expect(
+    page.getByText("Historical message 0", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: "test-results/history-desktop.png" });
+  await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("A draft to keep");
   await page.getByRole("button", { name: /San Francisco No messages/ }).click();

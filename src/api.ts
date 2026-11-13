@@ -24,6 +24,8 @@ export type Group = {
 export type Message = {
   id: string;
   sender: string;
+  senderName?: string;
+  senderAvatar?: string;
   body: string;
   timestamp: number;
   outgoing: number;

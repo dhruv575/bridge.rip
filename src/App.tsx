@@ -4,6 +4,7 @@ import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { CosignLoader } from "@cosign/ui/CosignLoader";
 import { api, type Group, type Message } from "./api";
 import { ChooseChats, ConnectView, InboxView } from "./Views";
+import { HistoryImport } from "./HistoryImport";
 type Me = {
   name: string;
   linked: boolean;
@@ -19,6 +20,9 @@ export function App() {
     [messages, setMessages] = useState<Message[]>([]),
     [choices, setChoices] = useState<Group[] | null>(null);
   const currentGroup = useRef(selected);
+  const historyStart = useRef<number | null>(null);
+  const historyEpoch = useRef(0);
+  const [hasOlder, setHasOlder] = useState(false);
   currentGroup.current = selected;
   const loadGroups = async () => {
     const result = await api<Group[]>("/groups");
@@ -83,19 +87,32 @@ export function App() {
   }, [me?.linked]);
   useEffect(() => {
     setMessages([]);
+    historyStart.current = null;
+    historyEpoch.current++;
+    setHasOlder(false);
     if (!selected) return;
     let active = true;
-    const tick = () =>
-      api<Message[]>("/messages?group=" + encodeURIComponent(selected))
+    const tick = () => {
+      const epoch = historyEpoch.current;
+      return api<Message[]>(
+        "/messages?group=" +
+          encodeURIComponent(selected) +
+          (historyStart.current ? "&since=" + historyStart.current : ""),
+      )
         .then((m) => {
-          if (active) setMessages(m);
+          if (active && epoch === historyEpoch.current) {
+            if (!historyStart.current) setHasOlder(m.length === 200);
+            historyStart.current = m[0]?.timestamp ?? historyStart.current;
+            setMessages(m);
+          }
         })
         .catch((e) => {
-          if (active) {
+          if (active && epoch === historyEpoch.current) {
             setMessages([]);
             setError(e.message);
           }
         });
+    };
     void tick();
     const timer = setInterval(() => {
       if (!document.hidden) void tick();
@@ -148,6 +165,14 @@ export function App() {
         </a>
         {me?.linked && (
           <div className="header-actions">
+            <HistoryImport
+              onImported={() => {
+                historyEpoch.current++;
+                historyStart.current = null;
+                setHasOlder(false);
+                void loadGroups();
+              }}
+            />
             <Button
               variant="quietMuted"
               size="compact"
@@ -219,6 +244,34 @@ export function App() {
           selected={selected}
           messages={messages}
           busy={busy}
+          hasOlder={hasOlder}
+          onOlder={() =>
+            action(async () => {
+              const first = messages[0],
+                group = selected;
+              if (!first) return;
+              const older = await api<Message[]>(
+                "/messages?group=" +
+                  encodeURIComponent(group) +
+                  "&before=" +
+                  first.timestamp +
+                  "&beforeId=" +
+                  first.id,
+              );
+              if (currentGroup.current !== group) return;
+              historyEpoch.current++;
+              historyStart.current = older[0]?.timestamp ?? first.timestamp;
+              setHasOlder(older.length === 200);
+              setMessages((ms) =>
+                [
+                  ...new Map([...older, ...ms].map((m) => [m.id, m])).values(),
+                ].sort(
+                  (a, b) =>
+                    a.timestamp - b.timestamp || a.id.localeCompare(b.id),
+                ),
+              );
+            })
+          }
           onSelect={setSelected}
           onManage={() =>
             run(async () => setChoices(await api("/groups/available")))
@@ -228,7 +281,11 @@ export function App() {
               const group = selected;
               await api("/messages", { group, body, requestId });
               const ms = await api<Message[]>(
-                "/messages?group=" + encodeURIComponent(group),
+                "/messages?group=" +
+                  encodeURIComponent(group) +
+                  (historyStart.current
+                    ? "&since=" + historyStart.current
+                    : ""),
               );
               if (currentGroup.current === group) setMessages(ms);
               await loadGroups();

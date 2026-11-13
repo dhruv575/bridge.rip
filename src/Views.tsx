@@ -1,4 +1,5 @@
 import { GroupPicture, Photos } from "./Media";
+import { Avatar } from "@cosign/ui/Avatar";
 import { Button } from "@cosign/ui/Button";
 import { CheckboxField, TextAreaField, TextField } from "@cosign/ui/Field";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
@@ -177,6 +178,8 @@ export function InboxView({
   onSelect,
   onManage,
   onSend,
+  hasOlder = false,
+  onOlder,
 }: {
   groups: Group[];
   selected: string;
@@ -185,6 +188,8 @@ export function InboxView({
   onSelect: (id: string) => void;
   onManage: () => void;
   onSend: (body: string, requestId: string) => Promise<void>;
+  hasOlder?: boolean;
+  onOlder?: () => Promise<void>;
 }) {
   const [query, setQuery] = useState(""),
     [drafts, setDrafts] = useState<Record<string, string>>({}),
@@ -325,6 +330,28 @@ export function InboxView({
               role="log"
               aria-live="polite"
             >
+              {hasOlder && onOlder && (
+                <Button
+                  variant="quietMuted"
+                  size="compact"
+                  disabled={busy}
+                  onClick={() => {
+                    const el = scroll.current,
+                      height = el?.scrollHeight ?? 0,
+                      top = el?.scrollTop ?? 0;
+                    nearBottom.current = false;
+                    void onOlder()
+                      .then(() =>
+                        requestAnimationFrame(() => {
+                          if (el) el.scrollTop = top + el.scrollHeight - height;
+                        }),
+                      )
+                      .catch(() => {});
+                  }}
+                >
+                  Load older messages
+                </Button>
+              )}
               {!messages.length ? (
                 <div className="empty-conversation">
                   <Icon name="chat" width={28} height={28} />
@@ -346,7 +373,17 @@ export function InboxView({
                     >
                       <div className="message-content">
                         <div className="message-meta">
-                          <strong>{m.outgoing ? "You" : m.sender}</strong>
+                          <Avatar
+                            priority
+                            src={m.senderAvatar}
+                            name={m.senderName ?? "Signal member"}
+                            size={24}
+                          />
+                          <strong>
+                            {m.outgoing
+                              ? "You"
+                              : (m.senderName ?? "Signal member")}
+                          </strong>
                           <time>
                             {new Date(m.timestamp).toLocaleTimeString([], {
                               hour: "numeric",

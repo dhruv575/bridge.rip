@@ -73,6 +73,31 @@
       "sha256": "d19b3a62237df700fb3a0654cf5b01c767c840ef33e6cb36bc694c7919edc0e5"
     },
     {
+      "source": "packages/ui/src/Avatar.tsx",
+      "destination": "src/Avatar.tsx",
+      "sha256": "8c80b5a2a8c1c76ee20752993aa616957f66b1f0b8ecfc624e027e13048a78f4"
+    },
+    {
+      "source": "packages/ui/src/GhostIcon.tsx",
+      "destination": "src/GhostIcon.tsx",
+      "sha256": "09fdf5cd9ac3074c467e627c3fbadd2a3d9b84643490e02d46f2fae3b045bc02"
+    },
+    {
+      "source": "packages/ui/src/publicMediaUrl.ts",
+      "destination": "src/publicMediaUrl.ts",
+      "sha256": "f73b3e7bd2cb9859b878c7049eaa203f646dd92440c7b01d6d33207b00f46dbb"
+    },
+    {
+      "source": "lib/ghostIcon.ts",
+      "destination": "src/ghostIconGeometry.ts",
+      "sha256": "978667e1ea549152339f359cc984da9698a44908b7e8fcd88faded2dd1bc3973"
+    },
+    {
+      "source": "lib/initials.ts",
+      "destination": "src/initials.ts",
+      "sha256": "c9e6dd03e8ddd43eb5cd5a2ee1f7ab97817147b144659537b7a46490bb097ad6"
+    },
+    {
       "source": "packages/ui/src/native/index.tsx",
       "destination": "src/native/index.tsx",
       "sha256": "d308a71ed0dd4cee6c6ac031f20ed619559e85d7b396f9a71db671d451f93b4c"

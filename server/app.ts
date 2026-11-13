@@ -16,6 +16,7 @@ import {
   MAX_PHOTO_BYTES,
 } from "./media.ts";
 import { parseGroups } from "./groups.ts";
+import { historyBatch, importHistory } from "./history.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -278,19 +279,104 @@ export async function createApp(options: {
     await refresh(req.user);
     return { ok: true };
   });
+  const contactRefresh = new Map<string, number>();
+  app.post("/api/history", { bodyLimit: 2500000 }, async (req) => {
+    const input = historyBatch.parse(req.body);
+    await refresh(req.user);
+    const result = importHistory(store, req.user, input);
+    contactRefresh.delete(req.user.id);
+    return result;
+  });
+  async function refreshNames(user: User) {
+    if (Date.now() - (contactRefresh.get(user.id) ?? 0) < 60000) return;
+    contactRefresh.set(user.id, Date.now());
+    const recipients = store.db
+      .prepare(
+        "SELECT DISTINCT m.sender FROM messages m LEFT JOIN sender_names n ON n.user_id=m.user_id AND n.sender=m.sender WHERE m.user_id=? AND m.outgoing=0 AND n.name IS NULL LIMIT 50",
+      )
+      .all(user.id)
+      .map((m) => String(m.sender));
+    if (!recipients.length) return;
+    const contacts = await signal.call(user.id, "listContacts", {
+      account: user.account,
+      allRecipients: true,
+      recipient: recipients,
+    });
+    if (!Array.isArray(contacts) || closing) return;
+    for (const c of contacts) {
+      const name = [
+        c?.name,
+        [c?.profile?.givenName, c?.profile?.familyName]
+          .filter((v) => typeof v === "string")
+          .join(" "),
+      ].find((v) => typeof v === "string" && v.trim());
+      if (!name) continue;
+      for (const sender of [c.uuid, c.number]) {
+        if (
+          typeof sender !== "string" ||
+          !store.db
+            .prepare(
+              "SELECT 1 FROM messages WHERE user_id=? AND sender=? LIMIT 1",
+            )
+            .get(user.id, sender)
+        )
+          continue;
+        store.db
+          .prepare(
+            "INSERT INTO sender_names VALUES(?,?,?) ON CONFLICT(user_id,sender) DO UPDATE SET name=excluded.name",
+          )
+          .run(user.id, sender, name.trim().slice(0, 200));
+      }
+    }
+    contactRefresh.set(user.id, Date.now());
+  }
   app.get("/api/messages", async (req) => {
-    const { group } = z.object({ group: groupId }).parse(req.query);
+    const { group, before, beforeId, since } = z
+      .object({
+        group: groupId,
+        before: z.coerce.number().int().positive().optional(),
+        beforeId: z.string().max(64).default(""),
+        since: z.coerce.number().int().positive().optional(),
+      })
+      .parse(req.query);
     await refresh(req.user);
     if (!store.permitted(req.user.id, group))
       return fail(403, "This group is not available");
     store.prune();
+    await refreshNames(req.user).catch(() => {});
     return store.db
       .prepare(
-        "SELECT id,sender,body,timestamp,outgoing,expires FROM (SELECT * FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC LIMIT 200) ORDER BY timestamp",
+        "SELECT id,sender,body,timestamp,outgoing,expires FROM (SELECT * FROM messages WHERE user_id=? AND group_id=? AND (? IS NULL OR timestamp < ? OR (timestamp = ? AND id < ?)) AND (? IS NULL OR timestamp >= ?) ORDER BY timestamp DESC,id DESC LIMIT ?) ORDER BY timestamp,id",
       )
-      .all(req.user.id, group)
+      .all(
+        req.user.id,
+        group,
+        before ?? null,
+        before ?? null,
+        before ?? null,
+        beforeId,
+        since ?? null,
+        since ?? null,
+        since ? -1 : 200,
+      )
       .map((m) => ({
         ...m,
+        senderName: m.outgoing
+          ? "You"
+          : (store.db
+              .prepare(
+                "SELECT name FROM sender_names WHERE user_id=? AND sender=?",
+              )
+              .get(req.user.id, m.sender)?.name ??
+            (/^\+\d+$/.test(String(m.sender)) ? m.sender : "Signal member")),
+        senderAvatar:
+          "/api/messages/" +
+          store.db
+            .prepare(
+              "SELECT MIN(id) AS id FROM messages WHERE user_id=? AND sender=?",
+            )
+            .get(req.user.id, m.sender)?.id +
+          "/avatar",
         photos: store.db
           .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
           .all(m.id as string)
@@ -298,6 +384,81 @@ export async function createApp(options: {
       }));
   });
   const avatarRefresh = new Map<string, number>();
+  const profileReads = new Map<
+    string,
+    Promise<Awaited<ReturnType<typeof normalizePhoto>>>
+  >();
+  async function profilePhoto(user: User, sender: string) {
+    const key = `${user.id}:${sender}`;
+    const pending = profileReads.get(key);
+    if (pending) return pending;
+    const task = (async () => {
+      const get = () =>
+        signal.call(user.id, "getAvatar", {
+          account: user.account,
+          profile: sender,
+        });
+      let result;
+      try {
+        result = await get();
+      } catch (error) {
+        // Existing links may have cached profile metadata while avatar downloads
+        // were disabled. Explicit listContacts recipients force a profile refresh.
+        if (Date.now() - (avatarRefresh.get(key) ?? 0) < 300000) throw error;
+        avatarRefresh.set(key, Date.now());
+        await signal.call(user.id, "listContacts", {
+          account: user.account,
+          allRecipients: true,
+          recipient: [sender],
+        });
+        result = await get();
+      }
+      if (
+        typeof result?.data !== "string" ||
+        result.data.length > MAX_PHOTO_BYTES * 1.4
+      )
+        throw new Error("Picture unavailable");
+      return normalizePhoto(Buffer.from(result.data, "base64"));
+    })();
+    profileReads.set(key, task);
+    try {
+      return await task;
+    } finally {
+      profileReads.delete(key);
+    }
+  }
+  app.get("/api/messages/:id/avatar", async (req, reply) => {
+    const { id } = z
+      .object({ id: z.string().regex(/^[a-f0-9]{64}$/) })
+      .parse(req.params);
+    await refresh(req.user);
+    store.prune();
+    const message = store.db
+      .prepare("SELECT sender,group_id FROM messages WHERE id=? AND user_id=?")
+      .get(id, req.user.id);
+    if (!message || !store.permitted(req.user.id, String(message.group_id)))
+      return fail(404, "Picture unavailable");
+    try {
+      const photo = await profilePhoto(req.user, String(message.sender));
+      store.prune();
+      if (
+        !store.session(
+          req.headers.authorization?.slice(7) ?? req.cookies.session ?? "",
+        ) ||
+        !store.permitted(req.user.id, String(message.group_id)) ||
+        !store.db
+          .prepare("SELECT 1 FROM messages WHERE id=? AND user_id=?")
+          .get(id, req.user.id)
+      )
+        return fail(404, "Picture unavailable");
+      return reply
+        .header("Cross-Origin-Resource-Policy", "same-origin")
+        .type("image/webp")
+        .send(photo.data);
+    } catch {
+      return reply.code(404).send({ error: "Picture unavailable" });
+    }
+  });
   app.get("/api/groups/avatar", async (req, reply) => {
     const { group } = z.object({ group: groupId }).parse(req.query);
     const groups = await refresh(req.user);

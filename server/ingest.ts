@@ -50,6 +50,12 @@ export function ingest(store: Store, user: string, event: any) {
   const id = digest(`${user}:${group}:${sender}:${timestamp}`);
   if (store.db.prepare("SELECT 1 FROM deleted_messages WHERE id=?").get(id))
     return;
+  if (typeof envelope.sourceName === "string" && envelope.sourceName.trim())
+    store.db
+      .prepare(
+        "INSERT INTO sender_names VALUES(?,?,?) ON CONFLICT(user_id,sender) DO UPDATE SET name=excluded.name",
+      )
+      .run(user, sender, envelope.sourceName.trim().slice(0, 200));
   store.db
     .prepare("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?,?,?)")
     .run(

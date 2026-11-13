@@ -13,6 +13,10 @@ function put(relative,source,transform=s=>s){
 }
 for(const f of ['Button.tsx','Button.module.css','Field.tsx','Field.module.css','CosignLoader.tsx','CosignLoader.module.css','cosignMarkGeometry.ts','motion.module.css','StatusMessage.tsx','observeResize.tsx','theme.css','Dialog.css'])put('src/'+f,'packages/ui/src/'+f,s=>s.replace('../../../lib/observeResize','./observeResize').replace('../../../assets/design/tokens.css','./tokens.css'));
 put('src/tokens.css','assets/design/tokens.css');
+put('src/Avatar.tsx','packages/ui/src/Avatar.tsx',s=>s.replace('../../../lib/initials','./initials'));
+for(const f of ['GhostIcon.tsx','publicMediaUrl.ts'])put('src/'+f,'packages/ui/src/'+f,s=>s.replace('../../../lib/ghostIcon','./ghostIconGeometry'));
+put('src/ghostIconGeometry.ts','lib/ghostIcon.ts');
+put('src/initials.ts','lib/initials.ts');
 for(const font of ['Geist-Regular.ttf','Geist-Medium.ttf','Geist-SemiBold.ttf']){
  const bytes=fs.readFileSync(path.join(root,'assets/fonts',font));
  for(const dir of ['public/fonts','mobile/assets/fonts']){fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,font),bytes);}

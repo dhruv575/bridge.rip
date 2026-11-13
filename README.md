@@ -4,7 +4,7 @@ A standalone, passwordless inbox for your selected Signal groups. React web app,
 
 ## Status and boundaries
 
-This is a **text and photo pilot**, not a complete replacement Signal client. It implements QR linking, per-device isolated Signal workers, private chat selection, membership checks, text send/receive, outgoing sync, duplicate suppression, conservative disappearing-message expiry, and sender-scoped remote deletion. Browser and mobile clients poll while open. Group pictures and JPEG/PNG/WebP/GIF photos are supported (GIFs become still images). Photos over 12 MiB or 40 megapixels are rejected; supported photos are resized to at most 2048px, stripped of metadata and stored as WebP. Calls, file/video attachments, photo uploads, reactions, edit events, read receipts, message search, historical import, and background push notifications are not supported. New messages start appearing after chat selection; old messages are not imported.
+This is a **text and photo pilot**, not a complete replacement Signal client. It implements QR linking, per-device isolated Signal workers, private chat selection, membership checks, text send/receive, outgoing sync, duplicate suppression, conservative disappearing-message expiry, and sender-scoped remote deletion. Browser and mobile clients poll while open. Group pictures and JPEG/PNG/WebP/GIF photos are supported (GIFs become still images). Photos over 12 MiB or 40 megapixels are rejected; supported photos are resized to at most 2048px, stripped of metadata and stored as WebP. Calls, file/video attachments, photo uploads, reactions, edit events, read receipts, message search and background push notifications are not supported. New messages start appearing after chat selection. Existing desktop history can be imported into selected chats; see below.
 
 Automated tests use a fake Signal transport and do not prove delivery through Signal. `scripts/signal-smoke.ts` exercises the real executable and Signal provisioning service without linking an account or sending a message. A full round trip requires the account owner to scan a QR and explicitly choose a test group.
 
@@ -67,3 +67,15 @@ Web and native use the actual Cosign primitives, semantic tokens, and bundled Ge
 Follow Cosign?s `design.md`, `.agents/skills/cosign-ui/SKILL.md`, and the `cosign-ios-interactions` skill when changing screens. Signal-specific rows are local compositions because Cosign?s person rows depend on profile identity. Buttons, fields, status messages, loaders, native controls and color tokens retain their canonical owners. `npm run storybook` renders the actual screen components; `npm run build-storybook` validates the catalog.
 
 Photos use authenticated, no-store endpoints and never the public Cosign CDN. Message deletion, expiration, deselection, and membership removal cascade to stored photos. Group pictures are fetched from the linked Signal account and are available only for joined, unblocked groups. Older photos skipped by the previous release cannot be recovered by this application.
+
+## Existing Signal history
+
+The bridge uses signal-cli 0.14.10, which does not implement the official phone-to-linked-device history transfer. The Windows recovery helper reads an existing Signal Desktop database in a query-only transaction, including its live WAL, without closing Signal. It downloads a pinned, SHA-256-verified signalbackup-tools reader solely to unwrap the local database key, then uses the installed Signal Desktop SQLCipher module. Keys stay in process memory and never reach Railway or browser output.
+
+1. Create a private JSON selection file containing `[{"id":"<selected Signal group id>"}]`. Use only the chats selected in Bridge.
+2. Run `npx tsx scripts/export-desktop-history.ts <selection.json> <history.json>` on that Windows computer. Keep output outside Git (for example `.tools/history/`).
+3. In the linked web/desktop Bridge session, choose **Import history**, select the export, then import. The server rejects a mismatched Signal account or any unselected group. Retries are idempotent. Delete the temporary history export afterward.
+
+The importer preserves available text, sender names, original timestamps, outgoing attribution, and conservative expiry. It excludes view-once, erased/deleted, expired content and system events. Historical attachment-only messages retain a label pointing to Signal Desktop; historical attachment bytes are not imported. It cannot recover content absent from that desktop. New photo handling is unchanged. Profiles use authenticated Signal avatar reads and Cosign?s person Avatar, with an anonymous fallback when Signal has no accessible picture.
+
+Web and iOS support older-message paging beyond 200 messages. Loaded history survives polling; expiry and deletion are rechecked. The import UI is on desktop web, while imported history is available to clients using that linked session. Native app sessions remain independently linked.

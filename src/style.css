@@ -671,3 +671,29 @@ p {
 .photo-dialog button {
   margin-left: auto;
 }
+.history-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--foreground);
+  background: var(--background);
+}
+.history-dialog::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+.history-dialog h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.history-dialog p {
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+.history-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}

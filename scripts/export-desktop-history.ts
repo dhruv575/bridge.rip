@@ -1,0 +1,144 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import asar from "@electron/asar";
+import { convertDesktopMessage } from "./desktop-history.ts";
+
+// Run explicitly on the computer holding Signal Desktop. Never log keys or bodies.
+// The helper uses --ignorewal ONLY to retrieve the key. Actual history is read
+// through SQLCipher in a query-only transaction, including the live WAL.
+async function main() {
+  const [selectionFile, outputFile] = process.argv.slice(2);
+  if (!selectionFile || !outputFile || process.platform !== "win32")
+    throw Error();
+  const selected = JSON.parse(
+    fs.readFileSync(selectionFile, "utf8").replace(/^\uFEFF/, ""),
+  );
+  if (
+    !Array.isArray(selected) ||
+    !selected.length ||
+    selected.some((g) => typeof g.id !== "string")
+  )
+    throw Error();
+  const dir = path.resolve(".tools/history");
+  fs.mkdirSync(dir, { recursive: true });
+  const reader = path.join(dir, "reader.exe");
+  const checksum =
+    "7fce53488d871f72ab8d3df81f9aa225bfb225af7572bef3cd40852c744b85db";
+  if (!fs.existsSync(reader)) {
+    const response = await fetch(
+      "https://github.com/bepaald/signalbackup-tools/releases/download/20261102-1/signalbackup-tools_win.exe",
+    );
+    if (!response.ok) throw Error();
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (createHash("sha256").update(bytes).digest("hex") !== checksum)
+      throw Error();
+    fs.writeFileSync(reader, bytes);
+  }
+  if (
+    createHash("sha256").update(fs.readFileSync(reader)).digest("hex") !==
+    checksum
+  )
+    throw Error();
+  const resources = path.join(
+    process.env.LOCALAPPDATA!,
+    "Programs/signal-desktop/resources",
+  );
+  const wrapper = asar
+    .extractFile(
+      path.join(resources, "app.asar"),
+      "node_modules\\@signalapp\\sqlcipher\\dist\\index.cjs",
+    )
+    .toString();
+  const binary = path.join(
+    resources,
+    "app.asar.unpacked/node_modules/@signalapp/sqlcipher/prebuilds/win32-x64/@signalapp+sqlcipher.node",
+  );
+  const modulePath = path.join(dir, "sqlcipher.cjs");
+  fs.writeFileSync(
+    modulePath,
+    wrapper
+      .replace('require("node-gyp-build")', "null")
+      .replace(
+        "const addon = (0, import_node_gyp_build.default)(ROOT_DIR);",
+        "const addon = require(" + JSON.stringify(binary) + ");",
+      ),
+  );
+  const output = execFileSync(reader, ["--showdesktopkey", "--ignorewal"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const key = output.match(/\b[0-9a-f]{64}\b/i)?.[0];
+  if (!key) throw Error();
+  const { Database } = createRequire(import.meta.url)(modulePath);
+  const dbPath = path.join(process.env.APPDATA!, "Signal/sql/db.sqlite");
+  if (!fs.existsSync(dbPath)) throw Error();
+  const db = new Database(dbPath);
+  try {
+    db.exec(`PRAGMA key = "x'${key}'"; PRAGMA query_only=ON; BEGIN;`);
+    const accountRow = db
+      .prepare("SELECT json FROM items WHERE id='number_id'")
+      .get();
+    const account = JSON.parse(accountRow.json).value.split(".")[0];
+    if (!/^\+\d+$/.test(account)) throw Error();
+    const messages: any[] = [];
+    let found = 0,
+      skipped = 0;
+    for (const { id: group } of selected) {
+      const conversation = db
+        .prepare(
+          "SELECT id FROM conversations WHERE json_extract(json,'$.groupId')=?",
+        )
+        .get([group]);
+      if (!conversation) continue;
+      found++;
+      const rows = db
+        .prepare(
+          "SELECT * FROM messages WHERE conversationId=? ORDER BY sent_at,id",
+        )
+        .all([conversation.id]);
+      for (const row of rows) {
+        const m = { ...JSON.parse(row.json), ...row },
+          sender = m.sourceServiceId ?? m.sourceUuid ?? m.source;
+        let name: string | undefined;
+        if (sender) {
+          const contact = db
+            .prepare(
+              "SELECT COALESCE(json_extract(json,'$.name'),name) AS name,COALESCE(json_extract(json,'$.profileName'),profileName) AS first,json_extract(json,'$.profileFamilyName') AS last FROM conversations WHERE json_extract(json,'$.serviceId')=? OR json_extract(json,'$.uuid')=? OR json_extract(json,'$.e164')=? LIMIT 1",
+            )
+            .get([sender, sender, sender]);
+          if (contact)
+            name =
+              contact.name ||
+              [contact.first, contact.last].filter(Boolean).join(" ");
+        }
+        const converted = convertDesktopMessage(m, group, account, name);
+        if (converted) messages.push(converted);
+        else skipped++;
+      }
+    }
+    db.exec("ROLLBACK");
+    fs.writeFileSync(outputFile, JSON.stringify({ account, messages }), {
+      mode: 0o600,
+    });
+    console.log(
+      JSON.stringify({
+        selected: selected.length,
+        found,
+        exported: messages.length,
+        skipped,
+        named: messages.filter((m) => m.senderName).length,
+      }),
+    );
+  } finally {
+    db.close();
+  }
+}
+main().catch(() => {
+  console.error(
+    "History export failed. No keys or private message contents were logged.",
+  );
+  process.exitCode = 1;
+});

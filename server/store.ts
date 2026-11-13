@@ -26,8 +26,10 @@ export class Store {
       CREATE TABLE IF NOT EXISTS memberships(user_id TEXT,group_id TEXT,name TEXT,PRIMARY KEY(user_id,group_id));
       CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,group_id TEXT NOT NULL,sender TEXT NOT NULL,body TEXT NOT NULL,timestamp INTEGER NOT NULL,outgoing INTEGER NOT NULL,expires INTEGER);
       CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY,message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,data BLOB NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sender_names(user_id TEXT NOT NULL,sender TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(user_id,sender));
       CREATE INDEX IF NOT EXISTS photo_message ON photos(message_id);
       CREATE INDEX IF NOT EXISTS message_room ON messages(user_id,group_id,timestamp);
+      CREATE INDEX IF NOT EXISTS message_sender ON messages(user_id,sender,id);
       CREATE TABLE IF NOT EXISTS deleted_messages(id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sends(user_id TEXT,request_id TEXT,body_hash TEXT,state TEXT,timestamp INTEGER,PRIMARY KEY(user_id,request_id));`);
     if (this.db.prepare("PRAGMA user_version").get()?.user_version === 0) {
@@ -73,5 +75,10 @@ export class Store {
       .prepare("DELETE FROM messages WHERE expires IS NOT NULL AND expires<=?")
       .run(Date.now());
     this.db.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
+    this.db
+      .prepare(
+        "DELETE FROM sender_names WHERE NOT EXISTS (SELECT 1 FROM messages WHERE user_id=sender_names.user_id AND sender=sender_names.sender)",
+      )
+      .run();
   }
 }

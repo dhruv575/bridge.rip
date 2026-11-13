@@ -16,6 +16,8 @@ const { app, store } = await createApp({
   signal: {
     close() {},
     async call(user, method) {
+      if (method === "listContacts")
+        return ["Maya", "Alex"].map((uuid) => ({ uuid, name: uuid }));
       if (method === "getAvatar")
         return { data: fixturePhoto.toString("base64") };
       if (method === "startLink")
@@ -44,7 +46,7 @@ const { app, store } = await createApp({
                 "INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?,?,NULL)",
               )
               .run(
-                user + "-sample-" + i,
+                digest(user + "-sample-" + i),
                 user,
                 "builders",
                 samples[i][0],
@@ -56,13 +58,13 @@ const { app, store } = await createApp({
         if (
           store.db
             .prepare("SELECT 1 FROM messages WHERE id=?")
-            .get(user + "-sample-0")
+            .get(digest(user + "-sample-0"))
         )
           store.db
             .prepare("INSERT OR IGNORE INTO photos VALUES(?,?,?,?,?)")
             .run(
               digest(user + "-photo"),
-              user + "-sample-0",
+              digest(user + "-sample-0"),
               fixturePhoto,
               600,
               400,

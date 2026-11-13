@@ -35,6 +35,8 @@ type Group = {
 type Message = {
   id: string;
   sender: string;
+  senderName?: string;
+  senderAvatar?: string;
   body: string;
   timestamp: number;
   outgoing: number;
@@ -45,24 +47,41 @@ type Me = {
   linked: boolean;
   link?: { status: string; qr?: string; error?: string };
 };
-function GroupIcon({ src, token }: { src?: string; token: string }) {
+function GroupIcon({
+  src,
+  token,
+  person = false,
+}: {
+  src?: string;
+  token: string;
+  person?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   if (src && !failed)
     return (
       <Image
-        accessibilityLabel="Group picture"
+        accessibilityLabel={person ? "Profile picture" : "Group picture"}
         source={{
           uri: SERVER + src,
           headers: { Authorization: "Bearer " + token },
           cache: "reload",
         }}
-        style={[s.groupIcon, { overflow: "hidden" }]}
+        style={[
+          s.groupIcon,
+          { overflow: "hidden" },
+          person && { width: 24, height: 24, borderRadius: 12 },
+        ]}
         onError={() => setFailed(true)}
       />
     );
   return (
-    <View style={s.groupIcon}>
+    <View
+      style={[
+        s.groupIcon,
+        person && { width: 24, height: 24, borderRadius: 12 },
+      ]}
+    >
       <Svg
         width={20}
         height={20}
@@ -72,7 +91,13 @@ function GroupIcon({ src, token }: { src?: string; token: string }) {
         strokeWidth={1.5}
         strokeLinecap="round"
       >
-        <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0" />
+        <Path
+          d={
+            person
+              ? "M5 21v-2a7 7 0 0 1 14 0v2M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0"
+              : "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"
+          }
+        />
       </Svg>
     </View>
   );
@@ -156,6 +181,8 @@ function Screen() {
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [query, setQuery] = useState(""),
     [privacy, setPrivacy] = useState(false);
+  const historyStart = useRef<number | null>(null);
+  const [hasOlder, setHasOlder] = useState(false);
   const requestId = useRef<{ body: string; group: string; id: string } | null>(
       null,
     ),
@@ -249,14 +276,25 @@ function Screen() {
   }, [me?.linked]);
   useEffect(() => {
     setMessages([]);
+    historyStart.current = null;
+    setHasOlder(false);
     if (!group) return;
     let alive = true;
     const id = group.id;
     const tick = async () => {
       if (AppState.currentState !== "active") return;
+      const start = historyStart.current;
       try {
-        const ms = await request("/messages?group=" + encodeURIComponent(id));
-        if (alive) setMessages(ms);
+        const ms = await request(
+          "/messages?group=" +
+            encodeURIComponent(id) +
+            (historyStart.current ? "&since=" + historyStart.current : ""),
+        );
+        if (alive && start === historyStart.current) {
+          if (!historyStart.current) setHasOlder(ms.length === 200);
+          historyStart.current = ms[0]?.timestamp ?? historyStart.current;
+          setMessages(ms);
+        }
       } catch (e) {
         if (alive) {
           setMessages([]);
@@ -316,7 +354,11 @@ function Screen() {
     await request("/messages", { group: id, body, requestId: send.id });
     requestId.current = null;
     setDrafts((d) => ({ ...d, [id]: "" }));
-    const ms = await request("/messages?group=" + encodeURIComponent(id));
+    const ms = await request(
+      "/messages?group=" +
+        encodeURIComponent(id) +
+        (historyStart.current ? "&since=" + historyStart.current : ""),
+    );
     if (currentGroup.current === id) setMessages(ms);
   }
   return (
@@ -604,6 +646,45 @@ function Screen() {
                   scroll.current?.scrollToEnd({ animated: false });
               }}
             >
+              {hasOlder && (
+                <Button
+                  title="Load older messages"
+                  secondary
+                  small
+                  disabled={busy}
+                  onPress={() =>
+                    void action(async () => {
+                      const first = messages[0],
+                        id = group.id;
+                      if (!first) return;
+                      const older = await request(
+                        "/messages?group=" +
+                          encodeURIComponent(id) +
+                          "&before=" +
+                          first.timestamp +
+                          "&beforeId=" +
+                          first.id,
+                      );
+                      if (currentGroup.current !== id) return;
+                      nearBottom.current = false;
+                      historyStart.current =
+                        older[0]?.timestamp ?? first.timestamp;
+                      setHasOlder(older.length === 200);
+                      setMessages((ms) =>
+                        [
+                          ...new Map(
+                            [...older, ...ms].map((m) => [m.id, m]),
+                          ).values(),
+                        ].sort(
+                          (a, b) =>
+                            a.timestamp - b.timestamp ||
+                            a.id.localeCompare(b.id),
+                        ),
+                      );
+                    })
+                  }
+                />
+              )}
               {!messages.length && (
                 <View style={s.empty}>
                   <Body>No messages yet</Body>
@@ -618,8 +699,9 @@ function Screen() {
                   style={[s.message, !!m.outgoing && s.outgoing]}
                 >
                   <View style={s.meta}>
+                    <GroupIcon person src={m.senderAvatar} token={token} />
                     <Body style={s.sender}>
-                      {m.outgoing ? "You" : m.sender}
+                      {m.outgoing ? "You" : (m.senderName ?? "Signal member")}
                     </Body>
                     <Body style={s.time}>
                       {new Date(m.timestamp).toLocaleTimeString([], {
