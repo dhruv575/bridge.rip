@@ -29,7 +29,13 @@ function createWindow() {
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
     titleBarOverlay: process.platform === "darwin" ? false : { color: nativeTheme.shouldUseDarkColors ? "#1b1e22" : "#fafafa", symbolColor: nativeTheme.shouldUseDarkColors ? "#f2f2f0" : "#171717", height: 42 },
     trafficLightPosition: { x: 14, y: 14 },
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
   });
   win.on("close", () => { if (!win.isMaximized() && !win.isMinimized()) fs.writeFileSync(boundsFile, JSON.stringify(win.getBounds())); });
   win.webContents.on("did-finish-load", () => { void win.webContents.insertCSS(`

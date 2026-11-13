@@ -14,6 +14,7 @@
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "playwright test",
+    "test:desktop": "node tests/desktop-security.cjs",
     "desktop": "electron desktop/main.cjs",
     "desktop:win": "electron-builder --win nsis",
     "desktop:mac": "electron-builder --mac dmg",
