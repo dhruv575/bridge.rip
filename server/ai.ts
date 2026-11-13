@@ -1,4 +1,7 @@
 import { z } from "zod";
+export class AiError extends Error {
+  readonly statusCode = 502;
+}
 export type AiGenerator = (
   instructions: string,
   input: unknown,
@@ -6,8 +9,7 @@ export type AiGenerator = (
 ) => Promise<unknown>;
 export const generate: AiGenerator = async (instructions, input, schema) => {
   const key = process.env.OPENAI_API_KEY;
-  if (!key)
-    throw Object.assign(Error("OpenAI is not configured"), { statusCode: 503 });
+  if (!key) throw new AiError("OpenAI is not configured");
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
@@ -21,7 +23,7 @@ export const generate: AiGenerator = async (instructions, input, schema) => {
       instructions,
       input: JSON.stringify(input),
       reasoning: { effort: "low" },
-      max_output_tokens: 2400,
+      max_output_tokens: 6000,
       text: {
         format: {
           type: "json_schema",
@@ -33,20 +35,14 @@ export const generate: AiGenerator = async (instructions, input, schema) => {
     }),
   });
   if (!response.ok)
-    throw Object.assign(
-      Error(
-        response.status === 429
-          ? "OpenAI is busy or its budget is exhausted. Try again later."
-          : "OpenAI could not complete this request.",
-      ),
-      { statusCode: 502 },
+    throw new AiError(
+      response.status === 429
+        ? "OpenAI is busy or its budget is exhausted. Try again later."
+        : "OpenAI could not complete this request.",
     );
   const data: any = await response.json();
   if (data.status !== "completed")
-    throw Object.assign(
-      Error("The answer did not finish. Try a narrower question."),
-      { statusCode: 502 },
-    );
+    throw new AiError("The answer did not finish. Try a narrower question.");
   const output = data.output
     ?.filter((o: any) => o.type === "message")
     .flatMap((o: any) => o.content ?? [])
@@ -56,9 +52,7 @@ export const generate: AiGenerator = async (instructions, input, schema) => {
   try {
     return JSON.parse(output);
   } catch {
-    throw Object.assign(Error("The answer was not in the expected format"), {
-      statusCode: 502,
-    });
+    throw new AiError("The answer was not in the expected format");
   }
 };
 export const answerSchema = {

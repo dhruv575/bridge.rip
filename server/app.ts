@@ -20,7 +20,7 @@ import { safeUrl } from "./content.ts";
 import { parseGroups } from "./groups.ts";
 import { mcpRoutes } from "./mcp.ts";
 import { workspaceRoutes } from "./workspace.ts";
-import type { AiGenerator } from "./ai.ts";
+import { AiError, type AiGenerator } from "./ai.ts";
 import { engagementRoutes } from "./engagement.ts";
 import { reactionSummary, quoteSummary } from "./message-context.ts";
 import { historyBatch, importHistory } from "./history.ts";
@@ -91,6 +91,8 @@ export async function createApp(options: {
     req.user = user;
   });
   app.setErrorHandler((error, _req, reply) => {
+    if (error instanceof AiError)
+      return reply.code(error.statusCode).send({ error: error.message });
     if (error instanceof z.ZodError)
       return reply.code(400).send({ error: "Invalid input" });
     const e = error as Error & { statusCode?: number };
