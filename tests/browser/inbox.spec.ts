@@ -61,6 +61,8 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("I’ll bring the updated designs.");
   await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sent to Signal" })).toBeVisible();
+  await expect(page.locator(".slack-send")).toHaveAttribute("data-sent", "true");
   await expect(
     page.getByRole("log").getByText("I’ll bring the updated designs."),
   ).toBeVisible();

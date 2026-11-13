@@ -1,3 +1,4 @@
+import { easeOut, motionAllowed } from "./motion";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
 import { Icon } from "./Icons";
@@ -43,9 +44,40 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
   const [open, setOpen] = useState<string | null>(null),
     [failed, setFailed] = useState<Set<string>>(new Set());
   const dialog = useRef<HTMLDialogElement>(null);
+  const origin = useRef<HTMLImageElement | null>(null);
+  const zoom = useRef<Animation | null>(null);
+  const closing = useRef(false);
+  function thumbnailTransform(image: HTMLImageElement) {
+    const from = origin.current?.getBoundingClientRect(), to = image.getBoundingClientRect();
+    if (!from || !from.width || !to.width) return null;
+    return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+  }
+  function enter(image: HTMLImageElement) {
+    if (!dialog.current?.open || !motionAllowed() || closing.current) return;
+    zoom.current?.cancel();
+    const transform = thumbnailTransform(image);
+    if (transform) zoom.current = image.animate([{ transform, opacity: .7 }, { transform: "none", opacity: 1 }], { duration: 250, easing: easeOut });
+  }
+  function closePhoto() {
+    if (closing.current) return;
+    const image = dialog.current?.querySelector<HTMLImageElement>("img");
+    if (!image || !motionAllowed()) { setOpen(null); return; }
+    const currentTransform = getComputedStyle(image).transform;
+    zoom.current?.cancel();
+    const transform = thumbnailTransform(image);
+    if (!transform) { setOpen(null); return; }
+    closing.current = true;
+    const animation = image.animate([{ transform: currentTransform, opacity: 1 }, { transform, opacity: .3 }], { duration: 200, easing: easeOut, fill: "forwards" });
+    zoom.current = animation;
+    animation.onfinish = () => { setOpen(null); closing.current = false; animation.cancel(); };
+  }
+  useEffect(() => () => zoom.current?.cancel(), []);
   useEffect(() => {
-    if (open) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (open) {
+      dialog.current?.showModal();
+      const image = dialog.current?.querySelector<HTMLImageElement>("img");
+      if (image?.complete) enter(image);
+    } else { zoom.current?.cancel(); closing.current = false; dialog.current?.close(); }
   }, [open]);
   useEffect(() => {
     if (open && !photos.some((p) => p.id === open)) setOpen(null);
@@ -67,7 +99,7 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
             size="media"
             className="photo-button"
             aria-label="Open photo"
-            onClick={() => setOpen(p.id)}
+            onClick={(event) => { origin.current = event.currentTarget.querySelector("img"); setOpen(p.id); }}
             disabled={failed.has(p.id)}
           >
             {failed.has(p.id) ? (
@@ -99,17 +131,17 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
         onCancel={() => setOpen(null)}
         onClose={() => setOpen(null)}
         onClick={(e) => {
-          if (e.target === e.currentTarget) setOpen(null);
+          if (e.target === e.currentTarget) closePhoto();
         }}
       >
         <Button
           variant="secondary"
           size="comfortableRounded"
-          onClick={() => setOpen(null)}
+          onClick={closePhoto}
         >
           Close photo
         </Button>
-        {photo && <img src={photo.url} alt="Full-size chat photo" />}
+        {photo && <img src={photo.url} alt="Full-size chat photo" onLoad={event => enter(event.currentTarget)} />}
       </dialog>
     </>
   );

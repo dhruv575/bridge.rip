@@ -1,3 +1,5 @@
+import { avatarColor } from "../src/avatarColor";
+import { initials } from "../vendor/cosign-ui/src/initials";
 import { NativeWorkspace } from "./WorkspaceTools";
 import { NativeMessageActions } from "./MessageActions";
 import * as DocumentPicker from "expo-document-picker";
@@ -54,10 +56,14 @@ function GroupIcon({
   src,
   token,
   person = false,
+  name = "",
+  identity = "",
 }: {
   src?: string;
   token: string;
   person?: boolean;
+  name?: string;
+  identity?: string;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
@@ -78,6 +84,7 @@ function GroupIcon({
         onError={() => setFailed(true)}
       />
     );
+  if (person) return <View style={[s.groupIcon, { width: 24, height: 24, borderRadius: 8, backgroundColor: avatarColor(identity || name) }]}><Body style={{ color: "#fff", fontSize: 10, fontWeight: "600" }}>{initials(name)}</Body></View>;
   return (
     <View
       style={[
@@ -611,7 +618,7 @@ function Screen() {
                     }
                     style={s.chatRow}
                   >
-                    <GroupIcon src={g.avatar} token={token} />
+                    <GroupIcon person={g.kind === "direct"} name={g.name} identity={g.id} src={g.avatar} token={token} />
                     <Body style={s.rowTitle}>
                       {g.kind === "direct" ? "" : "# "}
                       {g.name}
@@ -685,7 +692,7 @@ function Screen() {
                     }}
                     style={s.chatRow}
                   >
-                    <GroupIcon src={g.avatar} token={token} />
+                    <GroupIcon person={g.kind === "direct"} name={g.name} identity={g.id} src={g.avatar} token={token} />
                     <View style={s.rowCopy}>
                       <Body style={s.rowTitle}>{g.name}</Body>
                       <Body numberOfLines={1} style={s.preview}>
@@ -788,7 +795,7 @@ function Screen() {
               {messages.map((m) => (
                 <View key={m.id} style={s.message}>
                   <View style={s.meta}>
-                    <GroupIcon person src={m.senderAvatar} token={token} />
+                    <GroupIcon person name={m.senderName} identity={m.sender} src={m.senderAvatar} token={token} />
                     <Body style={s.sender}>
                       {m.outgoing ? "You" : (m.senderName ?? "Signal member")}
                     </Body>

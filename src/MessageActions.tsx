@@ -1,3 +1,4 @@
+import { confirmReaction } from "./motion";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@cosign/ui/Button";
@@ -53,6 +54,7 @@ export function MessageActions({
     [custom, setCustom] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState<{ emoji: string } | null>(null);
   const pending = useRef<{ key: string; id: string } | null>(null);
   const root = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
@@ -141,6 +143,11 @@ export function MessageActions({
       window.removeEventListener("resize", scroll);
     };
   }, [open, touchOpen, id]);
+  useLayoutEffect(() => {
+    if (!confirmed) return;
+    const chip = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-reaction]") ?? []).find(el => el.dataset.reaction === confirmed.emoji);
+    if (chip) { confirmReaction(chip); setConfirmed(null); }
+  }, [confirmed, message.reactions]);
   async function react(emoji: string, remove = false) {
     if (!onReact || busy) return;
     const key = emoji + ":" + remove;
@@ -153,6 +160,7 @@ export function MessageActions({
     try {
       await onReact(message.id, emoji, remove, pending.current.id);
       pending.current = null;
+      if (!remove) setConfirmed({ emoji });
       dismiss(true);
       setCustom("");
     } catch (e) {
@@ -172,6 +180,7 @@ export function MessageActions({
           {message.reactions?.map((r) => (
             <Button
               key={r.emoji}
+              data-reaction={r.emoji}
               variant="quietPlain"
               size="compact"
               className={"reaction-chip " + (r.mine ? "mine" : "")}

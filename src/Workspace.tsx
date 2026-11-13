@@ -4,7 +4,7 @@ import type { WorkspaceView } from "./WorkspaceTools";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextAreaField, TextField } from "@cosign/ui/Field";
-import { Avatar } from "@cosign/ui/Avatar";
+import { Avatar } from "./PersonAvatar";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { MessageMedia } from "./Media";
 import { Icon } from "./Icons";
@@ -93,6 +93,13 @@ export function InboxView({
   search?: string;
   onSearch?: (value: string) => void;
 }) {
+  const [sentIn, setSentIn] = useState("");
+  useEffect(() => {
+    if (!sentIn) return;
+    const timer = setTimeout(() => setSentIn(""), 1600);
+    return () => clearTimeout(timer);
+  }, [sentIn]);
+  useEffect(() => setSentIn(""), [selected]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({}),
     [mobileDetail, setMobileDetail] = useState(false),
     [mode, setMode] = useState<"home" | "dm">("home"),
@@ -277,6 +284,7 @@ export function InboxView({
     try {
       await onSend(draft.body, request.id, options);
       pending.current = null;
+      setSentIn(id);
       jumpToLatest();
       setDrafts((d) => ({ ...d, [id]: empty }));
       setError("");
@@ -312,7 +320,7 @@ export function InboxView({
       >
         {g.kind === "direct" ? (
           <Avatar
-            src={g.avatar}
+            identity={g.id} src={g.avatar}
             name={g.name}
             size={22}
             shape="rounded"
@@ -518,7 +526,7 @@ export function InboxView({
               </Button>
               {group.kind === "direct" ? (
                 <Avatar
-                  src={group.avatar}
+                  identity={group.id} src={group.avatar}
                   name={group.name}
                   size={28}
                   shape="rounded"
@@ -705,7 +713,7 @@ export function InboxView({
                             {!compact ? (
                               <Avatar
                                 priority
-                                src={m.senderAvatar}
+                                identity={m.sender} src={m.senderAvatar}
                                 name={m.senderName ?? "Signal member"}
                                 size={36}
                                 shape="rounded"
@@ -968,7 +976,7 @@ export function InboxView({
                               onClick={() => insertMention(m)}
                             >
                               <Avatar
-                                src={m.avatar}
+                                identity={m.id} src={m.avatar}
                                 name={m.name}
                                 size={24}
                                 shape="rounded"
@@ -1079,11 +1087,13 @@ export function InboxView({
                         >
                           <Icon name="link" />
                         </Button>
+                        <span className="send-confirmation" role="status">{sentIn === selected ? "Sent to Signal" : ""}</span>
                         {uploading > 0 && <small>Uploading…</small>}
                       </div>
                       <Button
                         type="submit"
                         className="slack-send"
+                        data-sent={sentIn === selected || undefined}
                         size="compactIcon"
                         aria-label="Send message"
                         disabled={
@@ -1092,7 +1102,7 @@ export function InboxView({
                           (!draft.body.trim() && !draft.files.length)
                         }
                       >
-                        <Icon name="send" />
+                        <span className="send-glyph"><Icon name="send" /></span><span className="sent-glyph"><Icon name="check" /></span>
                       </Button>
                     </div>
                     <TextField
@@ -1149,7 +1159,7 @@ export function InboxView({
                       onClick={() => onPerson?.(m.id)}
                     >
                       <Avatar
-                        src={m.avatar}
+                        identity={m.id} src={m.avatar}
                         name={m.name}
                         size={32}
                         shape="rounded"

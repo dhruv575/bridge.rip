@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextField, TextAreaField } from "@cosign/ui/Field";
-import { Avatar } from "@cosign/ui/Avatar";
+import { Avatar } from "./PersonAvatar";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { api, type Message, type Group } from "./api";
 import { RichText, LinkPreviews } from "./RichMessage";
@@ -29,7 +29,7 @@ function Evidence({
   return (
     <article className="evidence-row">
       <Avatar
-        src={m.senderAvatar}
+        identity={m.sender} src={m.senderAvatar}
         name={m.senderName ?? "Signal member"}
         size={32}
         shape="rounded"
@@ -488,7 +488,7 @@ export function WorkspaceTools({
                     "/api/direct/avatar?recipient=" +
                     encodeURIComponent(personId)
                   }
-                  name={data.name}
+                  identity={personId} name={data.name}
                   size={64}
                   shape="rounded"
                   fallback="person"
@@ -529,7 +529,7 @@ export function WorkspaceTools({
                     onClick={() => onPerson(p.id)}
                   >
                     <Avatar
-                      src={p.avatar}
+                      identity={p.id} src={p.avatar}
                       name={p.name}
                       size={40}
                       shape="rounded"

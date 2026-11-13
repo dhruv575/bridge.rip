@@ -372,3 +372,23 @@ html[data-input="keyboard"] :is(.photo-dialog, .composer-reply, .jump-latest, .m
 @media (max-width: 700px) {
   .slack-message .media-tile .photo-button img, .media-tile .photo-button img, .media-tile video { max-height: 210px; }
 }
+
+/* Identity stays consistent across the inbox, directory and search results. */
+.person-avatar { display: inline-flex; flex: 0 0 auto; vertical-align: middle; }
+.person-avatar > span { background: var(--person-color) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; letter-spacing: -.02em; }
+.photo-dialog { transition: opacity 200ms var(--bridge-ease-out); transform: none; }
+.photo-dialog > img { transform-origin: top left; }
+@starting-style { .photo-dialog[open] { transform: none; } }
+
+.slack-send { position: relative; }
+.slack-send .send-glyph, .slack-send .sent-glyph { display: grid; place-items: center; transition: opacity 160ms var(--bridge-ease-out), transform 160ms var(--bridge-ease-out); }
+.slack-send .sent-glyph { position: absolute; opacity: 0; transform: translateY(5px) scale(.8); }
+.slack-send .sent-glyph svg { transform: none; }
+.slack-send[data-sent] .send-glyph { opacity: 0; transform: translateY(-5px) scale(.8); }
+.slack-send[data-sent] .sent-glyph { opacity: 1; transform: none; }
+.slack-send[data-sent] { opacity: 1; }
+.send-confirmation { font-size: 11px; color: var(--muted); }
+.member-panel { opacity: 1; transform: none; transition: opacity 200ms var(--bridge-ease-out), transform 200ms var(--bridge-ease-out); }
+@starting-style { .member-panel { opacity: 0; transform: translateX(12px); } }
+html[data-input="keyboard"] :is(.send-glyph, .sent-glyph, .member-panel) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .send-glyph, .sent-glyph, .member-panel { transition: none !important; } }
