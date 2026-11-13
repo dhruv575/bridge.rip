@@ -11,7 +11,7 @@ function put(relative,source,transform=s=>s){
  const dest=path.join(target,relative);fs.mkdirSync(path.dirname(dest),{recursive:true});
  fs.writeFileSync(dest,transform(raw));records.push({source,destination:relative,sha256:crypto.createHash('sha256').update(raw).digest('hex')});
 }
-for(const f of ['Tooltip.tsx','Button.tsx','Button.module.css','Field.tsx','Field.module.css','CosignLoader.tsx','CosignLoader.module.css','cosignMarkGeometry.ts','motion.module.css','StatusMessage.tsx','observeResize.tsx','theme.css','Dialog.css'])put('src/'+f,'packages/ui/src/'+f,s=>s.replace('../../../lib/observeResize','./observeResize').replace('../../../assets/design/tokens.css','./tokens.css'));
+for(const f of ['SkeletonBlock.tsx','Tooltip.tsx','Button.tsx','Button.module.css','Field.tsx','Field.module.css','CosignLoader.tsx','CosignLoader.module.css','cosignMarkGeometry.ts','motion.module.css','StatusMessage.tsx','observeResize.tsx','theme.css','Dialog.css'])put('src/'+f,'packages/ui/src/'+f,s=>s.replace('../../../lib/observeResize','./observeResize').replace('../../../assets/design/tokens.css','./tokens.css'));
 put('src/tokens.css','assets/design/tokens.css');
 put('src/Avatar.tsx','packages/ui/src/Avatar.tsx',s=>s.replace('../../../lib/initials','./initials'));
 for(const f of ['GhostIcon.tsx','publicMediaUrl.ts'])put('src/'+f,'packages/ui/src/'+f,s=>s.replace('../../../lib/ghostIcon','./ghostIconGeometry'));

@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Fastify from 'fastify';
+import { Store } from '../server/store.ts';
+import { parseOG, publicAddress, previewUrl, previewRoutes } from '../server/link-previews.ts';
+import { reconcileMessages } from '../src/messageState.ts';
+import type { Message } from '../src/api.ts';
+test('metadata supports OG, relative images, entities and title fallback',()=>{
+  assert.deepEqual(parseOG(`<head><meta content="A &amp; B" property="og:title"><meta name='description' content='Read &#39;this&#39;'><meta property='og:image' content='/cover.png'></head>`,'https://example.com/post'),{title:'A & B',description:"Read 'this'",image:'https://example.com/cover.png'});
+  assert.equal(parseOG('<title>Fallback</title><meta property="og:image" content="http://127.0.0.1/x">','https://example.com').image,undefined);
+});
+test('preview destinations reject private, mapped and special addresses',()=>{
+  for(const ip of ['127.0.0.1','10.0.0.1','169.254.169.254','192.168.1.1','100.64.0.1','::1','::ffff:127.0.0.1','fc00::1','2001:db8::1','2002:7f00:1::']) assert.equal(publicAddress(ip),false,ip);
+  assert.equal(publicAddress('1.1.1.1'),true);assert.equal(publicAddress('2606:4700:4700::1111'),true);
+  for(const url of ['file:///x','http://2130706433/','http://example.com:8080/','https://user:pass@example.com/']) assert.throws(()=>previewUrl(url));
+});
+test('unchanged polling preserves identities; edits and expiry remain observable',()=>{
+  const old=[{id:'one',body:'hello'},{id:'two',body:'there'}] as Message[];
+  assert.equal(reconcileMessages(old,structuredClone(old)),old);
+  const edited=reconcileMessages(old,[old[0],{...old[1],body:'edited'}]);
+  assert.equal(edited[0],old[0]);assert.notEqual(edited[1],old[1]);
+  assert.equal(reconcileMessages(old,[old[0]]).length,1);
+});
+test('preview and image access remain tied to permitted, retained message',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'coslack-og-')),store=new Store(dir),app=Fastify();
+  const user=store.addDevice();let reads=0;
+  store.db.prepare('INSERT INTO memberships VALUES(?,?,?)').run(user,'group','Group');
+  store.db.prepare('INSERT INTO selected_groups VALUES(?,?,?)').run(user,'group','Group');
+  store.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?,?,NULL)').run('message',user,'group','person','https://example.com/post',Date.now(),0);
+  app.decorateRequest('user');app.addHook('onRequest',async req=>{req.user=store.user(user)!});
+  previewRoutes(app,store,async()=>{reads++;return {title:'OG title',description:'Description',image:Buffer.from('image')}});
+  const path='/api/messages/message/link-preview?url='+encodeURIComponent('https://example.com/post');
+  try {
+    const response=await app.inject(path);assert.equal(response.statusCode,200);assert.equal(response.json().title,'OG title');
+    assert.equal((await app.inject(response.json().image)).statusCode,200);assert.equal(reads,1);
+    assert.equal((await app.inject(path.replace('example.com','other.com'))).statusCode,400);
+    store.db.prepare('DELETE FROM selected_groups WHERE user_id=?').run(user);
+    assert.equal((await app.inject(path)).statusCode,404);assert.equal((await app.inject(path+'&image=1')).statusCode,404);
+  } finally {await app.close();store.db.close();rmSync(dir,{recursive:true,force:true});}
+});

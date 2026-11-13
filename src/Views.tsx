@@ -1,5 +1,6 @@
 import { GroupPicture, Photos } from "./Media";
-import { Avatar } from "@cosign/ui/Avatar";
+import { Avatar } from "./PersonAvatar";
+import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
 import { Button } from "@cosign/ui/Button";
 import { CheckboxField, TextAreaField, TextField } from "@cosign/ui/Field";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
@@ -20,7 +21,7 @@ export function ConnectView({
   return (
     <main className="connect-page">
       <section className="connect-panel">
-        <CosignLoader size={48} settled={!busy} />
+        <CosignLoader size={48} settled />
         <h1>{waiting ? "Link this device" : "Connect Signal"}</h1>
         {waiting ? (
           <>
@@ -48,12 +49,13 @@ export function ConnectView({
           </>
         ) : (
           <>
+            {busy && <div role="status" aria-label="Preparing Signal QR code" className="qr-frame"><SkeletonBlock className="qr-skeleton" corners="lg" /></div>}
             <p className="connect-description">
               Bring the Signal chats you choose into Coslack.
             </p>
             <Button
               size="comfortableRounded"
-              pending={busy}
+              disabled={busy}
               successFeedback={false}
               onClick={onConnect}
               className="connect-action"

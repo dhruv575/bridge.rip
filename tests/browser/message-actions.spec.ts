@@ -130,6 +130,21 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path:"test-results/page-search-mobile.png"});
+  // A poll (including a reaction update) must not drag a reader 60px back to the bottom.
+  await page.setViewportSize({width:1000,height:800});
+  let polls = 0;
+  const stamp = Date.now() - 200000;
+  await page.route("**/api/messages?**", route => {
+    polls++;
+    return route.fulfill({json:Array.from({length:200},(_,i)=>({id:"scroll-"+i,sender:"maya",senderName:"Maya",body:"A message to read while new activity arrives.",timestamp:stamp+i*1000,outgoing:0,expires:null,reactions:i===0&&polls>1?[{emoji:"ok",count:polls,mine:false,people:[]}]:[]}))});
+  });
+  await page.getByRole("button", {name:"Back to chats",exact:true}).click();
+  await expect(page.locator("article.message")).toHaveCount(200);
+  await page.locator(".slack-messages").evaluate(el => { el.scrollTop = el.scrollHeight-el.clientHeight-60; el.dispatchEvent(new Event("scroll")); });
+  const beforePoll = polls;
+  await expect.poll(()=>polls).toBeGreaterThan(beforePoll);
+  await expect.poll(()=>page.locator(".slack-messages").evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBe(60);
+
 
 });
 test("touch screens expose an explicit action toggle and keep picker inside the viewport", async ({

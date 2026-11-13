@@ -1,10 +1,11 @@
+import { LoadingRows } from "./LoadingRows";
 import { useEffect, useState } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextField, TextAreaField } from "@cosign/ui/Field";
 import { Avatar } from "./PersonAvatar";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { api, type Message, type Group } from "./api";
-import { RichText, LinkPreviews } from "./RichMessage";
+import { RichText, LinkPreviews, LinkCard } from "./RichMessage";
 import { MessageMedia } from "./Media";
 import { Icon } from "./Icons";
 import { QuotedMessage } from "./MessageActions";
@@ -57,12 +58,14 @@ function Evidence({
             variant="quietMuted"
             size="compact"
             onClick={() => onJump(m.id)}
+            aria-label="Open message"
+            title="Open message"
           >
-            Open message
+            <Icon name="chat" />
           </Button>
           {onSave && (
-            <Button variant="quietMuted" size="compact" onClick={onSave}>
-              {m.saved ? "Saved" : "Save for later"}
+            <Button variant="quietMuted" size="compact" onClick={onSave} aria-label={m.saved ? "Saved" : "Save for later"} title={m.saved ? "Saved" : "Save for later"}>
+              <Icon name={m.saved ? "check" : "bookmark"} />
             </Button>
           )}
         </footer>
@@ -244,18 +247,11 @@ export function WorkspaceTools({
     library: "Library",
     settings: "Settings",
   };
-  const descriptions: Record<string, string> = {
-    search: "Find the conversation worth coming back to.",
-    "catch-up": "A little context. Back in the loop.",
-    people: "The people in your corner of Signal.",
-    saved: "Keep the important things moving.",
-    library: "Everything shared, easy to find again.",
-    settings: "Make this workspace yours.",
-  };
   const aiControl = (
     <div className="ai-control" data-enabled={Boolean(aiSettings?.enabled)}>
       {aiSettings?.enabled ? (
         <Button
+          variant="quietMuted"
           size="compact"
           disabled={
             thinking ||
@@ -296,7 +292,7 @@ export function WorkspaceTools({
   return (
     <div className={"tools-page tools-" + view}>
       <header className="tools-header">
-        <div className="tools-title"><span className="tools-eyebrow">YOUR WORKSPACE</span><h2>{titles[view]}</h2><p>{descriptions[view]}</p></div>
+        <div className="tools-title"><h2>{titles[view]}</h2></div>
         <Button variant="quietMuted" size="compact" onClick={onClose} className="tools-back"><Icon name="back" /> Back to chats</Button>
         {view === "people" && personId && (
           <Button
@@ -402,11 +398,10 @@ export function WorkspaceTools({
         )}
       </div>
       {error && <StatusMessage tone="danger">{error}</StatusMessage>}
-      {loading && !data && (
-        <StatusMessage pending>
-          Loading {titles[view].toLowerCase()}...
-        </StatusMessage>
+      {((loading && !data) || (view === "settings" && !aiSettings)) && (
+        <LoadingRows label={"Loading " + titles[view].toLowerCase()} kind={view} />
       )}
+      {thinking && <LoadingRows label="Luna is reading" count={2} />}
       {answer && (
         <section className="ai-answer">
           <header>
@@ -541,7 +536,7 @@ export function WorkspaceTools({
                       <small>
                         {p.channels.map((c: any) => c.name).join("  -  ")}
                       </small>
-                      <small className="person-message-count">{p.messages.toLocaleString()} messages</small>
+
                     </span><Icon name="chevron" className="person-chevron" />
                   </Button>
                 ))}
@@ -576,7 +571,7 @@ export function WorkspaceTools({
               <article className="resource-row" key={r.id}>
                 <span className="resource-type" aria-label={r.kind}><Icon name={r.kind === "links" ? "link" : r.kind === "images" ? "image" : "file"} /></span>
                 <div>
-                  <a
+                  {r.kind === "links" ? <LinkCard messageId={r.sources[0]?.id ?? ""} preview={{ url: r.url, title: r.title === r.url ? undefined : r.title, description: r.description }} /> : <><a
                     href={r.url}
                     target={r.kind === "links" ? "_blank" : undefined}
                     rel="noopener noreferrer"
@@ -589,7 +584,7 @@ export function WorkspaceTools({
                       (r.kind === "links"
                         ? new URL(r.url).hostname
                         : Math.max(1, Math.round(r.size / 1024)) + " KB")}
-                  </p>
+                  </p></>}
                   <div className="resource-sources">
                     {r.sources.slice(0, 3).map((s: any) => (
                       <Button
@@ -608,7 +603,7 @@ export function WorkspaceTools({
             ))}
           </>
         )}
-        {view === "settings" && (
+        {view === "settings" && data && aiSettings && (
           <>
             <section className="settings-section">
               <h3>Luna</h3>

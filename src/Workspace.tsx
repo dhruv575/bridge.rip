@@ -1,3 +1,4 @@
+import { LoadingRows } from "./LoadingRows";
 import type { ReactNode } from "react";
 import { MessageActions, QuotedMessage } from "./MessageActions";
 import type { WorkspaceView } from "./WorkspaceTools";
@@ -48,6 +49,7 @@ export function InboxView({
   groups,
   selected,
   messages,
+  loading = false,
   busy,
   onSelect,
   onManage,
@@ -76,6 +78,7 @@ export function InboxView({
   groups: Group[];
   selected: string;
   messages: Message[];
+  loading?: boolean;
   busy: boolean;
   onSelect: (id: string) => void;
   onManage: () => void;
@@ -120,6 +123,8 @@ export function InboxView({
   const [showLatest, setShowLatest] = useState(false),
     [newMessages, setNewMessages] = useState(0);
   const lastTail = useRef<{ group: string; timestamp: number } | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [membersLoading, setMembersLoading] = useState(false);
   const scroll = useRef<HTMLDivElement>(null),
     nearBottom = useRef(true),
     lastGroup = useRef(""),
@@ -139,16 +144,27 @@ export function InboxView({
     setMembers([]);
     setError("");
     let alive = true;
+    setMembersLoading(!!selected && !!onMembers);
     if (selected && onMembers)
       void onMembers(selected)
         .then((m) => {
           if (alive) setMembers(m);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (alive) setMembersLoading(false); });
     return () => {
       alive = false;
     };
   }, [selected, onMembers]);
+  useEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selected, toolView]);
   function jumpToLatest() {
     const el = scroll.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -156,11 +172,13 @@ export function InboxView({
     setShowLatest(false);
     setNewMessages(0);
   }
+  const lastMessageId = useRef<string | undefined>(undefined);
+  const loadingFinished = useRef(false);
   useLayoutEffect(() => {
     const el = scroll.current,
       tail = messages.at(-1),
       previous = lastTail.current;
-    if (el && (lastGroup.current !== selected || nearBottom.current)) {
+    if (el && (lastGroup.current !== selected || (nearBottom.current && (tail?.id !== lastMessageId.current || loadingFinished.current)))) {
       el.scrollTop = el.scrollHeight;
       nearBottom.current = true;
       setShowLatest(false);
@@ -175,9 +193,11 @@ export function InboxView({
           n + messages.filter((m) => m.timestamp > previous.timestamp).length,
       );
     }
+    lastMessageId.current = tail?.id;
+    loadingFinished.current = loading;
     lastGroup.current = selected;
     if (tail) lastTail.current = { group: selected, timestamp: tail.timestamp };
-  }, [selected, messages]);
+  }, [selected, messages, loading]);
   useEffect(() => {
     if (toolView !== "chats") setMobileDetail(true);
   }, [toolView]);
@@ -588,19 +608,18 @@ export function InboxView({
                   aria-label="Messages"
                   aria-live="polite"
                   ref={scroll}
+                  onWheel={event => { if (event.deltaY < 0) nearBottom.current = false; }}
+                  onTouchMove={() => { nearBottom.current = false; }}
                   onScroll={() => {
                     const el = scroll.current!;
                     nearBottom.current =
-                      el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                      el.scrollHeight - el.scrollTop - el.clientHeight < 4;
                     setShowLatest(!nearBottom.current);
                     if (nearBottom.current) setNewMessages(0);
                   }}
-                  onLoadCapture={() => {
-                    const el = scroll.current;
-                    if (el && nearBottom.current)
-                      el.scrollTop = el.scrollHeight;
-                  }}
+
                 >
+                  <div ref={content} className="message-list-content">
                   {hasOlder && onOlder && (
                     <div className="older-row">
                       <Button
@@ -625,7 +644,8 @@ export function InboxView({
                       </Button>
                     </div>
                   )}
-                  {!visible.length && (
+                  {loading && <LoadingRows label="Loading messages" />}
+                  {!loading && !visible.length && (
                     <div className="conversation-intro">
                       <span className="intro-symbol">
                         <Icon
@@ -777,6 +797,7 @@ export function InboxView({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
                 {showLatest && tab === "messages" && (
                   <div className="latest-container">
@@ -1150,6 +1171,7 @@ export function InboxView({
                     Members of your selected Signal channels can appear in
                     Direct messages.
                   </p>
+                  {membersLoading && <LoadingRows label="Loading members" kind="people" count={4} />}
                   {members.map((m) => (
                     <Button
                       key={m.id}

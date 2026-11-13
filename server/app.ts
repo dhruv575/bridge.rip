@@ -1,3 +1,4 @@
+import { previewRoutes } from "./link-previews.ts";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
@@ -561,6 +562,7 @@ export async function createApp(options: {
       )
       .map((m) => presentMessage(req.user.id, m));
   });
+  previewRoutes(app, store);
   const avatarRefresh = new Map<string, number>();
   const profileReads = new Map<
     string,

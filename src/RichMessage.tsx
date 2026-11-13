@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
 import type { Message, SharedFile } from "./api";
 import { Icon } from "./Icons";
@@ -134,35 +135,39 @@ export function SharedFiles({ files }: { files: SharedFile[] }) {
     </div>
   );
 }
+type LinkMetadata = { url: string; title?: string; description?: string; image?: string };
+export function LinkCard({ preview, messageId }: { preview: LinkMetadata; messageId: string }) {
+  const anchor = useRef<HTMLAnchorElement>(null);
+  const [metadata, setMetadata] = useState<LinkMetadata>(preview);
+  const [loading, setLoading] = useState(!preview.image);
+  const [failedImage, setFailedImage] = useState(false);
+  useEffect(() => {
+    setMetadata(preview); setFailedImage(false);
+    if (preview.image) { setLoading(false); return; }
+    setLoading(true);
+    const abort = new AbortController();
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void fetch(`/api/messages/${encodeURIComponent(messageId)}/link-preview?url=${encodeURIComponent(preview.url)}`, { signal: abort.signal })
+        .then(async response => { if (!response.ok) return; const data = await response.json(); if (!abort.signal.aborted) setMetadata({ ...preview, title: data.title || preview.title, description: data.description || preview.description, image: data.image }); })
+        .catch(() => {})
+        .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    }, { rootMargin: "120px" });
+    if (anchor.current) observer.observe(anchor.current);
+    return () => { observer.disconnect(); abort.abort(); };
+  }, [messageId, preview.url, preview.title, preview.description, preview.image]);
+  return <a ref={anchor} className="link-preview" href={safeLink(preview.url) ?? undefined} target="_blank" rel="noopener noreferrer" aria-busy={loading || undefined}>
+    <span className="link-copy"><span className="link-host">{new URL(preview.url).hostname.replace(/^www\./, "")}</span>
+      <strong>{metadata.title || new URL(preview.url).hostname}</strong>
+      {metadata.description ? <span className="link-description">{metadata.description}</span> : loading ? <SkeletonBlock className="link-text-skeleton" corners="sm" /> : <span className="link-description">{new URL(preview.url).pathname === "/" ? "Open website" : new URL(preview.url).pathname}</span>}
+    </span>
+    {loading ? <SkeletonBlock className="link-image-skeleton" corners="lg" /> : metadata.image && !failedImage ? <img src={metadata.image} alt="" loading="lazy" onError={() => setFailedImage(true)} /> : null}
+  </a>;
+}
 export function LinkPreviews({ message }: { message: Message }) {
-  const explicit = message.previews ?? [],
-    fallback = [...message.body.matchAll(/https?:\/\/[^\s<>]+/g)]
-      .slice(0, 3)
-      .map((m) => ({
-        url: m[0].replace(/[.,!?;:)]+$/, ""),
-        title: "",
-        description: "",
-        image: undefined,
-      }));
-  const previews = explicit.length ? explicit : fallback;
-  return (
-    <>
-      {previews
-        .filter((p) => safeLink(p.url))
-        .map((p, i) => (
-          <a
-            className="link-preview"
-            key={i}
-            href={safeLink(p.url)!}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span className="link-host">{new URL(p.url).hostname}</span>
-            <strong>{p.title || p.url}</strong>
-            {p.description && <span>{p.description}</span>}
-            {p.image && <img src={p.image} alt="Link preview" loading="lazy" />}
-          </a>
-        ))}
-    </>
-  );
+  const explicit = message.previews ?? [];
+  const urls = [...new Set([...message.body.matchAll(/https?:\/\/[^\s<>]+/g)].map(match => match[0].replace(/[.,!?;:)]+$/, "")))];
+  const previews = [...explicit, ...urls.filter(url => !explicit.some(preview => preview.url === url)).map(url => ({ url }))].slice(0,3);
+  return <>{previews.filter(preview => safeLink(preview.url)).map(preview => <LinkCard key={preview.url} preview={preview} messageId={message.id} />)}</>;
 }

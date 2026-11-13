@@ -3,7 +3,8 @@ import { TextField } from "@cosign/ui/Field";
 import { Icon } from "./Icons";
 import { Button } from "@cosign/ui/Button";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
-import { CosignLoader } from "@cosign/ui/CosignLoader";
+import { LoadingRows } from "./LoadingRows";
+import { reconcileMessages } from "./messageState";
 import { api, type Group, type Message, type Member, type Upload } from "./api";
 import { ChooseChats, ConnectView, InboxView } from "./Views";
 import { WorkspaceTools, type WorkspaceView } from "./WorkspaceTools";
@@ -29,6 +30,12 @@ export function App() {
     setSearch("");
     setPersonId("");
   };
+  useEffect(() => {
+    if (view !== "search") return;
+    const input = document.querySelector<HTMLInputElement>(".tools-page input");
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }, [view]);
   async function openMessage(id: string) {
     const m = await api<Message>("/message/" + id);
     setView("chats");
@@ -51,7 +58,7 @@ export function App() {
         encodeURIComponent(selected) +
         (historyStart.current ? "&since=" + historyStart.current : ""),
     );
-    if (currentGroup.current === selected) setMessages(ms);
+    if (currentGroup.current === selected) setMessages(previous => reconcileMessages(previous, ms));
   }
 
   const [me, setMe] = useState<Me | null>(null),
@@ -61,6 +68,7 @@ export function App() {
   const [groups, setGroups] = useState<Group[]>([]),
     [selected, setSelected] = useState(""),
     [messages, setMessages] = useState<Message[]>([]),
+    [messagesLoading, setMessagesLoading] = useState(false),
     [choices, setChoices] = useState<Group[] | null>(null);
   useEffect(() => {
     if (!me?.linked) return;
@@ -147,6 +155,7 @@ export function App() {
   }, [me?.linked]);
   useEffect(() => {
     setMessages([]);
+    setMessagesLoading(!!selected);
     historyStart.current = jump?.group === selected ? jump.timestamp : null;
     historyEpoch.current++;
     setHasOlder(!!jump);
@@ -163,12 +172,13 @@ export function App() {
           if (active && epoch === historyEpoch.current) {
             if (!historyStart.current) setHasOlder(m.length === 200);
             historyStart.current = m[0]?.timestamp ?? historyStart.current;
-            setMessages(m);
+            setMessages(previous => reconcileMessages(previous, m));
+            setMessagesLoading(false);
           }
         })
         .catch((e) => {
           if (active && epoch === historyEpoch.current) {
-            setMessages([]);
+            setMessagesLoading(false);
             setError(e.message);
           }
         });
@@ -185,9 +195,10 @@ export function App() {
   useEffect(() => {
     const timer = setInterval(
       () =>
-        setMessages((m) =>
-          m.filter((x) => !x.expires || x.expires > Date.now()),
-        ),
+        setMessages((m) => {
+          const alive = m.filter((x) => !x.expires || x.expires > Date.now());
+          return alive.length === m.length ? m : alive;
+        }),
       1000,
     );
     return () => clearInterval(timer);
@@ -223,7 +234,7 @@ export function App() {
         <a href="/" className="brand">
           Coslack
         </a>
-        {me?.linked && (
+        {me?.linked && view !== "search" && (
           <div
             className="global-search"
             title="Search messages (Ctrl+K / Cmd+K)"
@@ -306,8 +317,7 @@ export function App() {
       )}
       {!ready ? (
         <main className="loading-page">
-          <CosignLoader size={32} />
-          <span>Opening chats</span>
+          <LoadingRows label="Opening chats" />
         </main>
       ) : !me?.linked ? (
         <ConnectView link={me?.link} busy={busy} onConnect={connect} />
@@ -329,6 +339,7 @@ export function App() {
           groups={groups}
           selected={selected}
           messages={messages}
+          loading={messagesLoading}
           busy={busy}
           hasOlder={hasOlder}
           onOlder={() =>
@@ -442,7 +453,7 @@ export function App() {
                     ? "&since=" + historyStart.current
                     : ""),
               );
-              if (currentGroup.current === group) setMessages(ms);
+              if (currentGroup.current === group) setMessages(previous => reconcileMessages(previous, ms));
               await loadGroups();
             })
           }

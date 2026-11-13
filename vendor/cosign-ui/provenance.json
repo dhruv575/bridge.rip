@@ -137,6 +137,11 @@
       "destination": "src/Tooltip.tsx",
       "sha256": "b118024437c7d23122988febc8cf409c0dd55b33adf2c606cf5853c146fc62ac",
       "commit": "25a4baaee8e8d591a42e9d8d0944f6d635734862"
+    },
+    {
+      "source": "packages/ui/src/SkeletonBlock.tsx",
+      "destination": "src/SkeletonBlock.tsx",
+      "sha256": "fedad016ae22967673a2ed4ac6613f6abfaa8f0b5fad88716fbca7b1f44b70c5"
     }
   ]
 }
