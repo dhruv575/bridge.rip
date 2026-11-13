@@ -10,6 +10,17 @@ const groups = z.array(
     isBlocked: z.boolean().optional(),
     isTerminated: z.boolean().optional(),
     messageExpirationTime: z.number().int().nonnegative().optional(),
+    description: z.string().nullish(),
+    members: z
+      .array(
+        z.object({
+          uuid: z.string().nullish(),
+          number: z.string().nullish(),
+          isAdmin: z.boolean().optional(),
+          label: z.string().nullish(),
+        }),
+      )
+      .default([]),
   }),
 );
 

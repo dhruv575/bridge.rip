@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session } = require("electron");
+const { app, BrowserWindow, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 app.whenReady().then(() => {
@@ -35,7 +35,16 @@ app.whenReady().then(() => {
       sandbox: true,
     },
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.setWindowOpenHandler(({ url: target }) => {
+    const link = new URL(target);
+    if (
+      ["https:", "http:"].includes(link.protocol) &&
+      !link.username &&
+      !link.password
+    )
+      void shell.openExternal(link.href);
+    return { action: "deny" };
+  });
   win.webContents.on("will-navigate", (event, next) => {
     if (new URL(next).origin !== url.origin) event.preventDefault();
   });

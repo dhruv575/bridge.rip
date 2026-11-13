@@ -9,6 +9,7 @@ export function HistoryImport({ onImported }: { onImported: () => void }) {
   const [history, setHistory] = useState<{
     account: string;
     messages: unknown[];
+    contacts?: unknown[];
   } | null>(null);
   const [busy, setBusy] = useState(false),
     [status, setStatus] = useState(""),
@@ -82,6 +83,7 @@ export function HistoryImport({ onImported }: { onImported: () => void }) {
                 for (let i = 0; i < history.messages.length; i += 100) {
                   await api("/history", {
                     account: history.account,
+                    contacts: history.contacts,
                     messages: history.messages.slice(i, i + 100),
                   });
                   setStatus(

@@ -167,3 +167,26 @@ test("desktop history omits expired, erased, deleted, view-once and nonmessage e
     "+1000",
   );
 });
+
+test("desktop link previews respect import limits without truncating message bodies", () => {
+  const m = convertDesktopMessage(
+    {
+      type: "incoming",
+      sourceServiceId: "sender",
+      sent_at: Date.now(),
+      body: "Original message",
+      preview: [
+        {
+          url: "https://example.com",
+          title: "t".repeat(900),
+          description: "d".repeat(3000),
+        },
+      ],
+    },
+    "group",
+    "+1000",
+  )!;
+  assert.equal(m.body, "Original message");
+  assert.equal(m.previews[0].title.length, 500);
+  assert.equal(m.previews[0].description.length, 2000);
+});

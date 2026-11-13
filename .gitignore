@@ -12,3 +12,6 @@ mobile/dist/
 *.log
 
 storybook-static/
+
+.playwright-cli/
+.playwright-mcp/

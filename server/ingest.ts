@@ -1,5 +1,6 @@
 import type { Store } from "./store.ts";
 import { digest } from "./store.ts";
+import { contentMeta } from "./content.ts";
 
 export function ingest(store: Store, user: string, event: any) {
   const owner = store.user(user);
@@ -8,13 +9,24 @@ export function ingest(store: Store, user: string, event: any) {
   if (!envelope) return;
   const sent = envelope.syncMessage?.sentMessage;
   const message = envelope.dataMessage ?? sent;
-  const group = message?.groupInfo?.groupId;
+  let group = message?.groupInfo?.groupId;
+  if (!group) {
+    const address = sent
+      ? (sent.destinationUuid ?? sent.destinationNumber ?? sent.destination)
+      : (envelope.sourceUuid ?? envelope.sourceNumber ?? envelope.source);
+    const peer =
+      typeof address === "string" ? store.peer(user, address) : undefined;
+    if (!peer) return;
+    group = "dm:" + peer.recipient;
+  }
   if (typeof group !== "string" || !store.permitted(user, group)) return;
   const timestamp = message.timestamp ?? envelope.timestamp;
   if (!Number.isSafeInteger(timestamp) || timestamp <= 0) return;
   const sender = sent
     ? owner.account
-    : (envelope.sourceUuid ?? envelope.sourceNumber ?? envelope.source);
+    : group.startsWith("dm:")
+      ? group.slice(3)
+      : (envelope.sourceUuid ?? envelope.sourceNumber ?? envelope.source);
   if (typeof sender !== "string") return;
   if (message.remoteDelete?.timestamp) {
     store.db
@@ -33,14 +45,7 @@ export function ingest(store: Store, user: string, event: any) {
   if (
     message.viewOnce ||
     (!message.message &&
-      !(
-        Array.isArray(message.attachments) &&
-        message.attachments.some((a: any) =>
-          ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
-            a.contentType,
-          ),
-        )
-      ))
+      !(Array.isArray(message.attachments) && message.attachments.length))
   )
     return;
   const seconds = Math.max(0, Number(message.expiresInSeconds) || 0);
@@ -57,7 +62,9 @@ export function ingest(store: Store, user: string, event: any) {
       )
       .run(user, sender, envelope.sourceName.trim().slice(0, 200));
   store.db
-    .prepare("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?,?,?)")
+    .prepare(
+      "INSERT INTO messages VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
+    )
     .run(
       id,
       user,
@@ -71,5 +78,25 @@ export function ingest(store: Store, user: string, event: any) {
       +!!sent,
       expires,
     );
+  if (group.startsWith("dm:"))
+    store.db
+      .prepare("INSERT OR IGNORE INTO direct_chats VALUES(?,?)")
+      .run(user, group.slice(3));
+  const meta = contentMeta(message);
+  const previous = store.db
+    .prepare("SELECT json FROM message_meta WHERE message_id=?")
+    .get(id);
+  if (previous) {
+    const prior = JSON.parse(String(previous.json));
+    meta.previews = meta.previews.map((p: any) => {
+      const old = prior.previews?.find((q: any) => q.url === p.url);
+      return old?.imageId ? { ...p, imageId: old.imageId } : p;
+    });
+  }
+  store.db
+    .prepare(
+      "INSERT INTO message_meta VALUES(?,?) ON CONFLICT(message_id) DO UPDATE SET json=excluded.json",
+    )
+    .run(id, JSON.stringify(meta));
   return id;
 }

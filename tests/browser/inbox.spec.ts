@@ -41,12 +41,70 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Family/ })).toHaveCount(0);
   await page
+    .getByRole("textbox", { name: "Search chats", exact: true })
+    .fill("San Francisco");
+  await expect(
+    page
+      .getByRole("log")
+      .getByText("Anyone around for the demo night on Thursday?", {
+        exact: true,
+      }),
+  ).toHaveCount(1);
+  await page
+    .getByRole("textbox", { name: "Search chats", exact: true })
+    .fill("");
+  await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("I’ll bring the updated designs.");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(
     page.getByRole("log").getByText("I’ll bring the updated designs."),
   ).toBeVisible();
+  await page.getByLabel("Files to attach").setInputFiles({
+    name: "demo.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Shared file contents"),
+  });
+  await expect(page.getByText("demo.txt", { exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("@Ma");
+  await page.getByRole("option", { name: "Maya" }).click();
+  await page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .press("End");
+  await page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .pressSequentially("https://example.com");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    page.getByRole("log").getByRole("button", { name: "@Maya", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("log").getByRole("link", { name: /demo.txt/ }),
+  ).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page
+    .getByRole("log")
+    .getByRole("link", { name: /demo.txt/ })
+    .click();
+  expect((await downloadPromise).suggestedFilename()).toBe("demo.txt");
+  await expect(
+    page.getByRole("log").locator('a[href="https://example.com/"]'),
+  ).toHaveCount(2);
+  await page
+    .getByRole("log")
+    .getByRole("button", { name: "@Maya", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Maya", exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Conversations" })
+      .getByRole("button", { name: "Maya", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Cosign builders", exact: true })
+    .click();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
   await page
     .getByRole("button", { name: "Import history", exact: true })
@@ -59,15 +117,13 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     timestamp: Date.now() - 86400000 + i,
     outgoing: false,
   }));
-  await page
-    .getByLabel("History file")
-    .setInputFiles({
-      name: "history.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({ account: "+10000000000", messages: historical }),
-      ),
-    });
+  await page.getByLabel("History file").setInputFiles({
+    name: "history.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ account: "+10000000000", messages: historical }),
+    ),
+  });
   await page
     .getByRole("button", { name: "Import 205 messages", exact: true })
     .click();
@@ -92,7 +148,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("A draft to keep");
-  await page.getByRole("button", { name: /San Francisco No messages/ }).click();
+  await page.getByRole("button", { name: /San Francisco/ }).click();
   await page.getByRole("button", { name: /Cosign builders/ }).click();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
@@ -100,7 +156,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Back to chats" }).click();
   await expect(
-    page.getByRole("heading", { name: "Chats", exact: true }),
+    page.getByRole("heading", { name: "Cosign Bridge", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-mobile-list.png" });
   await page.getByRole("button", { name: /Cosign builders/ }).click();

@@ -41,7 +41,11 @@ export const Conversation = {
   render: () => (
     <div className="app-shell">
       <InboxView
-        groups={groups}
+        groups={[...groups, { id: "dm:Maya", name: "Maya", kind: "direct" }]}
+        onMembers={async () => [
+          { id: "Maya", name: "Maya" },
+          { id: "Alex", name: "Alex" },
+        ]}
         selected="1"
         messages={[
           {
@@ -58,7 +62,26 @@ export const Conversation = {
           {
             id: "2",
             sender: "You",
-            body: "Count me in. See you at 6.",
+            body: "@Maya Here is the plan: https://example.com/demo",
+            mentions: [
+              { start: 0, length: 5, recipient: "Maya", name: "Maya" },
+            ],
+            previews: [
+              {
+                url: "https://example.com/demo",
+                title: "Thursday demo night",
+                description: "Schedule and details for the community.",
+              },
+            ],
+            files: [
+              {
+                id: "demo",
+                name: "Demo schedule.pdf",
+                mime: "application/pdf",
+                size: 125000,
+                url: "#",
+              },
+            ],
             timestamp: 1794524460000,
             outgoing: 1,
             expires: null,

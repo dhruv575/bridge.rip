@@ -13,9 +13,15 @@ async function main() {
   const [selectionFile, outputFile] = process.argv.slice(2);
   if (!selectionFile || !outputFile || process.platform !== "win32")
     throw Error();
-  const selected = JSON.parse(
+  const selection = JSON.parse(
     fs.readFileSync(selectionFile, "utf8").replace(/^\uFEFF/, ""),
   );
+  const selected = Array.isArray(selection) ? selection : selection.groups;
+  const members: { id: string; number?: string }[] = Array.isArray(
+    selection.members,
+  )
+    ? selection.members
+    : [];
   if (
     !Array.isArray(selected) ||
     !selected.length ||
@@ -83,15 +89,48 @@ async function main() {
       .get();
     const account = JSON.parse(accountRow.json).value.split(".")[0];
     if (!/^\+\d+$/.test(account)) throw Error();
-    const messages: any[] = [];
+    const messages: any[] = [],
+      contacts: { recipient: string; name: string }[] = [];
+    const conversations = [
+      ...selected.filter((g: any) => !g.id.startsWith("dm:")),
+    ];
+    for (const member of members) {
+      const contact = db
+        .prepare(
+          "SELECT id,json,name,profileName FROM conversations WHERE json_extract(json,'$.serviceId')=? OR json_extract(json,'$.uuid')=? OR json_extract(json,'$.e164')=? LIMIT 1",
+        )
+        .get([member.id, member.id, member.number ?? member.id]);
+      if (!contact) continue;
+      const data = JSON.parse(contact.json);
+      const name =
+        data.name ||
+        contact.name ||
+        [data.profileName || contact.profileName, data.profileFamilyName]
+          .filter(Boolean)
+          .join(" ");
+      if (name) contacts.push({ recipient: member.id, name });
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM messages WHERE conversationId=? AND type IN ('incoming','outgoing') LIMIT 1",
+          )
+          .get([contact.id])
+      )
+        conversations.push({
+          id: "dm:" + member.id,
+          conversationId: contact.id,
+        });
+    }
     let found = 0,
       skipped = 0;
-    for (const { id: group } of selected) {
-      const conversation = db
-        .prepare(
-          "SELECT id FROM conversations WHERE json_extract(json,'$.groupId')=?",
-        )
-        .get([group]);
+    for (const { id: group, conversationId } of conversations) {
+      const conversation = conversationId
+        ? { id: conversationId }
+        : db
+            .prepare(
+              "SELECT id FROM conversations WHERE json_extract(json,'$.groupId')=?",
+            )
+            .get([group]);
       if (!conversation) continue;
       found++;
       const rows = db
@@ -120,9 +159,13 @@ async function main() {
       }
     }
     db.exec("ROLLBACK");
-    fs.writeFileSync(outputFile, JSON.stringify({ account, messages }), {
-      mode: 0o600,
-    });
+    fs.writeFileSync(
+      outputFile,
+      JSON.stringify({ account, contacts, messages }),
+      {
+        mode: 0o600,
+      },
+    );
     console.log(
       JSON.stringify({
         selected: selected.length,

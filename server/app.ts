@@ -15,6 +15,8 @@ import {
   sweepSpool,
   MAX_PHOTO_BYTES,
 } from "./media.ts";
+import { fileRoutes, saveFile, MAX_FILE_BYTES } from "./files.ts";
+import { safeUrl } from "./content.ts";
 import { parseGroups } from "./groups.ts";
 import { historyBatch, importHistory } from "./history.ts";
 
@@ -55,7 +57,7 @@ export async function createApp(options: {
       .header("Referrer-Policy", "no-referrer");
     reply.header(
       "Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data:; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
     if (req.headers.origin && req.headers.origin !== origin)
       return reply.code(403).send({ error: "Origin not allowed" });
@@ -100,22 +102,30 @@ export async function createApp(options: {
     store.db.exec("BEGIN");
     try {
       store.db.prepare("DELETE FROM memberships WHERE user_id=?").run(user.id);
-      for (const g of joined)
+      store.db
+        .prepare("DELETE FROM group_members WHERE user_id=?")
+        .run(user.id);
+      for (const g of joined) {
         if (
-          store.db
+          !store.db
             .prepare(
               "SELECT 1 FROM selected_groups WHERE user_id=? AND group_id=?",
             )
             .get(user.id, g.id)
         )
+          continue;
+        store.db
+          .prepare("INSERT INTO memberships VALUES(?,?,?)")
+          .run(user.id, g.id, g.name);
+        for (const member of g.members) {
+          const recipient = member.uuid ?? member.number;
+          if (!recipient || member.number === user.account) continue;
           store.db
-            .prepare("INSERT INTO memberships VALUES(?,?,?)")
-            .run(user.id, g.id, g.name);
-      store.db
-        .prepare(
-          "DELETE FROM messages WHERE user_id=? AND group_id NOT IN (SELECT group_id FROM memberships WHERE user_id=?)",
-        )
-        .run(user.id, user.id);
+            .prepare("INSERT OR IGNORE INTO group_members VALUES(?,?,?,?)")
+            .run(user.id, g.id, recipient, member.number ?? null);
+        }
+      }
+      store.pruneAccess(user.id);
       store.db.exec("COMMIT");
     } catch (e) {
       store.db.exec("ROLLBACK");
@@ -123,6 +133,76 @@ export async function createApp(options: {
     }
     return joined;
   }
+  function personName(user: string, recipient: string) {
+    return String(
+      store.db
+        .prepare("SELECT name FROM sender_names WHERE user_id=? AND sender=?")
+        .get(user, recipient)?.name ??
+        (/^\+\d+$/.test(recipient) ? recipient : "Signal member"),
+    );
+  }
+  fileRoutes(app, store, refresh);
+  app.get("/api/members", async (req) => {
+    const group = z
+      .object({ group: groupId.optional() })
+      .parse(req.query).group;
+    await refresh(req.user);
+    await refreshNames(req.user).catch(() => {});
+    if (group && !store.permitted(req.user.id, group))
+      return fail(403, "Conversation unavailable");
+    const rows = group?.startsWith("dm:")
+      ? [store.peer(req.user.id, group.slice(3))!]
+      : store.db
+          .prepare(
+            "SELECT DISTINCT recipient,number FROM group_members WHERE user_id=? AND (? IS NULL OR group_id=?)",
+          )
+          .all(req.user.id, group ?? null, group ?? null);
+    return rows
+      .map((r: any) => ({
+        id: r.recipient,
+        number: r.number,
+        name: personName(req.user.id, r.recipient),
+        avatar:
+          "/api/direct/avatar?recipient=" + encodeURIComponent(r.recipient),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+  app.post("/api/direct", async (req) => {
+    const { recipient } = z
+      .object({ recipient: z.string().min(1).max(100) })
+      .parse(req.body);
+    await refresh(req.user);
+    const peer = store.peer(req.user.id, recipient);
+    if (!peer) return fail(403, "No selected channel in common");
+    store.db
+      .prepare("INSERT OR IGNORE INTO direct_chats VALUES(?,?)")
+      .run(req.user.id, peer.recipient);
+    return { id: "dm:" + peer.recipient };
+  });
+  app.get("/api/direct/avatar", async (req, reply) => {
+    const { recipient } = z
+      .object({ recipient: z.string().min(1).max(100) })
+      .parse(req.query);
+    await refresh(req.user);
+    const peer = store.peer(req.user.id, recipient);
+    if (!peer) return fail(404, "Picture unavailable");
+    try {
+      const photo = await profilePhoto(req.user, peer.recipient);
+      if (
+        !store.peer(req.user.id, recipient) ||
+        !store.session(
+          req.headers.authorization?.slice(7) ?? req.cookies.session ?? "",
+        )
+      )
+        return fail(404, "Picture unavailable");
+      return reply
+        .header("Cross-Origin-Resource-Policy", "same-origin")
+        .type("image/webp")
+        .send(photo.data);
+    } catch {
+      return reply.code(404).send({ error: "Picture unavailable" });
+    }
+  });
   app.get("/api/health", async () => ({ ok: true, version: "0.2.0" }));
   app.post(
     "/api/session",
@@ -224,15 +304,42 @@ export async function createApp(options: {
   app.get("/api/groups", async (req) => {
     await refresh(req.user);
     store.prune();
-    return store.db
+    const channels = store.db
+      .prepare("SELECT group_id AS id,name FROM memberships WHERE user_id=?")
+      .all(req.user.id)
+      .map((g) => ({
+        id: String(g.id),
+        name: String(g.name),
+        kind: "group",
+        avatar: "/api/groups/avatar?group=" + encodeURIComponent(String(g.id)),
+      }));
+    const direct = store.db
       .prepare(
-        "SELECT m.group_id AS id,m.name,(SELECT body FROM messages WHERE user_id=m.user_id AND group_id=m.group_id AND (expires IS NULL OR expires>strftime('%s','now')*1000) ORDER BY timestamp DESC LIMIT 1) AS preview,(SELECT MAX(timestamp) FROM messages WHERE user_id=m.user_id AND group_id=m.group_id) AS updated FROM memberships m WHERE m.user_id=? ORDER BY updated DESC,m.name",
+        "SELECT 'dm:'||recipient AS id,recipient FROM direct_chats WHERE user_id=?",
       )
       .all(req.user.id)
       .map((g) => ({
-        ...g,
-        avatar: "/api/groups/avatar?group=" + encodeURIComponent(String(g.id)),
+        id: String(g.id),
+        kind: "direct",
+        name: personName(req.user.id, String(g.recipient)),
+        avatar:
+          "/api/direct/avatar?recipient=" +
+          encodeURIComponent(String(g.recipient)),
       }));
+    return [...channels, ...direct]
+      .map((g) => ({
+        ...g,
+        ...store.db
+          .prepare(
+            "SELECT body AS preview,timestamp AS updated FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC LIMIT 1",
+          )
+          .get(req.user.id, g.id),
+      }))
+      .sort(
+        (a: any, b: any) =>
+          (b.updated ?? 0) - (a.updated ?? 0) ||
+          String(a.name).localeCompare(String(b.name)),
+      );
   });
   app.get("/api/groups/available", async (req) => {
     const groups = await refresh(req.user);
@@ -261,16 +368,6 @@ export async function createApp(options: {
         store.db
           .prepare("INSERT INTO selected_groups VALUES(?,?,?)")
           .run(req.user.id, g.id, g.name);
-      store.db
-        .prepare(
-          "DELETE FROM messages WHERE user_id=? AND group_id NOT IN (SELECT group_id FROM selected_groups WHERE user_id=?)",
-        )
-        .run(req.user.id, req.user.id);
-      store.db
-        .prepare(
-          "DELETE FROM memberships WHERE user_id=? AND group_id NOT IN (SELECT group_id FROM selected_groups WHERE user_id=?)",
-        )
-        .run(req.user.id, req.user.id);
       store.db.exec("COMMIT");
     } catch (e) {
       store.db.exec("ROLLBACK");
@@ -292,7 +389,7 @@ export async function createApp(options: {
     contactRefresh.set(user.id, Date.now());
     const recipients = store.db
       .prepare(
-        "SELECT DISTINCT m.sender FROM messages m LEFT JOIN sender_names n ON n.user_id=m.user_id AND n.sender=m.sender WHERE m.user_id=? AND m.outgoing=0 AND n.name IS NULL LIMIT 50",
+        "SELECT DISTINCT m.sender FROM (SELECT user_id,sender FROM messages WHERE outgoing=0 UNION SELECT user_id,recipient AS sender FROM group_members) m LEFT JOIN sender_names n ON n.user_id=m.user_id AND n.sender=m.sender WHERE m.user_id=? AND n.name IS NULL LIMIT 50",
       )
       .all(user.id)
       .map((m) => String(m.sender));
@@ -314,11 +411,12 @@ export async function createApp(options: {
       for (const sender of [c.uuid, c.number]) {
         if (
           typeof sender !== "string" ||
-          !store.db
-            .prepare(
-              "SELECT 1 FROM messages WHERE user_id=? AND sender=? LIMIT 1",
-            )
-            .get(user.id, sender)
+          (!store.peer(user.id, sender) &&
+            !store.db
+              .prepare(
+                "SELECT 1 FROM messages WHERE user_id=? AND sender=? LIMIT 1",
+              )
+              .get(user.id, sender))
         )
           continue;
         store.db
@@ -329,6 +427,38 @@ export async function createApp(options: {
       }
     }
     contactRefresh.set(user.id, Date.now());
+  }
+  function messageContent(m: any) {
+    const row = store.db
+      .prepare("SELECT json FROM message_meta WHERE message_id=?")
+      .get(m.id);
+    const meta = row
+      ? JSON.parse(String(row.json))
+      : { mentions: [], textStyles: [], previews: [] };
+    return {
+      mentions: meta.mentions.map((r: any) => ({
+        ...r,
+        name: personName(
+          String(
+            store.db
+              .prepare("SELECT user_id FROM messages WHERE id=?")
+              .get(m.id)?.user_id,
+          ),
+          r.recipient,
+        ),
+      })),
+      textStyles: meta.textStyles,
+      previews: meta.previews.map((p: any) => ({
+        ...p,
+        image: p.imageId ? "/api/photos/" + p.imageId : undefined,
+      })),
+      files: store.db
+        .prepare(
+          "SELECT id,name,mime,length(data) AS size,photo_id AS photoId FROM files WHERE message_id=?",
+        )
+        .all(m.id)
+        .map((f) => ({ ...f, url: "/api/files/" + f.id })),
+    };
   }
   app.get("/api/messages", async (req) => {
     const { group, before, beforeId, since } = z
@@ -361,6 +491,7 @@ export async function createApp(options: {
       )
       .map((m) => ({
         ...m,
+        ...messageContent(m),
         senderName: m.outgoing
           ? "You"
           : (store.db
@@ -380,6 +511,12 @@ export async function createApp(options: {
         photos: store.db
           .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
           .all(m.id as string)
+          .filter(
+            (p) =>
+              !messageContent(m).previews.some(
+                (preview: any) => preview.imageId === p.id,
+              ),
+          )
           .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
       }));
   });
@@ -534,14 +671,43 @@ export async function createApp(options: {
     const input = z
       .object({
         group: groupId,
-        body: z.string().trim().min(1).max(10000),
+        body: z.string().max(10000).default(""),
         requestId: z.uuid(),
+        uploads: z.array(z.uuid()).max(10).default([]),
+        mentions: z
+          .array(
+            z.object({
+              start: z.number().int().nonnegative(),
+              length: z.number().int().positive(),
+              recipient: z.string().min(1).max(100),
+            }),
+          )
+          .max(100)
+          .default([]),
+        preview: z
+          .object({
+            url: z.string().max(4096),
+            title: z.string().max(500),
+            description: z.string().max(2000).optional(),
+          })
+          .optional(),
       })
       .parse(req.body);
+    if (!input.body.trim() && !input.uploads.length)
+      return fail(400, "Write a message or attach a file");
     const groups = await refresh(req.user);
+    store.prune();
     if (!store.permitted(req.user.id, input.group))
-      return fail(403, "This group is not available");
-    const hash = digest(JSON.stringify([input.group, input.body]));
+      return fail(403, "Conversation unavailable");
+    const hash = digest(
+      JSON.stringify([
+        input.group,
+        input.body,
+        input.uploads,
+        input.mentions,
+        input.preview,
+      ]),
+    );
     const existing = store.db
       .prepare("SELECT * FROM sends WHERE user_id=? AND request_id=?")
       .get(req.user.id, input.requestId);
@@ -555,14 +721,113 @@ export async function createApp(options: {
         );
       return { timestamp: existing.timestamp };
     }
+    const direct = input.group.startsWith("dm:"),
+      recipient = direct ? input.group.slice(3) : undefined;
+    for (const mention of input.mentions)
+      if (
+        direct ||
+        mention.start + mention.length > input.body.length ||
+        !store.db
+          .prepare(
+            "SELECT 1 FROM group_members WHERE user_id=? AND group_id=? AND recipient=?",
+          )
+          .get(req.user.id, input.group, mention.recipient)
+      )
+        return fail(400, "Mentions must name a member of this channel");
+    if (
+      input.preview &&
+      (!safeUrl(input.preview.url) || !input.body.includes(input.preview.url))
+    )
+      return fail(400, "The preview link must appear in the message");
+    const uploads = input.uploads.map((id) =>
+      store.db
+        .prepare(
+          "SELECT * FROM uploads WHERE id=? AND user_id=? AND group_id=? AND request_id IS NULL",
+        )
+        .get(id, req.user.id, input.group),
+    );
+    if (
+      new Set(input.uploads).size !== input.uploads.length ||
+      uploads.some((f) => !f)
+    )
+      return fail(
+        400,
+        "An attachment expired or belongs to another conversation",
+      );
+    if (
+      uploads.reduce((n, f) => n + (f!.data as Uint8Array).length, 0) >
+      MAX_FILE_BYTES
+    )
+      return fail(413, "Attachments must total 25 MB or less");
+    let expires =
+      groups.find((g) => g.id === input.group)?.messageExpirationTime ?? 0;
+    if (direct) {
+      const contacts = await signal.call(req.user.id, "listContacts", {
+        account: req.user.account,
+        allRecipients: true,
+        recipient: [recipient],
+      });
+      const contact = Array.isArray(contacts)
+        ? contacts.find((c) => c.uuid === recipient || c.number === recipient)
+        : undefined;
+      if (!contact || contact.isBlocked)
+        return fail(403, "This Signal contact is unavailable");
+      expires = Number(contact.messageExpirationTime) || 0;
+    }
+    if (
+      !store.session(
+        req.headers.authorization?.slice(7) ?? req.cookies.session ?? "",
+      ) ||
+      !store.permitted(req.user.id, input.group)
+    )
+      return fail(403, "Conversation unavailable");
+    if (
+      input.uploads.some(
+        (id) =>
+          !store.db
+            .prepare(
+              "SELECT 1 FROM uploads WHERE id=? AND user_id=? AND group_id=? AND request_id IS NULL AND expires>?",
+            )
+            .get(id, req.user.id, input.group, Date.now()),
+      )
+    )
+      return fail(400, "An attachment is no longer available");
     store.db
       .prepare("INSERT INTO sends VALUES(?,?,?,'pending',NULL)")
       .run(req.user.id, input.requestId, hash);
-    const result = await signal.call(req.user.id, "send", {
-      account: req.user.account,
-      groupId: input.group,
-      message: input.body,
-    });
+    for (const f of uploads)
+      store.db
+        .prepare("UPDATE uploads SET request_id=? WHERE id=?")
+        .run(input.requestId, f!.id);
+    const result = await signal.call(
+      req.user.id,
+      "send",
+      {
+        account: req.user.account,
+        ...(direct ? { recipient: [recipient] } : { groupId: input.group }),
+        message: input.body,
+        attachments: uploads.map(
+          (f) =>
+            "data:" +
+            f!.mime +
+            ";filename=" +
+            encodeURIComponent(String(f!.name)) +
+            ";base64," +
+            Buffer.from(f!.data as Uint8Array).toString("base64"),
+        ),
+        mentions: input.mentions.map(
+          (m) => m.start + ":" + m.length + ":" + m.recipient,
+        ),
+        ...(input.preview
+          ? {
+              previewUrl: input.preview.url,
+              previewTitle: input.preview.title,
+              previewDescription: input.preview.description,
+            }
+          : {}),
+      },
+      120000,
+    );
     if (
       !Number.isSafeInteger(result.timestamp) ||
       result.results?.some((r: any) => r.type && r.type !== "SUCCESS")
@@ -576,21 +841,38 @@ export async function createApp(options: {
         "UPDATE sends SET state='sent',timestamp=? WHERE user_id=? AND request_id=?",
       )
       .run(result.timestamp, req.user.id, input.requestId);
-    ingest(store, req.user.id, {
+    const id = ingest(store, req.user.id, {
       account: req.user.account,
       envelope: {
         syncMessage: {
           sentMessage: {
             timestamp: result.timestamp,
             message: input.body,
-            groupInfo: { groupId: input.group },
-            expiresInSeconds:
-              groups.find((g) => g.id === input.group)?.messageExpirationTime ??
-              0,
+            ...(direct
+              ? { destinationUuid: recipient }
+              : { groupInfo: { groupId: input.group } }),
+            mentions: input.mentions,
+            previews: input.preview ? [input.preview] : [],
+            attachments: uploads.map((f) => ({
+              id: f!.id,
+              contentType: f!.mime,
+            })),
+            expiresInSeconds: expires,
           },
         },
       },
     });
+    if (id)
+      for (const f of uploads)
+        await saveFile(
+          store,
+          req.user.id,
+          id,
+          Buffer.from(f!.data as Uint8Array),
+          f!.name,
+        );
+    for (const f of uploads)
+      store.db.prepare("DELETE FROM uploads WHERE id=?").run(f!.id);
     return { timestamp: result.timestamp };
   });
   if (existsSync(resolve("dist")))

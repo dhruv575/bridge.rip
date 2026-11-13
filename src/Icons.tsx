@@ -3,9 +3,41 @@ export function Icon({
   name,
   ...props
 }: SVGProps<SVGSVGElement> & {
-  name: "chat" | "back" | "send" | "settings" | "phone" | "group";
+  name:
+    | "chat"
+    | "back"
+    | "send"
+    | "settings"
+    | "phone"
+    | "group"
+    | "hash"
+    | "plus"
+    | "search"
+    | "file"
+    | "download"
+    | "image"
+    | "close"
+    | "chevron"
+    | "home"
+    | "link"
+    | "attach"
+    | "at"
+    | "lock";
 }) {
   const paths = {
+    hash: "M10 3 8 21M16 3l-2 18M4 9h17M3 15h17",
+    plus: "M12 5v14M5 12h14",
+    search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+    file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8M8 17h5",
+    download: "M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4",
+    image: "M3 3h18v18H3Zm0 14 6-6 4 4 3-3 5 5M8 7h.01",
+    close: "m6 6 12 12M6 18 18 6",
+    chevron: "m8 10 4 4 4-4",
+    home: "m3 10 9-7 9 7v11h-7v-7h-4v7H3Z",
+    link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
+    attach: "m9 12 6-6a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2M6 15l9-9",
+    at: "M16 8v6a2 2 0 0 0 4 0v-2a8 8 0 1 0-3 6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    lock: "M6 10h12v11H6ZM8 10V6a4 4 0 0 1 8 0v4",
     chat: "M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5a8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z",
     back: "M19 12H5m6-6-6 6 6 6",
     send: "m5 12 7-7 7 7M12 5v14",

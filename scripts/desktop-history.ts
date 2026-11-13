@@ -41,5 +41,39 @@ export function convertDesktopMessage(
     timestamp,
     outgoing,
     expiresInSeconds,
+    mentions: (m.bodyRanges ?? [])
+      .filter((r: any) => r.mentionAci)
+      .map((r: any) => ({
+        start: r.start,
+        length: r.length,
+        uuid: r.mentionAci,
+      })),
+    textStyles: (m.bodyRanges ?? [])
+      .filter((r: any) => r.style)
+      .map((r: any) => ({
+        start: r.start,
+        length: r.length,
+        style:
+          typeof r.style === "string"
+            ? r.style
+            : (
+                {
+                  1: "BOLD",
+                  2: "ITALIC",
+                  3: "SPOILER",
+                  4: "STRIKETHROUGH",
+                  5: "MONOSPACE",
+                } as Record<number, string>
+              )[r.style],
+      }))
+      .filter((r: any) => r.style),
+    previews: (m.preview ?? [])
+      .filter((p: any) => typeof p.url === "string")
+      .slice(0, 5)
+      .map((p: any) => ({
+        url: p.url,
+        title: String(p.title ?? "").slice(0, 500),
+        description: String(p.description ?? "").slice(0, 2000),
+      })),
   };
 }

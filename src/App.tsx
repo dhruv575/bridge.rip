@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { TextField } from "@cosign/ui/Field";
+import { Icon } from "./Icons";
 import { Button } from "@cosign/ui/Button";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { CosignLoader } from "@cosign/ui/CosignLoader";
-import { api, type Group, type Message } from "./api";
+import { api, type Group, type Message, type Member, type Upload } from "./api";
 import { ChooseChats, ConnectView, InboxView } from "./Views";
 import { HistoryImport } from "./HistoryImport";
 type Me = {
@@ -10,7 +12,10 @@ type Me = {
   linked: boolean;
   link?: { status: string; qr?: string; error?: string };
 };
+const loadMembers = (id: string) =>
+  api<Member[]>("/members?group=" + encodeURIComponent(id));
 export function App() {
+  const [search, setSearch] = useState("");
   const [me, setMe] = useState<Me | null>(null),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
@@ -164,6 +169,19 @@ export function App() {
           Cosign <span>Bridge</span>
         </a>
         {me?.linked && (
+          <div className="global-search">
+            <Icon name="search" />
+            <TextField
+              label="Search this conversation"
+              labelHidden
+              appearance="menuSearch"
+              placeholder="Search this conversation"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        )}
+        {me?.linked && (
           <div className="header-actions">
             <HistoryImport
               onImported={() => {
@@ -272,14 +290,49 @@ export function App() {
               );
             })
           }
-          onSelect={setSelected}
+          search={search}
+          onSearch={setSearch}
+          onMembers={loadMembers}
+          onPerson={(recipient) =>
+            run(async () => {
+              const result = await api<{ id: string }>("/direct", {
+                recipient,
+              });
+              await loadGroups();
+              setSelected(result.id);
+              setSearch("");
+            })
+          }
+          onUpload={async (file, group) => {
+            const response = await fetch(
+              "/api/uploads?group=" + encodeURIComponent(group),
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/octet-stream",
+                  "X-File-Name": encodeURIComponent(file.name),
+                },
+                body: file,
+              },
+            );
+            const result = await response.json();
+            if (!response.ok) throw Error(result.error ?? "Upload failed");
+            return result as Upload;
+          }}
+          onRemoveUpload={(id) => {
+            void api("/uploads/" + id, undefined, "DELETE").catch(() => {});
+          }}
+          onSelect={(id) => {
+            setSelected(id);
+            setSearch("");
+          }}
           onManage={() =>
             run(async () => setChoices(await api("/groups/available")))
           }
-          onSend={(body, requestId) =>
+          onSend={(body, requestId, options) =>
             action(async () => {
               const group = selected;
-              await api("/messages", { group, body, requestId });
+              await api("/messages", { group, body, requestId, ...options });
               const ms = await api<Message[]>(
                 "/messages?group=" +
                   encodeURIComponent(group) +

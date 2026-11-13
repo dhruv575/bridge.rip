@@ -1,12 +1,22 @@
-const {getDefaultConfig}=require('expo/metro-config');
-const path=require('node:path');
-const config=getDefaultConfig(__dirname);
-config.watchFolders=[path.resolve(__dirname,'../vendor')];
-config.resolver.nodeModulesPaths=[path.resolve(__dirname,'node_modules')];
-config.resolver.extraNodeModules={react:path.resolve(__dirname,'node_modules/react'),'react-native':path.resolve(__dirname,'node_modules/react-native')};
-// Keep vendored UI on the native app's React version, never the web app's.
-config.resolver.resolveRequest=(context,name,platform)=>{
- if(name==='react'||name.startsWith('react/'))return {type:'sourceFile',filePath:require.resolve(name,{paths:[__dirname]})};
- return context.resolveRequest(context,name,platform);
+const { getDefaultConfig } = require("expo/metro-config");
+const path = require("node:path");
+const config = getDefaultConfig(__dirname);
+config.watchFolders = [
+  path.resolve(__dirname, "../vendor"),
+  path.resolve(__dirname, "../src"),
+];
+config.resolver.nodeModulesPaths = [path.resolve(__dirname, "node_modules")];
+config.resolver.extraNodeModules = {
+  react: path.resolve(__dirname, "node_modules/react"),
+  "react-native": path.resolve(__dirname, "node_modules/react-native"),
 };
-module.exports=config;
+// Keep vendored UI on the native app's React version, never the web app's.
+config.resolver.resolveRequest = (context, name, platform) => {
+  if (name === "react" || name.startsWith("react/"))
+    return {
+      type: "sourceFile",
+      filePath: require.resolve(name, { paths: [__dirname] }),
+    };
+  return context.resolveRequest(context, name, platform);
+};
+module.exports = config;

@@ -1,3 +1,13 @@
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import { editMentions } from "../src/mentionRanges";
+import { MessageContent } from "./MessageContent";
+import type {
+  Message as SharedMessage,
+  Upload,
+  Member,
+  Mention,
+} from "../src/api";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -25,6 +35,7 @@ const SERVER =
   process.env.EXPO_PUBLIC_BRIDGE_URL ??
   "https://bridge-production-66be6215.up.railway.app";
 type Group = {
+  kind?: "group" | "direct";
   id: string;
   name: string;
   avatar?: string;
@@ -32,17 +43,7 @@ type Group = {
   preview?: string;
   updated?: number;
 };
-type Message = {
-  id: string;
-  sender: string;
-  senderName?: string;
-  senderAvatar?: string;
-  body: string;
-  timestamp: number;
-  outgoing: number;
-  expires: number | null;
-  photos?: { id: string; url: string; width: number; height: number }[];
-};
+type Message = SharedMessage;
 type Me = {
   linked: boolean;
   link?: { status: string; qr?: string; error?: string };
@@ -177,6 +178,9 @@ function Screen() {
     [group, setGroup] = useState<Group | null>(null),
     [messages, setMessages] = useState<Message[]>([]),
     [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [uploads, setUploads] = useState<Record<string, Upload[]>>({}),
+    [mentions, setMentions] = useState<Record<string, Mention[]>>({}),
+    [mentionMembers, setMentionMembers] = useState<Member[] | null>(null);
   const [choices, setChoices] = useState<Group[] | null>(null),
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [query, setQuery] = useState(""),
@@ -340,18 +344,81 @@ function Screen() {
     setGroups([]);
     setChoices(null);
   }
+  async function pickFiles() {
+    if (!group) return;
+    const id = group.id,
+      result = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+    if (result.canceled) return;
+    const files = result.assets;
+    if (
+      files.length + (uploads[id]?.length ?? 0) > 10 ||
+      files.reduce((n, f) => n + (f.size ?? 0), 0) +
+        (uploads[id] ?? []).reduce((n, f) => n + f.size, 0) >
+        25 * 1024 * 1024
+    )
+      throw Error("Attach up to 10 files, totaling 25 MB.");
+    for (const file of files) {
+      try {
+        const response = await FileSystem.uploadAsync(
+          SERVER + "/api/uploads?group=" + encodeURIComponent(id),
+          file.uri,
+          {
+            httpMethod: "POST",
+            uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+            headers: {
+              Authorization: "Bearer " + token,
+              "Content-Type": "application/octet-stream",
+              "X-File-Name": encodeURIComponent(file.name),
+            },
+          },
+        );
+        const uploaded = JSON.parse(response.body);
+        if (response.status !== 200)
+          throw Error(uploaded.error ?? "Upload failed");
+        setUploads((u) => ({ ...u, [id]: [...(u[id] ?? []), uploaded] }));
+      } finally {
+        if (
+          FileSystem.cacheDirectory &&
+          file.uri.startsWith(FileSystem.cacheDirectory)
+        )
+          await FileSystem.deleteAsync(file.uri, { idempotent: true });
+      }
+    }
+  }
+  async function openDirect(recipient: string) {
+    const result = await request("/direct", { recipient });
+    const gs = await request("/groups");
+    setGroups(gs);
+    setGroup(gs.find((g: Group) => g.id === result.id) ?? null);
+  }
   async function send() {
     if (!group) return;
     const id = group.id,
-      body = (drafts[id] ?? "").trim();
-    if (!body) return;
+      body = drafts[id] ?? "";
+    if (!body.trim() && !uploads[id]?.length) return;
+    const contentKey = JSON.stringify([
+      body,
+      uploads[id]?.map((f) => f.id),
+      mentions[id],
+    ]);
     const previous = requestId.current;
     const send =
-      previous?.body === body && previous.group === id
+      previous?.body === contentKey && previous.group === id
         ? previous
-        : { body, group: id, id: Crypto.randomUUID() };
+        : { body: contentKey, group: id, id: Crypto.randomUUID() };
     requestId.current = send;
-    await request("/messages", { group: id, body, requestId: send.id });
+    await request("/messages", {
+      group: id,
+      body,
+      requestId: send.id,
+      uploads: uploads[id]?.map((f) => f.id),
+      mentions: mentions[id],
+    });
+    setUploads((u) => ({ ...u, [id]: [] }));
+    setMentions((m) => ({ ...m, [id]: [] }));
     requestId.current = null;
     setDrafts((d) => ({ ...d, [id]: "" }));
     const ms = await request(
@@ -469,11 +536,12 @@ function Screen() {
               {privacy && (
                 <Body style={s.note}>
                   Connecting lets this server act as a linked Signal device and
-                  decrypt incoming messages. Text and supported photos from
-                  selected chats are saved. Signal temporarily downloads
-                  attachments before filtering; other attachments are deleted
-                  after processing. Each device keeps a private session. Revoke
-                  access in Signal’s Linked devices settings.
+                  decrypt incoming messages. Messages and files from selected
+                  channels and DMs with their members are saved. Signal
+                  temporarily downloads attachments before filtering; other
+                  attachments are deleted after processing. Each device keeps a
+                  private session. Revoke access in Signal’s Linked devices
+                  settings.
                 </Body>
               )}
             </View>
@@ -526,7 +594,13 @@ function Screen() {
                     style={s.chatRow}
                   >
                     <GroupIcon src={g.avatar} token={token} />
-                    <Body style={s.rowTitle}>{g.name}</Body>
+                    <Body style={s.rowTitle}>
+                      {g.kind === "direct" ? "" : "# "}
+                      {g.name}
+                    </Body>
+                    <Body style={{ fontSize: 10, color: "#795783" }}>
+                      {g.kind === "direct" ? "Direct message" : "Channel"}
+                    </Body>
                     <View style={[s.check, selected.has(g.id) && s.checked]}>
                       {selected.has(g.id) && <Body style={s.checkMark}>✓</Body>}
                     </View>
@@ -694,10 +768,7 @@ function Screen() {
                 </View>
               )}
               {messages.map((m) => (
-                <View
-                  key={m.id}
-                  style={[s.message, !!m.outgoing && s.outgoing]}
-                >
+                <View key={m.id} style={s.message}>
                   <View style={s.meta}>
                     <GroupIcon person src={m.senderAvatar} token={token} />
                     <Body style={s.sender}>
@@ -714,12 +785,118 @@ function Screen() {
                   {m.photos?.length ? (
                     <NativePhotos photos={m.photos} token={token} />
                   ) : null}
-                  <Body selectable style={s.messageText}>
-                    {m.body}
-                  </Body>
+                  <MessageContent
+                    message={m}
+                    token={token}
+                    server={SERVER}
+                    onError={setError}
+                    onPerson={(id) => void action(() => openDirect(id))}
+                  />
                 </View>
               ))}
             </ScrollView>
+            <View style={{ paddingHorizontal: 12, gap: 4 }}>
+              {uploads[group.id]?.map((f) => (
+                <View
+                  key={f.id}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                >
+                  <Body style={{ fontSize: 12, flex: 1 }} numberOfLines={1}>
+                    {f.name}
+                  </Body>
+                  <Button
+                    title="Remove"
+                    quiet
+                    small
+                    disabled={busy}
+                    onPress={() => {
+                      setUploads((u) => ({
+                        ...u,
+                        [group.id]: (u[group.id] ?? []).filter(
+                          (x) => x.id !== f.id,
+                        ),
+                      }));
+                      void request(
+                        "/uploads/" + f.id,
+                        undefined,
+                        "DELETE",
+                      ).catch(() => {});
+                    }}
+                  />
+                </View>
+              ))}
+            </View>
+            <View
+              style={{ flexDirection: "row", paddingHorizontal: 12, gap: 8 }}
+            >
+              <Button
+                title="Attach file"
+                quiet
+                small
+                disabled={busy}
+                onPress={() => void action(pickFiles)}
+              />
+              <Button
+                title="@ Mention"
+                quiet
+                small
+                disabled={busy || group.kind === "direct"}
+                onPress={() =>
+                  void action(async () =>
+                    setMentionMembers(
+                      await request(
+                        "/members?group=" + encodeURIComponent(group.id),
+                      ),
+                    ),
+                  )
+                }
+              />
+            </View>
+            <Modal
+              visible={!!mentionMembers}
+              animationType="slide"
+              presentationStyle="pageSheet"
+              onRequestClose={() => setMentionMembers(null)}
+            >
+              <SafeAreaView style={{ flex: 1, padding: 20 }}>
+                <Button
+                  title="Close"
+                  quiet
+                  onPress={() => setMentionMembers(null)}
+                />
+                <ScrollView>
+                  {mentionMembers?.map((m) => (
+                    <Button
+                      key={m.id}
+                      title={m.name}
+                      row
+                      onPress={() => {
+                        const body = drafts[group.id] ?? "",
+                          prefix =
+                            body + (body && !body.endsWith(" ") ? " " : ""),
+                          label = "@" + m.name;
+                        setDrafts((d) => ({
+                          ...d,
+                          [group.id]: prefix + label + " ",
+                        }));
+                        setMentions((r) => ({
+                          ...r,
+                          [group.id]: [
+                            ...(r[group.id] ?? []),
+                            {
+                              start: prefix.length,
+                              length: label.length,
+                              recipient: m.id,
+                            },
+                          ],
+                        }));
+                        setMentionMembers(null);
+                      }}
+                    />
+                  ))}
+                </ScrollView>
+              </SafeAreaView>
+            </Modal>
             <View style={s.composer}>
               <View style={s.fill}>
                 <TextField
@@ -728,9 +905,17 @@ function Screen() {
                   appearance="message"
                   multiline
                   value={drafts[group.id] ?? ""}
-                  onChangeText={(text) =>
-                    setDrafts((d) => ({ ...d, [group.id]: text }))
-                  }
+                  onChangeText={(text) => {
+                    setDrafts((d) => ({ ...d, [group.id]: text }));
+                    setMentions((r) => ({
+                      ...r,
+                      [group.id]: editMentions(
+                        drafts[group.id] ?? "",
+                        text,
+                        r[group.id] ?? [],
+                      ),
+                    }));
+                  }}
                   placeholder="Message"
                   maxLength={10000}
                 />
@@ -738,7 +923,9 @@ function Screen() {
               <Button
                 title="Send"
                 busy={busy}
-                disabled={!(drafts[group.id] ?? "").trim()}
+                disabled={
+                  !(drafts[group.id] ?? "").trim() && !uploads[group.id]?.length
+                }
                 onPress={() => void action(send)}
               />
             </View>
@@ -752,6 +939,7 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   header: {
+    backgroundColor: "#f8f2f9",
     height: 58,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
@@ -885,8 +1073,8 @@ const s = StyleSheet.create({
     gap: 20,
   },
   roomTitle: { fontFamily: "GeistMedium", fontSize: 15, flex: 1 },
-  messages: { padding: 20, gap: 24 },
-  message: { maxWidth: "95%", alignSelf: "flex-start" },
+  messages: { padding: 16, gap: 18 },
+  message: { width: "100%", alignSelf: "stretch" },
   outgoing: {
     alignSelf: "flex-end",
     backgroundColor: colors.surface,
@@ -900,7 +1088,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     marginBottom: 6,
   },
-  sender: { fontFamily: "GeistMedium", fontSize: 12 },
+  sender: { fontFamily: "GeistSemibold", fontSize: 14 },
   messageText: { fontSize: 15, lineHeight: 23 },
   empty: { alignItems: "center", paddingVertical: 40, gap: 10 },
   composer: {

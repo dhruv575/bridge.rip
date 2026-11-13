@@ -1,0 +1,1002 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@cosign/ui/Button";
+import { TextAreaField, TextField } from "@cosign/ui/Field";
+import { Avatar } from "@cosign/ui/Avatar";
+import { StatusMessage } from "@cosign/ui/StatusMessage";
+import { Photos } from "./Media";
+import { Icon } from "./Icons";
+import {
+  RichText,
+  SharedFiles,
+  LinkPreviews,
+  editMentions,
+  fileSize,
+  safeLink,
+} from "./RichMessage";
+import type {
+  Group,
+  Message,
+  Member,
+  Mention,
+  Upload,
+  SendOptions,
+} from "./api";
+type Draft = {
+  body: string;
+  mentions: Mention[];
+  files: Upload[];
+  preview?: SendOptions["preview"];
+};
+const empty: Draft = { body: "", mentions: [], files: [] };
+const day = (n: number) =>
+  new Date(n).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+export function InboxView({
+  groups,
+  selected,
+  messages,
+  busy,
+  onSelect,
+  onManage,
+  onSend,
+  hasOlder = false,
+  onOlder,
+  onMembers,
+  onPerson,
+  onUpload,
+  onRemoveUpload,
+  search = "",
+  onSearch,
+}: {
+  groups: Group[];
+  selected: string;
+  messages: Message[];
+  busy: boolean;
+  onSelect: (id: string) => void;
+  onManage: () => void;
+  onSend: (
+    body: string,
+    requestId: string,
+    options?: SendOptions,
+  ) => Promise<void>;
+  hasOlder?: boolean;
+  onOlder?: () => Promise<void>;
+  onMembers?: (id: string) => Promise<Member[]>;
+  onPerson?: (id: string) => void;
+  onUpload?: (file: File, group: string) => Promise<Upload>;
+  onRemoveUpload?: (id: string) => void;
+  search?: string;
+  onSearch?: (value: string) => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({}),
+    [mobileDetail, setMobileDetail] = useState(false),
+    [mode, setMode] = useState<"home" | "dm">("home"),
+    [tab, setTab] = useState<"messages" | "files">("messages"),
+    [members, setMembers] = useState<Member[]>([]),
+    [people, setPeople] = useState(false),
+    [channelsOpen, setChannelsOpen] = useState(true),
+    [dmsOpen, setDmsOpen] = useState(true),
+    [localSearch, setLocalSearch] = useState(""),
+    [error, setError] = useState(""),
+    [uploading, setUploading] = useState(0),
+    [dragging, setDragging] = useState(false),
+    [mentionQuery, setMentionQuery] = useState<string | null>(null),
+    [mentionIndex, setMentionIndex] = useState(0),
+    [linkOpen, setLinkOpen] = useState(false),
+    [linkUrl, setLinkUrl] = useState(""),
+    [linkTitle, setLinkTitle] = useState("");
+  const scroll = useRef<HTMLDivElement>(null),
+    nearBottom = useRef(true),
+    lastGroup = useRef(""),
+    textarea = useRef<HTMLTextAreaElement>(null),
+    fileInput = useRef<HTMLInputElement>(null),
+    cursor = useRef(0),
+    pending = useRef<{ key: string; id: string } | null>(null);
+  const group = groups.find((g) => g.id === selected),
+    draft = drafts[selected] ?? empty,
+    query = search;
+  const update = (patch: Partial<Draft>, id = selected) =>
+    setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? empty), ...patch } }));
+  useEffect(() => {
+    setTab("messages");
+    setPeople(false);
+    setMentionQuery(null);
+    setMembers([]);
+    setError("");
+    let alive = true;
+    if (selected && onMembers)
+      void onMembers(selected)
+        .then((m) => {
+          if (alive) setMembers(m);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [selected, onMembers]);
+  useEffect(() => {
+    const el = scroll.current;
+    if (el && (lastGroup.current !== selected || nearBottom.current))
+      el.scrollTop = el.scrollHeight;
+    lastGroup.current = selected;
+  }, [selected, messages]);
+  const matching = members
+    .filter((m) =>
+      m.name.toLowerCase().includes((mentionQuery ?? "").toLowerCase()),
+    )
+    .slice(0, 8);
+  function insertMention(member: Member) {
+    const pos = cursor.current,
+      match = /(?:^|\s)@([^\s@]*)$/.exec(draft.body.slice(0, pos)),
+      start = match ? pos - match[1].length - 1 : pos,
+      label = "@" + member.name;
+    const body =
+      draft.body.slice(0, start) + label + " " + draft.body.slice(pos);
+    update({
+      body,
+      mentions: [
+        ...editMentions(draft.body, body, draft.mentions),
+        {
+          start,
+          length: label.length,
+          recipient: member.id,
+          name: member.name,
+        },
+      ],
+    });
+    setMentionQuery(null);
+    setTimeout(() => {
+      textarea.current?.focus();
+      textarea.current?.setSelectionRange(
+        start + label.length + 1,
+        start + label.length + 1,
+      );
+    }, 0);
+  }
+  async function addFiles(files: FileList | File[]) {
+    if (!onUpload || !group) return;
+    const id = selected;
+    setError("");
+    const list = Array.from(files);
+    if (
+      list.length + draft.files.length > 10 ||
+      list.reduce((n, f) => n + f.size, 0) +
+        draft.files.reduce((n, f) => n + f.size, 0) >
+        25 * 1024 * 1024
+    ) {
+      setError("Attach up to 10 files, totaling 25 MB.");
+      return;
+    }
+    setUploading((n) => n + 1);
+    try {
+      for (const file of list) {
+        const uploaded = await onUpload(file, id);
+        setDrafts((d) => ({
+          ...d,
+          [id]: {
+            ...(d[id] ?? empty),
+            files: [...(d[id]?.files ?? []), uploaded],
+          },
+        }));
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading((n) => n - 1);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+  async function send() {
+    if (busy || uploading || (!draft.body.trim() && !draft.files.length))
+      return;
+    const id = selected,
+      options = {
+        uploads: draft.files.map((f) => f.id),
+        mentions: draft.mentions,
+        preview: draft.preview,
+      },
+      key = JSON.stringify([id, draft.body, options]);
+    const request =
+      pending.current?.key === key
+        ? pending.current
+        : { key, id: crypto.randomUUID() };
+    pending.current = request;
+    try {
+      await onSend(draft.body, request.id, options);
+      pending.current = null;
+      setDrafts((d) => ({ ...d, [id]: empty }));
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  const visible = messages.filter(
+    (m) =>
+      (tab !== "files" || m.files?.length || m.photos?.length) &&
+      (!query ||
+        m.body.toLowerCase().includes(query.toLowerCase()) ||
+        m.senderName?.toLowerCase().includes(query.toLowerCase()) ||
+        m.files?.some((f) =>
+          f.name.toLowerCase().includes(query.toLowerCase()),
+        )),
+  );
+  function conversation(g: Group) {
+    return (
+      <Button
+        key={g.id}
+        variant="quietPlain"
+        size="media"
+        className={"channel-row " + (g.id === selected ? "is-selected" : "")}
+        aria-current={g.id === selected ? "page" : undefined}
+        onClick={() => {
+          onSelect(g.id);
+          setMobileDetail(true);
+          if (onSearch) onSearch("");
+          setLocalSearch("");
+        }}
+      >
+        {g.kind === "direct" ? (
+          <Avatar
+            src={g.avatar}
+            name={g.name}
+            size={22}
+            shape="rounded"
+            fallback="person"
+            priority
+          />
+        ) : (
+          <Icon name="hash" />
+        )}
+        <span>{g.name}</span>
+      </Button>
+    );
+  }
+  return (
+    <main className={"slack-workspace " + (mobileDetail ? "show-detail" : "")}>
+      <nav className="workspace-rail" aria-label="Workspace navigation">
+        <span className="workspace-mark">C</span>
+        <Button
+          variant="quietPlain"
+          size="media"
+          className={"rail-item " + (mode === "home" ? "active" : "")}
+          onClick={() => {
+            setMode("home");
+            setMobileDetail(false);
+          }}
+        >
+          <Icon name="home" />
+          <span>Home</span>
+        </Button>
+        <Button
+          variant="quietPlain"
+          size="media"
+          className={"rail-item " + (mode === "dm" ? "active" : "")}
+          onClick={() => {
+            setMode("dm");
+            setMobileDetail(false);
+          }}
+        >
+          <Icon name="chat" />
+          <span>DMs</span>
+        </Button>
+        <Button
+          variant="quietPlain"
+          size="media"
+          className="rail-item"
+          onClick={() => {
+            setTab("files");
+            setMobileDetail(true);
+          }}
+        >
+          <Icon name="file" />
+          <span>Files</span>
+        </Button>
+        <div className="rail-spacer" />
+        <Button
+          variant="quietPlain"
+          size="media"
+          className="rail-item"
+          aria-label="Signal channel settings"
+          onClick={onManage}
+        >
+          <Icon name="phone" />
+          <span>Signal</span>
+        </Button>
+      </nav>
+      <aside className="slack-sidebar" aria-label="Conversations">
+        <div className="workspace-heading">
+          <h1>Cosign Bridge</h1>
+          <Button
+            variant="quietPlain"
+            size="compactIcon"
+            aria-label="Choose chats"
+            onClick={onManage}
+          >
+            <Icon name="settings" />
+          </Button>
+        </div>
+        <div className="workspace-status">
+          <span />
+          Connected to Signal
+        </div>
+        <div className="sidebar-search">
+          <TextField
+            label="Search chats"
+            labelHidden
+            appearance="menuSearch"
+            placeholder="Find a conversation"
+            value={localSearch}
+            onChange={(e) => setLocalSearch(e.target.value)}
+          />
+        </div>
+        <div className="sidebar-scroll">
+          {mode === "home" && (
+            <>
+              <div className="sidebar-section-heading">
+                <Button
+                  variant="quietPlain"
+                  size="media"
+                  onClick={() => setChannelsOpen(!channelsOpen)}
+                  aria-expanded={channelsOpen}
+                >
+                  <Icon name="chevron" />
+                  <span>Channels</span>
+                </Button>
+                <Button
+                  variant="quietPlain"
+                  size="compactIcon"
+                  aria-label="Add channels"
+                  onClick={onManage}
+                >
+                  <Icon name="plus" />
+                </Button>
+              </div>
+              {channelsOpen &&
+                groups
+                  .filter(
+                    (g) =>
+                      g.kind !== "direct" &&
+                      g.name.toLowerCase().includes(localSearch.toLowerCase()),
+                  )
+                  .map(conversation)}
+              <Button
+                variant="quietPlain"
+                size="media"
+                className="channel-row add-channel"
+                onClick={onManage}
+              >
+                <Icon name="plus" />
+                <span>Add channels</span>
+              </Button>
+            </>
+          )}
+          <div className="sidebar-section-heading">
+            <Button
+              variant="quietPlain"
+              size="media"
+              onClick={() => setDmsOpen(!dmsOpen)}
+              aria-expanded={dmsOpen}
+            >
+              <Icon name="chevron" />
+              <span>Direct messages</span>
+            </Button>
+          </div>
+          {dmsOpen &&
+            groups
+              .filter(
+                (g) =>
+                  g.kind === "direct" &&
+                  g.name.toLowerCase().includes(localSearch.toLowerCase()),
+              )
+              .map(conversation)}
+          {!groups.some((g) => g.kind === "direct") && (
+            <p className="sidebar-empty">
+              Conversations with your channel members appear here.
+            </p>
+          )}
+        </div>
+        <div className="sidebar-footer">
+          <Icon name="lock" />
+          Your selected Signal conversations
+        </div>
+      </aside>
+      <section
+        className="slack-conversation"
+        aria-label={group?.name ?? "Conversation"}
+      >
+        {group ? (
+          <>
+            <header className="conversation-header">
+              <Button
+                className="mobile-back"
+                variant="quietPlain"
+                size="compactIcon"
+                aria-label="Back to chats"
+                onClick={() => setMobileDetail(false)}
+              >
+                <Icon name="back" />
+              </Button>
+              {group.kind === "direct" ? (
+                <Avatar
+                  src={group.avatar}
+                  name={group.name}
+                  size={28}
+                  shape="rounded"
+                  fallback="person"
+                  priority
+                />
+              ) : (
+                <Icon name="hash" width={25} height={25} />
+              )}
+              <h2>{group.name}</h2>
+              <div className="conversation-header-actions">
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => setPeople(!people)}
+                  aria-expanded={people}
+                >
+                  <Icon name="group" />
+                  <span>{members.length || "Members"}</span>
+                </Button>
+                <Button
+                  variant="quietPlain"
+                  size="compactIcon"
+                  aria-label="Conversation Signal settings"
+                  onClick={onManage}
+                >
+                  <Icon name="settings" />
+                </Button>
+              </div>
+            </header>
+            <nav className="conversation-tabs" aria-label="Conversation views">
+              <Button
+                variant="quietPlain"
+                size="media"
+                className={tab === "messages" ? "active" : ""}
+                onClick={() => setTab("messages")}
+              >
+                <Icon name="chat" />
+                Messages
+              </Button>
+              <Button
+                variant="quietPlain"
+                size="media"
+                className={tab === "files" ? "active" : ""}
+                onClick={() => setTab("files")}
+              >
+                <Icon name="file" />
+                Files
+              </Button>
+              <span>
+                Signal {group.kind === "direct" ? "direct message" : "group"}
+              </span>
+            </nav>
+            <div className="conversation-body">
+              <div className="conversation-main">
+                <div
+                  className="slack-messages"
+                  role="log"
+                  aria-label="Messages"
+                  aria-live="polite"
+                  ref={scroll}
+                  onScroll={() => {
+                    const el = scroll.current!;
+                    nearBottom.current =
+                      el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                  }}
+                  onLoadCapture={() => {
+                    const el = scroll.current;
+                    if (el && nearBottom.current)
+                      el.scrollTop = el.scrollHeight;
+                  }}
+                >
+                  {hasOlder && onOlder && (
+                    <div className="older-row">
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        disabled={busy}
+                        onClick={() => {
+                          const el = scroll.current!,
+                            height = el.scrollHeight,
+                            top = el.scrollTop;
+                          nearBottom.current = false;
+                          void onOlder()
+                            .then(() =>
+                              requestAnimationFrame(() => {
+                                el.scrollTop = top + el.scrollHeight - height;
+                              }),
+                            )
+                            .catch(() => {});
+                        }}
+                      >
+                        Load older messages
+                      </Button>
+                    </div>
+                  )}
+                  {!visible.length && (
+                    <div className="conversation-intro">
+                      <span className="intro-symbol">
+                        <Icon
+                          name={group.kind === "direct" ? "chat" : "hash"}
+                          width={38}
+                          height={38}
+                        />
+                      </span>
+                      <h3>
+                        {query
+                          ? "No matching messages"
+                          : tab === "files"
+                            ? "Files shared here"
+                            : group.name}
+                      </h3>
+                      <p>
+                        {query
+                          ? "Try another name, phrase, or filename."
+                          : tab === "files"
+                            ? "Shared files appear here. Load older messages to see more."
+                            : group.kind === "direct"
+                              ? "Your Signal conversation with this channel member."
+                              : "This is the beginning of your selected Signal conversation."}
+                      </p>
+                    </div>
+                  )}
+                  {visible.map((m, i) => {
+                    const previous = visible[i - 1],
+                      newDay =
+                        !previous ||
+                        day(previous.timestamp) !== day(m.timestamp),
+                      compact =
+                        !newDay &&
+                        previous?.sender === m.sender &&
+                        m.timestamp - previous.timestamp < 300000;
+                    return (
+                      <div key={m.id}>
+                        {newDay && (
+                          <div className="slack-day">
+                            <span>{day(m.timestamp)}</span>
+                          </div>
+                        )}
+                        <article
+                          className={
+                            "slack-message message " +
+                            (compact ? "compact" : "")
+                          }
+                        >
+                          <div className="message-avatar">
+                            {!compact ? (
+                              <Avatar
+                                priority
+                                src={m.senderAvatar}
+                                name={m.senderName ?? "Signal member"}
+                                size={36}
+                                shape="rounded"
+                                fallback="person"
+                              />
+                            ) : (
+                              <time>
+                                {new Date(m.timestamp).toLocaleTimeString([], {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </time>
+                            )}
+                          </div>
+                          <div className="slack-message-content">
+                            {!compact && (
+                              <div className="message-meta">
+                                <Button
+                                  variant="quietPlain"
+                                  size="media"
+                                  className="sender-name"
+                                  onClick={() => onPerson?.(m.sender)}
+                                >
+                                  {m.outgoing
+                                    ? "You"
+                                    : (m.senderName ?? "Signal member")}
+                                </Button>
+                                <time>
+                                  {new Date(m.timestamp).toLocaleTimeString(
+                                    [],
+                                    { hour: "numeric", minute: "2-digit" },
+                                  )}
+                                </time>
+                                {m.expires && (
+                                  <span className="expiry-note">
+                                    Disappearing
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {m.body &&
+                              !(
+                                m.files?.length &&
+                                m.body === "[Attachment in Signal Desktop]"
+                              ) && <RichText message={m} onPerson={onPerson} />}
+                            <LinkPreviews message={m} />
+                            {m.photos?.length ? (
+                              <Photos photos={m.photos} />
+                            ) : null}
+                            {m.files?.length ? (
+                              <SharedFiles files={m.files} />
+                            ) : null}
+                          </div>
+                        </article>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div
+                  className={
+                    "composer-container " + (dragging ? "dragging" : "")
+                  }
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    void addFiles(e.dataTransfer.files);
+                  }}
+                >
+                  {error && (
+                    <StatusMessage tone="danger">{error}</StatusMessage>
+                  )}
+                  {dragging && (
+                    <div className="drop-hint">
+                      Drop files to share in {group.name}
+                    </div>
+                  )}
+                  <form
+                    className="slack-composer"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void send();
+                    }}
+                  >
+                    {draft.files.length > 0 && (
+                      <div className="pending-files">
+                        {draft.files.map((f) => (
+                          <div className="pending-file" key={f.id}>
+                            <Icon name="file" />
+                            <span>
+                              <strong>{f.name}</strong>
+                              <small>{fileSize(f.size)}</small>
+                            </span>
+                            <Button
+                              variant="quietPlain"
+                              size="compactIcon"
+                              aria-label={"Remove " + f.name}
+                              disabled={busy}
+                              onClick={() => {
+                                update({
+                                  files: draft.files.filter(
+                                    (x) => x.id !== f.id,
+                                  ),
+                                });
+                                onRemoveUpload?.(f.id);
+                              }}
+                            >
+                              <Icon name="close" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <TextAreaField
+                      ref={textarea}
+                      label="Message"
+                      labelHidden
+                      appearance="messageComposerPlain"
+                      placeholder={
+                        "Message " +
+                        (group.kind === "direct" ? "" : "# ") +
+                        group.name
+                      }
+                      value={draft.body}
+                      rows={2}
+                      autoGrow
+                      maxLength={10000}
+                      showCount={false}
+                      disabled={busy}
+                      onPaste={(e) => {
+                        if (e.clipboardData.files.length) {
+                          e.preventDefault();
+                          void addFiles(e.clipboardData.files);
+                        }
+                      }}
+                      onChange={(e) => {
+                        const body = e.target.value;
+                        cursor.current = e.target.selectionStart;
+                        update({
+                          body,
+                          mentions: editMentions(
+                            draft.body,
+                            body,
+                            draft.mentions,
+                          ),
+                          preview:
+                            draft.preview && body.includes(draft.preview.url)
+                              ? draft.preview
+                              : undefined,
+                        });
+                        const match = /(?:^|\s)@([^\s@]*)$/.exec(
+                          body.slice(0, cursor.current),
+                        );
+                        setMentionQuery(
+                          group.kind !== "direct" && match ? match[1] : null,
+                        );
+                        setMentionIndex(0);
+                      }}
+                      onSelect={(e) => {
+                        cursor.current = e.currentTarget.selectionStart;
+                      }}
+                      onKeyDown={(e) => {
+                        if (mentionQuery !== null && matching.length) {
+                          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                            e.preventDefault();
+                            setMentionIndex(
+                              (n) =>
+                                (n +
+                                  (e.key === "ArrowDown"
+                                    ? 1
+                                    : matching.length - 1)) %
+                                matching.length,
+                            );
+                            return;
+                          }
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            insertMention(
+                              matching[mentionIndex % matching.length],
+                            );
+                            return;
+                          }
+                          if (e.key === "Escape") {
+                            setMentionQuery(null);
+                            return;
+                          }
+                        }
+                        if (
+                          e.key === "Enter" &&
+                          !e.shiftKey &&
+                          !e.nativeEvent.isComposing
+                        ) {
+                          e.preventDefault();
+                          void send();
+                        }
+                      }}
+                    />
+                    {mentionQuery !== null && (
+                      <div
+                        className="mention-picker"
+                        role="listbox"
+                        aria-label="Mention a member"
+                      >
+                        {matching.length ? (
+                          matching.map((m, i) => (
+                            <Button
+                              key={m.id}
+                              role="option"
+                              aria-selected={i === mentionIndex}
+                              variant="quietPlain"
+                              size="media"
+                              className={i === mentionIndex ? "selected" : ""}
+                              onClick={() => insertMention(m)}
+                            >
+                              <Avatar
+                                src={m.avatar}
+                                name={m.name}
+                                size={24}
+                                shape="rounded"
+                                fallback="person"
+                              />
+                              {m.name}
+                            </Button>
+                          ))
+                        ) : (
+                          <p>No matching channel members</p>
+                        )}
+                      </div>
+                    )}
+                    {draft.preview && (
+                      <div className="composer-link-preview">
+                        <Icon name="link" />
+                        <span>{draft.preview.title || draft.preview.url}</span>
+                        <Button
+                          variant="quietPlain"
+                          size="compactIcon"
+                          aria-label="Remove link preview"
+                          onClick={() => update({ preview: undefined })}
+                        >
+                          <Icon name="close" />
+                        </Button>
+                      </div>
+                    )}
+                    {linkOpen && (
+                      <div className="link-editor">
+                        <TextField
+                          label="Link URL"
+                          value={linkUrl}
+                          onChange={(e) => setLinkUrl(e.target.value)}
+                          placeholder="https://"
+                        />
+                        <TextField
+                          label="Link title"
+                          value={linkTitle}
+                          onChange={(e) => setLinkTitle(e.target.value)}
+                          placeholder="Optional title"
+                        />
+                        <Button
+                          size="compact"
+                          disabled={!safeLink(linkUrl)}
+                          onClick={() => {
+                            const body =
+                              draft.body +
+                              (draft.body && !draft.body.endsWith(" ")
+                                ? " "
+                                : "") +
+                              linkUrl;
+                            update({
+                              body,
+                              preview: {
+                                url: linkUrl,
+                                title: linkTitle || new URL(linkUrl).hostname,
+                              },
+                            });
+                            setLinkOpen(false);
+                            setLinkUrl("");
+                            setLinkTitle("");
+                          }}
+                        >
+                          Add link
+                        </Button>
+                        <Button
+                          variant="quietMuted"
+                          size="compact"
+                          onClick={() => setLinkOpen(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                    <div className="composer-toolbar">
+                      <div>
+                        <Button
+                          variant="quietPlain"
+                          size="compactIcon"
+                          aria-label="Attach files"
+                          disabled={busy || !!uploading || !onUpload}
+                          onClick={() => fileInput.current?.click()}
+                        >
+                          <Icon name="plus" />
+                        </Button>
+                        <span className="toolbar-divider" />
+                        <Button
+                          variant="quietPlain"
+                          size="compactIcon"
+                          aria-label="Mention someone"
+                          disabled={group.kind === "direct"}
+                          onClick={() => {
+                            textarea.current?.focus();
+                            cursor.current =
+                              textarea.current?.selectionStart ??
+                              draft.body.length;
+                            setMentionQuery("");
+                            setMentionIndex(0);
+                          }}
+                        >
+                          <Icon name="at" />
+                        </Button>
+                        <Button
+                          variant="quietPlain"
+                          size="compactIcon"
+                          aria-label="Add a link"
+                          onClick={() => setLinkOpen(!linkOpen)}
+                        >
+                          <Icon name="link" />
+                        </Button>
+                        {uploading > 0 && <small>Uploading…</small>}
+                      </div>
+                      <Button
+                        type="submit"
+                        className="slack-send"
+                        size="compactIcon"
+                        aria-label="Send message"
+                        disabled={
+                          busy ||
+                          !!uploading ||
+                          (!draft.body.trim() && !draft.files.length)
+                        }
+                      >
+                        <Icon name="send" />
+                      </Button>
+                    </div>
+                    <TextField
+                      ref={fileInput}
+                      className="file-input"
+                      label="Files to attach"
+                      type="file"
+                      multiple
+                      onChange={(e) => {
+                        if (e.target.files) void addFiles(e.target.files);
+                      }}
+                    />
+                  </form>
+                  <div className="composer-caption">
+                    <span>
+                      {group.kind === "direct"
+                        ? "Private Signal conversation"
+                        : "Only members of this Signal group can read your messages"}
+                    </span>
+                    <span>
+                      <strong>Enter</strong> to send ·{" "}
+                      <strong>Shift + Enter</strong> for a new line
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {people && (
+                <aside className="member-panel">
+                  <header>
+                    <h3>
+                      {group.kind === "direct"
+                        ? "Conversation"
+                        : "Channel members"}
+                    </h3>
+                    <Button
+                      variant="quietPlain"
+                      size="compactIcon"
+                      aria-label="Close members"
+                      onClick={() => setPeople(false)}
+                    >
+                      <Icon name="close" />
+                    </Button>
+                  </header>
+                  <p>
+                    Members of your selected Signal channels can appear in
+                    Direct messages.
+                  </p>
+                  {members.map((m) => (
+                    <Button
+                      key={m.id}
+                      variant="quietPlain"
+                      size="media"
+                      className="member-row"
+                      onClick={() => onPerson?.(m.id)}
+                    >
+                      <Avatar
+                        src={m.avatar}
+                        name={m.name}
+                        size={32}
+                        shape="rounded"
+                        fallback="person"
+                      />
+                      <span>
+                        {m.name}
+                        <small>Message on Signal</small>
+                      </span>
+                    </Button>
+                  ))}
+                </aside>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="conversation-intro">
+            <Icon name="chat" width={48} height={48} />
+            <h2>Your Signal workspace</h2>
+            <p>Choose the channels you want to keep here.</p>
+            <Button onClick={onManage}>Choose chats</Button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

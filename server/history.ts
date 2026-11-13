@@ -4,6 +4,15 @@ import { ingest } from "./ingest.ts";
 
 export const historyBatch = z.object({
   account: z.string().min(1).max(100),
+  contacts: z
+    .array(
+      z.object({
+        recipient: z.string().min(1).max(100),
+        name: z.string().min(1).max(200),
+      }),
+    )
+    .max(1000)
+    .optional(),
   messages: z
     .array(
       z.object({
@@ -13,6 +22,36 @@ export const historyBatch = z.object({
         body: z.string().max(20000),
         timestamp: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
         outgoing: z.boolean(),
+        mentions: z
+          .array(
+            z.object({
+              start: z.number().int().nonnegative(),
+              length: z.number().int().positive(),
+              uuid: z.string().max(100),
+            }),
+          )
+          .max(200)
+          .optional(),
+        textStyles: z
+          .array(
+            z.object({
+              start: z.number().int().nonnegative(),
+              length: z.number().int().positive(),
+              style: z.string().max(30),
+            }),
+          )
+          .max(200)
+          .optional(),
+        previews: z
+          .array(
+            z.object({
+              url: z.string().max(4096),
+              title: z.string().max(500).default(""),
+              description: z.string().max(2000).optional(),
+            }),
+          )
+          .max(5)
+          .optional(),
         expiresInSeconds: z
           .number()
           .int()
@@ -43,11 +82,33 @@ export function importHistory(
     skipped = 0;
   store.db.exec("BEGIN");
   try {
+    for (const c of input.contacts ?? [])
+      if (store.peer(user.id, c.recipient))
+        store.db
+          .prepare(
+            "INSERT INTO sender_names VALUES(?,?,?) ON CONFLICT(user_id,sender) DO UPDATE SET name=excluded.name",
+          )
+          .run(user.id, c.recipient, c.name);
     for (const m of input.messages) {
+      const direct = m.group.startsWith("dm:");
+      if (
+        direct &&
+        !m.outgoing &&
+        store.peer(user.id, m.sender)?.recipient !== m.group.slice(3)
+      )
+        throw Object.assign(
+          new Error("History sender does not match this direct conversation"),
+          { statusCode: 400 },
+        );
       const message = {
         message: m.body,
         timestamp: m.timestamp,
-        groupInfo: { groupId: m.group },
+        ...(direct
+          ? { destinationUuid: m.group.slice(3) }
+          : { groupInfo: { groupId: m.group } }),
+        mentions: m.mentions,
+        textStyles: m.textStyles,
+        previews: m.previews,
         expiresInSeconds: m.expiresInSeconds,
       };
       const id = ingest(store, user.id, {

@@ -2,7 +2,9 @@ import sharp from "sharp";
 import { lstat, readFile, unlink, readdir } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { digest, type Store } from "./store.ts";
+import { safeUrl } from "./content.ts";
 import { ingest } from "./ingest.ts";
+import { saveFile, MAX_FILE_BYTES } from "./files.ts";
 
 export const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
 const photoTypes = new Set([
@@ -37,7 +39,8 @@ export async function normalizePhoto(bytes: Buffer) {
 export function attachmentPath(dir: string, user: string, id: string) {
   if (
     !/^[A-Za-z0-9_-]+$/.test(user) ||
-    !id || /[\\/\0]/.test(id) ||
+    !id ||
+    /[\\/\0]/.test(id) ||
     (process.platform === "win32" && id.includes(":")) ||
     id === "." ||
     id === ".."
@@ -65,9 +68,11 @@ export async function receiveMedia(store: Store, user: string, event: any) {
     if (!messageId) return;
     const m =
       event.envelope?.dataMessage ?? event.envelope?.syncMessage?.sentMessage;
-    for (const a of (Array.isArray(m?.attachments) ? m.attachments : [])
-      .filter(isPhoto)
-      .slice(0, 12)) {
+    for (const a of (Array.isArray(m?.attachments) ? m.attachments : []).slice(
+      0,
+      10,
+    )) {
+      if (typeof a?.id !== "string") continue;
       const file = attachmentPath(store.dir, user, a.id);
       if (!file) continue;
       try {
@@ -75,10 +80,10 @@ export async function receiveMedia(store: Store, user: string, event: any) {
         if (
           !stat.isFile() ||
           stat.isSymbolicLink() ||
-          stat.size > MAX_PHOTO_BYTES
+          stat.size > MAX_FILE_BYTES
         )
           continue;
-        const photo = await normalizePhoto(await readFile(file));
+        const bytes = await readFile(file);
         // Re-check after decoding: removal, expiry or deletion may have happened.
         const row = store.db
           .prepare(
@@ -91,20 +96,56 @@ export async function receiveMedia(store: Store, user: string, event: any) {
           (row.expires && Number(row.expires) <= Date.now())
         )
           continue;
-        store.db
-          .prepare(
-            "INSERT OR IGNORE INTO photos(id,message_id,data,width,height) VALUES(?,?,?,?,?)",
-          )
-          .run(
-            digest(`${messageId}:${a.id}`),
-            messageId,
-            photo.data,
-            photo.width,
-            photo.height,
-          );
+        await saveFile(store, user, messageId, bytes, a.filename ?? a.id);
       } catch {
         /* Missing, oversized and unsupported images never expose source paths. */
       }
+    }
+    const metaRow = store.db
+      .prepare("SELECT json FROM message_meta WHERE message_id=?")
+      .get(messageId);
+    if (metaRow) {
+      const meta = JSON.parse(String(metaRow.json));
+      for (let i = 0; i < Math.min(m?.previews?.length ?? 0, 5); i++) {
+        const preview = m.previews[i],
+          file =
+            typeof preview?.image?.id === "string"
+              ? attachmentPath(store.dir, user, preview.image.id)
+              : null;
+        const index = meta.previews.findIndex(
+          (p: any) => p.url === safeUrl(preview.url),
+        );
+        if (!file || index < 0) continue;
+        try {
+          const stat = await lstat(file);
+          if (
+            !stat.isFile() ||
+            stat.isSymbolicLink() ||
+            stat.size > MAX_PHOTO_BYTES
+          )
+            continue;
+          const photo = await normalizePhoto(await readFile(file));
+          const row = store.db
+            .prepare(
+              "SELECT group_id,expires FROM messages WHERE id=? AND user_id=?",
+            )
+            .get(messageId, user);
+          if (
+            !row ||
+            !store.permitted(user, String(row.group_id)) ||
+            (row.expires && Number(row.expires) <= Date.now())
+          )
+            continue;
+          const id = digest(messageId + ":preview:" + i);
+          store.db
+            .prepare("INSERT OR REPLACE INTO photos VALUES(?,?,?,?,?)")
+            .run(id, messageId, photo.data, photo.width, photo.height);
+          meta.previews[index].imageId = id;
+        } catch {}
+      }
+      store.db
+        .prepare("UPDATE message_meta SET json=? WHERE message_id=?")
+        .run(JSON.stringify(meta), messageId);
     }
   } finally {
     // signal-cli downloads before emitting the event. Purge every referenced

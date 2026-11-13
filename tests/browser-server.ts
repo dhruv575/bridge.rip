@@ -70,7 +70,12 @@ const { app, store } = await createApp({
               400,
             );
         return [
-          { id: "builders", name: "Cosign builders", isMember: true },
+          {
+            id: "builders",
+            name: "Cosign builders",
+            isMember: true,
+            members: [{ uuid: "Maya" }, { uuid: "Alex" }],
+          },
           { id: "sf", name: "San Francisco", isMember: true },
           { id: "design", name: "Design & product", isMember: true },
           { id: "private", name: "Family", isMember: true },
