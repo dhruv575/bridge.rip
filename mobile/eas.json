@@ -12,7 +12,11 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6834538685"
+      }
+    }
   },
   "cli": {
     "appVersionSource": "remote"
