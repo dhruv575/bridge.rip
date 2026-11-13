@@ -325,6 +325,18 @@
 
 /* Emil's motion recipes: quick feedback, origin-aware entry, no moving message text. */
 :root { --bridge-ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.apple-emoji {
+  display: inline-block;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  vertical-align: -0.12em;
+  text-decoration: none;
+  font-variant-emoji: emoji;
+}
+.reaction-chip .apple-emoji { font-size: 16px; vertical-align: -0.08em; }
+.emoji-choice .apple-emoji { font-size: 21px; }
 .media-download, .message-action-row button, .reaction-chip, .emoji-choice {
   transition: transform 160ms var(--bridge-ease-out);
 }

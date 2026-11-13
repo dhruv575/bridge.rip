@@ -71,15 +71,23 @@ export function parseOG(html: string, base: string) {
 export function messageLinks(body: string) { return [...new Set([...body.matchAll(/https?:\/\/[^\s<>]+/g)].map(m=>m[0].replace(/[.,!?;:)]+$/, "")))].slice(0,3); }
 type Preview = { title: string; description: string; image?: Buffer; width?: number; height?: number };
 export async function readPreview(url: string): Promise<Preview> {
-  const signal=AbortSignal.timeout(8000), page=await fetchPublic(url,512*1024,signal);
+  const page=await fetchPublic(url,512*1024,AbortSignal.timeout(8000));
   if(!/text\/html|application\/xhtml\+xml/i.test(page.type)) return {title:"",description:""};
   const meta=parseOG(page.body.toString("utf8"),page.url);
   const result:Preview={title:meta.title,description:meta.description};
-  if(meta.image) try { const image=await fetchPublic(meta.image,3*1024*1024,signal); if(/^image\//i.test(image.type)) { const normalized=await normalizePhoto(image.body); if(normalized.data.length <= 512*1024) { result.image=normalized.data; result.width=normalized.width; result.height=normalized.height; } } } catch {}
+  if(meta.image) try { const image=await fetchPublic(meta.image,6*1024*1024,AbortSignal.timeout(8000)); if(/^image\//i.test(image.type)) { const normalized=await normalizePhoto(image.body); if(normalized.data.length <= 2*1024*1024) { result.image=normalized.data; result.width=normalized.width; result.height=normalized.height; } } } catch {}
   return result;
 }
 export function previewRoutes(app: FastifyInstance, store: Store, reader=readPreview) {
-  const cache=new Map<string,{expires:number;value:Promise<Preview>}>(); let active=0;
+  const cache=new Map<string,{expires:number;value:Promise<Preview>}>();
+  let active=0;
+  const waiting: Array<() => void> = [];
+  async function withSlot<T>(work: () => Promise<T>) {
+    if(active>=6) await new Promise<void>(resolve=>waiting.push(resolve));
+    active++;
+    try { return await work(); }
+    finally { active--; waiting.shift()?.(); }
+  }
   app.get("/api/messages/:id/link-preview", {config:{rateLimit:{max:90,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const {id}=req.params as {id:string}, {url:raw,image}=req.query as {url?:string;image?:string};
     const message=store.db.prepare("SELECT * FROM messages WHERE id=? AND user_id=?").get(id,req.user.id);
@@ -88,10 +96,14 @@ export function previewRoutes(app: FastifyInstance, store: Store, reader=readPre
     const key=req.user.id+":"+raw;
     let entry=cache.get(key);
     if(!entry || entry.expires<Date.now()) {
-      if(active>=6) return reply.code(503).send({error:"Preview busy"});
-      active++;
-      const value=reader(raw).catch(()=>({title:"",description:""})).finally(()=>active--);
+      const value=withSlot(()=>reader(raw)).catch((): Preview=>({title:"",description:""}));
       entry={expires:Date.now()+30*60*1000,value};cache.set(key,entry);
+      void value.then(preview=>{
+        // A transient origin failure should heal quickly; complete previews stay warm.
+        const current=cache.get(key);
+        if(current?.value===value && !preview.title && !preview.description && !preview.image)
+          current.expires=Date.now()+30_000;
+      });
       while(cache.size>80) cache.delete(cache.keys().next().value!);
     }
     const preview=await entry.value;

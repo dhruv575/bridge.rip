@@ -6,6 +6,7 @@ import { TextField } from "@cosign/ui/Field";
 import { Tooltip } from "@cosign/ui/Tooltip";
 import { Icon } from "./Icons";
 import type { Message } from "./api";
+import { Emoji } from "./Emoji";
 export function QuotedMessage({
   message,
   onJump,
@@ -196,7 +197,7 @@ export function MessageActions({
               disabled={busy || !onReact}
               onClick={() => void react(r.emoji, r.mine)}
             >
-              {r.emoji}
+              <Emoji>{r.emoji}</Emoji>
               <span>{r.count}</span>
             </Button>
           ))}
@@ -390,7 +391,7 @@ export function MessageActions({
                   disabled={busy}
                   onClick={() => void react(e)}
                 >
-                  {e}
+                  <Emoji>{e}</Emoji>
                 </Button>
               ))}
             </div>

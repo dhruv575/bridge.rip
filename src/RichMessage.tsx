@@ -3,6 +3,7 @@ import { Fragment, useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
 import type { Message, SharedFile } from "./api";
 import { Icon } from "./Icons";
+import { EmojiText } from "./Emoji";
 export function safeLink(value: string) {
   try {
     const u = new URL(value);
@@ -74,7 +75,7 @@ export function RichText({
           link = links.find(
             (r) => r.start <= start && r.start + r.text.length >= end,
           );
-        let text = <>{body.slice(start, end)}</>;
+        let text = <EmojiText>{body.slice(start, end)}</EmojiText>;
         if (link && safeLink(link.text))
           text = (
             <a

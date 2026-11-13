@@ -41,3 +41,22 @@ test('preview and image access remain tied to permitted, retained message',async
     assert.equal((await app.inject(path)).statusCode,404);assert.equal((await app.inject(path+'&image=1')).statusCode,404);
   } finally {await app.close();store.db.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('preview bursts queue instead of dropping work beyond the concurrency limit', async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'coslack-og-queue-')),store=new Store(dir),app=Fastify();
+  const user=store.addDevice();let active=0,maxActive=0,reads=0;
+  store.db.prepare('INSERT INTO memberships VALUES(?,?,?)').run(user,'group','Group');
+  store.db.prepare('INSERT INTO selected_groups VALUES(?,?,?)').run(user,'group','Group');
+  app.decorateRequest('user');app.addHook('onRequest',async req=>{req.user=store.user(user)!});
+  previewRoutes(app,store,async url=>{reads++;active++;maxActive=Math.max(maxActive,active);await new Promise(resolve=>setTimeout(resolve,20));active--;return {title:url,description:""};});
+  try {
+    const paths=Array.from({length:10},(_,index)=>{
+      const url=`https://example.com/${index}`;
+      store.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?,?,NULL)').run(`message-${index}`,user,'group','person',url,Date.now()+index,0);
+      return `/api/messages/message-${index}/link-preview?url=${encodeURIComponent(url)}`;
+    });
+    const responses=await Promise.all(paths.map(path=>app.inject(path)));
+    assert.ok(responses.every(response=>response.statusCode===200));
+    assert.equal(reads,10);assert.equal(maxActive,6);
+  } finally {await app.close();store.db.close();rmSync(dir,{recursive:true,force:true});}
+});
