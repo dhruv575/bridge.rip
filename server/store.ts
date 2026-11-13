@@ -1,3 +1,4 @@
+import { extendSchema } from "./schema.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -39,6 +40,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS message_sender ON messages(user_id,sender,id);
       CREATE TABLE IF NOT EXISTS deleted_messages(id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sends(user_id TEXT,request_id TEXT,body_hash TEXT,state TEXT,timestamp INTEGER,PRIMARY KEY(user_id,request_id));`);
+    extendSchema(this.db);
     if (this.db.prepare("PRAGMA user_version").get()?.user_version === 0) {
       this.db.exec(
         `INSERT OR IGNORE INTO selected_groups SELECT m.user_id,a.id,a.name FROM memberships m JOIN allowed_groups a ON a.id=m.group_id; PRAGMA user_version=1;`,
@@ -108,6 +110,8 @@ export class Store {
         this.db.prepare("DELETE FROM uploads WHERE id=?").run(row.id);
   }
   prune() {
+    this.db.prepare("DELETE FROM ai_results WHERE expires<=?").run(Date.now());
+    this.db.prepare("DELETE FROM mcp_tokens WHERE expires<=?").run(Date.now());
     this.db
       .prepare("DELETE FROM messages WHERE expires IS NOT NULL AND expires<=?")
       .run(Date.now());

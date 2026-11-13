@@ -1,3 +1,5 @@
+import { NativeWorkspace } from "./WorkspaceTools";
+import { NativeMessageActions } from "./MessageActions";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { editMentions } from "../src/mentionRanges";
@@ -185,6 +187,11 @@ function Screen() {
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [query, setQuery] = useState(""),
     [privacy, setPrivacy] = useState(false);
+  const [workspace, setWorkspace] = useState(false);
+  const [replies, setReplies] = useState<Record<string, Message | undefined>>(
+    {},
+  );
+  const [original, setOriginal] = useState<Message | null>(null);
   const historyStart = useRef<number | null>(null);
   const [hasOlder, setHasOlder] = useState(false);
   const requestId = useRef<{ body: string; group: string; id: string } | null>(
@@ -403,6 +410,7 @@ function Screen() {
       body,
       uploads[id]?.map((f) => f.id),
       mentions[id],
+      replies[id]?.id,
     ]);
     const previous = requestId.current;
     const send =
@@ -416,7 +424,9 @@ function Screen() {
       requestId: send.id,
       uploads: uploads[id]?.map((f) => f.id),
       mentions: mentions[id],
+      replyTo: replies[id]?.id,
     });
+    setReplies((r) => ({ ...r, [id]: undefined }));
     setUploads((u) => ({ ...u, [id]: [] }));
     setMentions((m) => ({ ...m, [id]: [] }));
     requestId.current = null;
@@ -439,6 +449,14 @@ function Screen() {
           <Body style={s.brand}>
             Cosign <Body style={s.brandDetail}>Bridge</Body>
           </Body>
+          {me?.linked && (
+            <Button
+              quiet
+              small
+              title="Workspace"
+              onPress={() => setWorkspace(true)}
+            />
+          )}
           {me?.linked && (
             <Button
               quiet
@@ -598,7 +616,7 @@ function Screen() {
                       {g.kind === "direct" ? "" : "# "}
                       {g.name}
                     </Body>
-                    <Body style={{ fontSize: 10, color: "#795783" }}>
+                    <Body style={{ fontSize: 10, color: colors.muted }}>
                       {g.kind === "direct" ? "Direct message" : "Channel"}
                     </Body>
                     <View style={[s.check, selected.has(g.id) && s.checked]}>
@@ -782,6 +800,20 @@ function Screen() {
                       {m.expires ? " · Disappearing" : ""}
                     </Body>
                   </View>
+                  {m.quote && (
+                    <Button
+                      quiet
+                      title={
+                        "Replying to " + m.quote.name + ": " + m.quote.body
+                      }
+                      disabled={!m.quote.id}
+                      onPress={() =>
+                        void action(async () =>
+                          setOriginal(await request("/message/" + m.quote!.id)),
+                        )
+                      }
+                    />
+                  )}
                   {m.photos?.length ? (
                     <NativePhotos photos={m.photos} token={token} />
                   ) : null}
@@ -791,6 +823,22 @@ function Screen() {
                     server={SERVER}
                     onError={setError}
                     onPerson={(id) => void action(() => openDirect(id))}
+                  />
+                  <NativeMessageActions
+                    message={m}
+                    request={request}
+                    onReply={() => setReplies((r) => ({ ...r, [group.id]: m }))}
+                    onRefresh={async () => {
+                      const id = group.id;
+                      const ms = await request(
+                        "/messages?group=" +
+                          encodeURIComponent(id) +
+                          (historyStart.current
+                            ? "&since=" + historyStart.current
+                            : ""),
+                      );
+                      if (currentGroup.current === id) setMessages(ms);
+                    }}
                   />
                 </View>
               ))}
@@ -897,6 +945,20 @@ function Screen() {
                 </ScrollView>
               </SafeAreaView>
             </Modal>
+            {replies[group.id] && (
+              <View style={{ paddingHorizontal: 20, gap: 4 }}>
+                <Body>Replying to {replies[group.id]!.senderName}</Body>
+                <Body numberOfLines={2}>{replies[group.id]!.body}</Body>
+                <Button
+                  small
+                  quiet
+                  title="Cancel reply"
+                  onPress={() =>
+                    setReplies((r) => ({ ...r, [group.id]: undefined }))
+                  }
+                />
+              </View>
+            )}
             <View style={s.composer}>
               <View style={s.fill}>
                 <TextField
@@ -931,6 +993,59 @@ function Screen() {
             </View>
           </>
         )}
+        <Modal
+          visible={workspace && !!me?.linked}
+          animationType="slide"
+          onRequestClose={() => setWorkspace(false)}
+        >
+          {workspace && (
+            <NativeWorkspace
+              request={request}
+              token={token}
+              server={SERVER}
+              onClose={() => setWorkspace(false)}
+              onDM={(id) =>
+                void action(async () => {
+                  await openDirect(id);
+                  setWorkspace(false);
+                })
+              }
+            />
+          )}
+        </Modal>
+        <Modal
+          visible={!!original}
+          presentationStyle="pageSheet"
+          onRequestClose={() => setOriginal(null)}
+        >
+          <SafeAreaView style={{ flex: 1, padding: 20, gap: 12 }}>
+            <Button
+              title="Close original message"
+              quiet
+              onPress={() => setOriginal(null)}
+            />
+            {original && (
+              <ScrollView>
+                <Body>
+                  {original.senderName} -{" "}
+                  {new Date(original.timestamp).toLocaleString()}
+                </Body>
+                <MessageContent
+                  message={original}
+                  token={token}
+                  server={SERVER}
+                  onError={setError}
+                  onPerson={(id) =>
+                    void action(async () => {
+                      await openDirect(id);
+                      setOriginal(null);
+                    })
+                  }
+                />
+              </ScrollView>
+            )}
+          </SafeAreaView>
+        </Modal>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -939,7 +1054,7 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   header: {
-    backgroundColor: "#f8f2f9",
+    backgroundColor: colors.surfaceSubtle,
     height: 58,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
@@ -982,7 +1097,7 @@ const s = StyleSheet.create({
     gap: 12,
   },
   qrFrame: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.background,
     padding: 12,
     borderWidth: 1,
     borderColor: colors.line,

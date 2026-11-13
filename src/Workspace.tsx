@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { MessageActions, QuotedMessage } from "./MessageActions";
+import type { WorkspaceView } from "./WorkspaceTools";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextAreaField, TextField } from "@cosign/ui/Field";
@@ -26,6 +29,7 @@ type Draft = {
   mentions: Mention[];
   files: Upload[];
   preview?: SendOptions["preview"];
+  reply?: Message;
 };
 const empty: Draft = { body: "", mentions: [], files: [] };
 const day = (n: number) =>
@@ -35,6 +39,13 @@ const day = (n: number) =>
     day: "numeric",
   });
 export function InboxView({
+  panel,
+  toolView = "chats",
+  onToolView,
+  onReact,
+  onSave,
+  onJump,
+  focusId,
   groups,
   selected,
   messages,
@@ -51,6 +62,18 @@ export function InboxView({
   search = "",
   onSearch,
 }: {
+  panel?: ReactNode;
+  toolView?: WorkspaceView;
+  onToolView?: (v: WorkspaceView) => void;
+  onReact?: (
+    id: string,
+    emoji: string,
+    remove: boolean,
+    requestId: string,
+  ) => Promise<void>;
+  onSave?: (m: Message) => Promise<void>;
+  onJump?: (id: string) => void;
+  focusId?: string;
   groups: Group[];
   selected: string;
   messages: Message[];
@@ -123,6 +146,26 @@ export function InboxView({
       el.scrollTop = el.scrollHeight;
     lastGroup.current = selected;
   }, [selected, messages]);
+  useEffect(() => {
+    if (toolView !== "chats") setMobileDetail(true);
+  }, [toolView]);
+  const focusedElement = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!focusId) {
+      focusedElement.current = null;
+      return;
+    }
+    const el = document.getElementById("message-" + focusId);
+    if (el && focusedElement.current !== el) {
+      focusedElement.current = el;
+      nearBottom.current = false;
+      document
+        .querySelectorAll(".message-focused")
+        .forEach((n) => n.classList.remove("message-focused"));
+      el.scrollIntoView({ block: "center" });
+      el.classList.add("message-focused");
+    }
+  }, [focusId, messages]);
   const matching = members
     .filter((m) =>
       m.name.toLowerCase().includes((mentionQuery ?? "").toLowerCase()),
@@ -197,6 +240,7 @@ export function InboxView({
         uploads: draft.files.map((f) => f.id),
         mentions: draft.mentions,
         preview: draft.preview,
+        replyTo: draft.reply?.id,
       },
       key = JSON.stringify([id, draft.body, options]);
     const request =
@@ -261,8 +305,12 @@ export function InboxView({
         <Button
           variant="quietPlain"
           size="media"
-          className={"rail-item " + (mode === "home" ? "active" : "")}
+          className={
+            "rail-item " +
+            (mode === "home" && toolView === "chats" ? "active" : "")
+          }
           onClick={() => {
+            onToolView?.("chats");
             setMode("home");
             setMobileDetail(false);
           }}
@@ -273,8 +321,12 @@ export function InboxView({
         <Button
           variant="quietPlain"
           size="media"
-          className={"rail-item " + (mode === "dm" ? "active" : "")}
+          className={
+            "rail-item " +
+            (mode === "dm" && toolView === "chats" ? "active" : "")
+          }
           onClick={() => {
+            onToolView?.("chats");
             setMode("dm");
             setMobileDetail(false);
           }}
@@ -294,6 +346,28 @@ export function InboxView({
           <Icon name="file" />
           <span>Files</span>
         </Button>
+        {onToolView &&
+          (
+            [
+              ["catch-up", "home", "Catch up"],
+              ["search", "search", "Search"],
+              ["people", "group", "People"],
+              ["saved", "bookmark", "Later"],
+              ["library", "file", "Library"],
+              ["settings", "settings", "Settings"],
+            ] as const
+          ).map(([v, icon, label]) => (
+            <Button
+              key={v}
+              variant="quietPlain"
+              size="media"
+              className={"rail-item " + (toolView === v ? "active" : "")}
+              onClick={() => onToolView(v)}
+            >
+              <Icon name={icon} />
+              <span>{label}</span>
+            </Button>
+          ))}
         <div className="rail-spacer" />
         <Button
           variant="quietPlain"
@@ -404,7 +478,9 @@ export function InboxView({
         </div>
       </aside>
       <section
-        className="slack-conversation"
+        className={
+          "slack-conversation " + (panel ? "conversation-covered" : "")
+        }
         aria-label={group?.name ?? "Conversation"}
       >
         {group ? (
@@ -562,6 +638,7 @@ export function InboxView({
                           </div>
                         )}
                         <article
+                          id={"message-" + m.id}
                           className={
                             "slack-message message " +
                             (compact ? "compact" : "")
@@ -593,6 +670,7 @@ export function InboxView({
                                   variant="quietPlain"
                                   size="media"
                                   className="sender-name"
+                                  disabled={!!m.outgoing}
                                   onClick={() => onPerson?.(m.sender)}
                                 >
                                   {m.outgoing
@@ -612,6 +690,7 @@ export function InboxView({
                                 )}
                               </div>
                             )}
+                            <QuotedMessage message={m} onJump={onJump} />
                             {m.body &&
                               !(
                                 m.files?.length &&
@@ -624,6 +703,15 @@ export function InboxView({
                             {m.files?.length ? (
                               <SharedFiles files={m.files} />
                             ) : null}
+                            <MessageActions
+                              message={m}
+                              onReact={onReact}
+                              onSave={onSave}
+                              onReply={(m) => {
+                                update({ reply: m });
+                                textarea.current?.focus();
+                              }}
+                            />
                           </div>
                         </article>
                       </div>
@@ -660,6 +748,25 @@ export function InboxView({
                       void send();
                     }}
                   >
+                    {draft.reply && (
+                      <div className="composer-reply">
+                        <span>
+                          Replying to{" "}
+                          <strong>
+                            {draft.reply.senderName ?? "Signal member"}
+                          </strong>
+                          <small>{draft.reply.body || "Attachment"}</small>
+                        </span>
+                        <Button
+                          variant="quietMuted"
+                          size="compact"
+                          aria-label="Cancel reply"
+                          onClick={() => update({ reply: undefined })}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
                     {draft.files.length > 0 && (
                       <div className="pending-files">
                         {draft.files.map((f) => (
@@ -997,6 +1104,7 @@ export function InboxView({
           </div>
         )}
       </section>
+      {panel && <section className="workspace-panel">{panel}</section>}
     </main>
   );
 }

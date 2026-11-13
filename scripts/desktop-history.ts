@@ -41,6 +41,25 @@ export function convertDesktopMessage(
     timestamp,
     outgoing,
     expiresInSeconds,
+    quote:
+      m.quote &&
+      Number.isSafeInteger(m.quote.id) &&
+      typeof m.quote.author === "string"
+        ? { id: m.quote.id, author: m.quote.author }
+        : undefined,
+    reactions: (m.reactions ?? [])
+      .filter(
+        (r: any) =>
+          typeof r.reactor === "string" &&
+          typeof r.emoji === "string" &&
+          r.emoji.length <= 40,
+      )
+      .map((r: any) => ({
+        reactor: r.reactor,
+        emoji: r.emoji,
+        timestamp: Number.isSafeInteger(r.timestamp) ? r.timestamp : timestamp,
+        removed: !!r.removed,
+      })),
     mentions: (m.bodyRanges ?? [])
       .filter((r: any) => r.mentionAci)
       .map((r: any) => ({

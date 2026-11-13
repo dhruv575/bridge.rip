@@ -89,6 +89,23 @@ async function main() {
       .get();
     const account = JSON.parse(accountRow.json).value.split(".")[0];
     if (!/^\+\d+$/.test(account)) throw Error();
+    const selfRow = db
+      .prepare("SELECT json FROM items WHERE id='uuid_id'")
+      .get();
+    const selfAci = selfRow
+      ? JSON.parse(selfRow.json).value.split(".")[0]
+      : null;
+    const resolveIdentity = (id: unknown) => {
+      if (typeof id !== "string") return undefined;
+      if (id === selfAci || id === account) return account;
+      const c = db
+        .prepare("SELECT json FROM conversations WHERE id=? LIMIT 1")
+        .get([id]);
+      if (!c) return id;
+      const data = JSON.parse(c.json);
+      const result = data.serviceId ?? data.uuid ?? data.e164;
+      return result === selfAci ? account : result;
+    };
     const messages: any[] = [],
       contacts: { recipient: string; name: string }[] = [];
     const conversations = [
@@ -153,6 +170,20 @@ async function main() {
               contact.name ||
               [contact.first, contact.last].filter(Boolean).join(" ");
         }
+        if (m.quote)
+          m.quote = {
+            ...m.quote,
+            author: resolveIdentity(
+              m.quote.authorAci ??
+                m.quote.authorUuid ??
+                m.quote.authorId ??
+                m.quote.author,
+            ),
+          };
+        m.reactions = (m.reactions ?? []).map((r: any) => ({
+          ...r,
+          reactor: resolveIdentity(r.fromId ?? r.fromAci ?? r.reactor),
+        }));
         const converted = convertDesktopMessage(m, group, account, name);
         if (converted) messages.push(converted);
         else skipped++;
@@ -161,7 +192,13 @@ async function main() {
     db.exec("ROLLBACK");
     fs.writeFileSync(
       outputFile,
-      JSON.stringify({ account, contacts, messages }),
+      JSON.stringify({
+        account,
+        contacts,
+        messages: process.argv.includes("--context-only")
+          ? messages.filter((m) => m.quote || m.reactions?.length)
+          : messages,
+      }),
       {
         mode: 0o600,
       },

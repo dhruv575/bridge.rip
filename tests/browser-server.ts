@@ -12,6 +12,17 @@ import { createApp } from "../server/app.ts";
 const dir = mkdtempSync(join(tmpdir(), "bridge-browser-"));
 const { app, store } = await createApp({
   dir,
+  ai: async (_instructions, input: any) =>
+    input.question && !input.messages
+      ? { terms: ["demo"] }
+      : {
+          items: [
+            {
+              text: "Demo night is on Thursday.",
+              sourceIds: [input.messages[0].id],
+            },
+          ],
+        },
   origin: "http://localhost:4312",
   signal: {
     close() {},
@@ -81,7 +92,8 @@ const { app, store } = await createApp({
           { id: "private", name: "Family", isMember: true },
         ];
       }
-      if (method === "send") return { timestamp: Date.now() };
+      if (method === "send" || method === "sendReaction")
+        return { timestamp: Date.now() };
       return {};
     },
   },

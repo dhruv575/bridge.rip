@@ -6,6 +6,7 @@ import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { CosignLoader } from "@cosign/ui/CosignLoader";
 import { api, type Group, type Message, type Member, type Upload } from "./api";
 import { ChooseChats, ConnectView, InboxView } from "./Views";
+import { WorkspaceTools, type WorkspaceView } from "./WorkspaceTools";
 import { HistoryImport } from "./HistoryImport";
 type Me = {
   name: string;
@@ -15,7 +16,44 @@ type Me = {
 const loadMembers = (id: string) =>
   api<Member[]>("/members?group=" + encodeURIComponent(id));
 export function App() {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(""),
+    [view, setView] = useState<WorkspaceView>("chats"),
+    [personId, setPersonId] = useState(""),
+    [jump, setJump] = useState<{
+      id: string;
+      group: string;
+      timestamp: number;
+    } | null>(null);
+  const navigate = (v: WorkspaceView) => {
+    setView(v);
+    setSearch("");
+    setPersonId("");
+  };
+  async function openMessage(id: string) {
+    const m = await api<Message>("/message/" + id);
+    setView("chats");
+    setSearch("");
+    setJump({ id, group: m.groupId!, timestamp: m.timestamp });
+    setSelected(m.groupId!);
+  }
+  async function openDM(recipient: string) {
+    const result = await api<{ id: string }>("/direct", { recipient });
+    await loadGroups();
+    setSelected(result.id);
+    setJump(null);
+    setView("chats");
+    setSearch("");
+  }
+  async function refreshMessages() {
+    if (!selected) return;
+    const ms = await api<Message[]>(
+      "/messages?group=" +
+        encodeURIComponent(selected) +
+        (historyStart.current ? "&since=" + historyStart.current : ""),
+    );
+    if (currentGroup.current === selected) setMessages(ms);
+  }
+
   const [me, setMe] = useState<Me | null>(null),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
@@ -92,9 +130,9 @@ export function App() {
   }, [me?.linked]);
   useEffect(() => {
     setMessages([]);
-    historyStart.current = null;
+    historyStart.current = jump?.group === selected ? jump.timestamp : null;
     historyEpoch.current++;
-    setHasOlder(false);
+    setHasOlder(!!jump);
     if (!selected) return;
     let active = true;
     const tick = () => {
@@ -126,7 +164,7 @@ export function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [selected]);
+  }, [selected, jump?.id]);
   useEffect(() => {
     const timer = setInterval(
       () =>
@@ -172,12 +210,16 @@ export function App() {
           <div className="global-search">
             <Icon name="search" />
             <TextField
-              label="Search this conversation"
+              label="Search all messages"
               labelHidden
               appearance="menuSearch"
-              placeholder="Search this conversation"
+              placeholder="Search all messages"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setView("search");
+                setPersonId("");
+              }}
             />
           </div>
         )}
@@ -216,6 +258,8 @@ export function App() {
                     setGroups([]);
                     setMessages([]);
                     setSelected("");
+                    setView("chats");
+                    setJump(null);
                   });
               }}
             >
@@ -290,19 +334,51 @@ export function App() {
               );
             })
           }
-          search={search}
-          onSearch={setSearch}
-          onMembers={loadMembers}
-          onPerson={(recipient) =>
-            run(async () => {
-              const result = await api<{ id: string }>("/direct", {
-                recipient,
-              });
-              await loadGroups();
-              setSelected(result.id);
-              setSearch("");
-            })
+          search=""
+          toolView={view}
+          onToolView={navigate}
+          panel={
+            view !== "chats" ? (
+              <WorkspaceTools
+                key={view + personId}
+                view={view}
+                query={search}
+                onQuery={setSearch}
+                groups={groups}
+                personId={personId}
+                onPerson={(id) => {
+                  setPersonId(id);
+                  setSearch("");
+                }}
+                onClose={() => navigate("chats")}
+                onJump={(id) => run(() => openMessage(id))}
+                onDM={(id) => run(() => openDM(id))}
+              />
+            ) : undefined
           }
+          focusId={jump?.group === selected ? jump.id : undefined}
+          onJump={(id) => run(() => openMessage(id))}
+          onReact={async (id, emoji, remove, requestId) => {
+            await api("/messages/" + id + "/reactions", {
+              emoji,
+              remove,
+              requestId,
+            });
+            await refreshMessages();
+          }}
+          onSave={async (m) => {
+            if (m.saved) navigate("saved");
+            else {
+              await api("/saved/" + m.id, { state: "saved" }, "PUT");
+              await refreshMessages();
+            }
+          }}
+          onMembers={loadMembers}
+          onPerson={(recipient) => {
+            setPersonId(recipient);
+            setView("people");
+            setSearch("");
+          }}
           onUpload={async (file, group) => {
             const response = await fetch(
               "/api/uploads?group=" + encodeURIComponent(group),
@@ -324,6 +400,8 @@ export function App() {
           }}
           onSelect={(id) => {
             setSelected(id);
+            setJump(null);
+            setView("chats");
             setSearch("");
           }}
           onManage={() =>

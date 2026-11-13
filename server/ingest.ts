@@ -1,5 +1,6 @@
 import type { Store } from "./store.ts";
 import { digest } from "./store.ts";
+import { recordReaction } from "./message-context.ts";
 import { contentMeta } from "./content.ts";
 
 export function ingest(store: Store, user: string, event: any) {
@@ -28,6 +29,34 @@ export function ingest(store: Store, user: string, event: any) {
       ? group.slice(3)
       : (envelope.sourceUuid ?? envelope.sourceNumber ?? envelope.source);
   if (typeof sender !== "string") return;
+  if (message.reaction) {
+    const r = message.reaction,
+      author =
+        r.targetAuthorNumber === owner.account
+          ? owner.account
+          : (r.targetAuthorUuid ?? r.targetAuthorNumber ?? r.targetAuthor);
+    const target = store.db
+      .prepare(
+        "SELECT id FROM messages WHERE user_id=? AND group_id=? AND sender=? AND timestamp=? AND (expires IS NULL OR expires>?)",
+      )
+      .get(user, group, author ?? "", r.targetSentTimestamp ?? 0, Date.now());
+    if (target)
+      recordReaction(
+        store,
+        String(target.id),
+        sender,
+        r.emoji,
+        !!r.isRemove,
+        timestamp,
+      );
+    if (typeof envelope.sourceName === "string" && envelope.sourceName.trim())
+      store.db
+        .prepare(
+          "INSERT INTO sender_names VALUES(?,?,?) ON CONFLICT(user_id,sender) DO UPDATE SET name=excluded.name",
+        )
+        .run(user, sender, envelope.sourceName.trim().slice(0, 200));
+    return;
+  }
   if (message.remoteDelete?.timestamp) {
     store.db
       .prepare("INSERT OR IGNORE INTO deleted_messages VALUES(?)")
@@ -82,6 +111,19 @@ export function ingest(store: Store, user: string, event: any) {
     store.db
       .prepare("INSERT OR IGNORE INTO direct_chats VALUES(?,?)")
       .run(user, group.slice(3));
+  const quote = message.quote;
+  if (quote && Number.isSafeInteger(quote.id)) {
+    const author =
+      quote.authorNumber === owner.account
+        ? owner.account
+        : (quote.authorUuid ?? quote.authorNumber ?? quote.author);
+    if (typeof author === "string")
+      store.db
+        .prepare(
+          "INSERT INTO message_quotes VALUES(?,?,?) ON CONFLICT(message_id) DO UPDATE SET author=excluded.author,timestamp=excluded.timestamp",
+        )
+        .run(id, author, quote.id);
+  }
   const meta = contentMeta(message);
   const previous = store.db
     .prepare("SELECT json FROM message_meta WHERE message_id=?")

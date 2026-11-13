@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Store, User } from "./store.ts";
+import { recordReaction } from "./message-context.ts";
 import { ingest } from "./ingest.ts";
 
 export const historyBatch = z.object({
@@ -22,6 +23,23 @@ export const historyBatch = z.object({
         body: z.string().max(20000),
         timestamp: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
         outgoing: z.boolean(),
+        quote: z
+          .object({
+            id: z.number().int().positive(),
+            author: z.string().min(1).max(100),
+          })
+          .optional(),
+        reactions: z
+          .array(
+            z.object({
+              reactor: z.string().min(1).max(100),
+              emoji: z.string().min(1).max(40),
+              timestamp: z.number().int().positive(),
+              removed: z.boolean().optional(),
+            }),
+          )
+          .max(1000)
+          .optional(),
         mentions: z
           .array(
             z.object({
@@ -106,6 +124,7 @@ export function importHistory(
         ...(direct
           ? { destinationUuid: m.group.slice(3) }
           : { groupInfo: { groupId: m.group } }),
+        quote: m.quote,
         mentions: m.mentions,
         textStyles: m.textStyles,
         previews: m.previews,
@@ -121,8 +140,18 @@ export function importHistory(
             : { dataMessage: message }),
         },
       });
-      if (id) imported++;
-      else skipped++;
+      if (id) {
+        for (const r of m.reactions ?? [])
+          recordReaction(
+            store,
+            id,
+            r.reactor,
+            r.emoji,
+            !!r.removed,
+            r.timestamp,
+          );
+        imported++;
+      } else skipped++;
     }
     store.db.exec("COMMIT");
   } catch (e) {

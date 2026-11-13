@@ -4,6 +4,7 @@ export function Icon({
   ...props
 }: SVGProps<SVGSVGElement> & {
   name:
+    | "bookmark"
     | "chat"
     | "back"
     | "send"
@@ -25,6 +26,7 @@ export function Icon({
     | "lock";
 }) {
   const paths = {
+    bookmark:"M6 3h12v18l-6-4-6 4Z",
     hash: "M10 3 8 21M16 3l-2 18M4 9h17M3 15h17",
     plus: "M12 5v14M5 12h14",
     search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",

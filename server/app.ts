@@ -18,6 +18,11 @@ import {
 import { fileRoutes, saveFile, MAX_FILE_BYTES } from "./files.ts";
 import { safeUrl } from "./content.ts";
 import { parseGroups } from "./groups.ts";
+import { mcpRoutes } from "./mcp.ts";
+import { workspaceRoutes } from "./workspace.ts";
+import type { AiGenerator } from "./ai.ts";
+import { engagementRoutes } from "./engagement.ts";
+import { reactionSummary, quoteSummary } from "./message-context.ts";
 import { historyBatch, importHistory } from "./history.ts";
 
 declare module "fastify" {
@@ -30,6 +35,7 @@ export async function createApp(options: {
   dir: string;
   signal?: SignalPort;
   origin?: string;
+  ai?: AiGenerator;
 }) {
   const store = new Store(options.dir);
   let closing = false;
@@ -71,7 +77,15 @@ export async function createApp(options: {
     const bearer = req.headers.authorization?.startsWith("Bearer ")
       ? req.headers.authorization.slice(7)
       : undefined;
-    const user = store.session(bearer ?? req.cookies.session ?? "");
+    const user =
+      store.session(bearer ?? req.cookies.session ?? "") ??
+      (route === "/api/mcp" && bearer
+        ? (store.db
+            .prepare(
+              "SELECT u.* FROM users u JOIN mcp_tokens t ON t.user_id=u.id WHERE t.hash=? AND t.expires>?",
+            )
+            .get(digest(bearer), Date.now()) as User | undefined)
+        : undefined);
     if (!user)
       return reply.code(401).send({ error: "Connect Signal to continue" });
     req.user = user;
@@ -142,6 +156,9 @@ export async function createApp(options: {
     );
   }
   fileRoutes(app, store, refresh);
+  engagementRoutes(app, store, signal, refresh, presentMessage);
+  workspaceRoutes(app, store, refresh, presentMessage, options.ai);
+  mcpRoutes(app, store, refresh, presentMessage);
   app.get("/api/members", async (req) => {
     const group = z
       .object({ group: groupId.optional() })
@@ -230,6 +247,7 @@ export async function createApp(options: {
     const token =
       req.headers.authorization?.slice(7) ?? req.cookies.session ?? "";
     store.db.prepare("DELETE FROM sessions WHERE hash=?").run(digest(token));
+    store.db.prepare("DELETE FROM mcp_tokens WHERE user_id=?").run(req.user.id);
     signal.stop?.(req.user.id);
     reply.clearCookie("session", { path: "/" });
     return { ok: true };
@@ -460,6 +478,54 @@ export async function createApp(options: {
         .map((f) => ({ ...f, url: "/api/files/" + f.id })),
     };
   }
+  function presentMessage(user: string, m: any) {
+    return {
+      id: m.id,
+      sender: m.sender,
+      body: m.body,
+      timestamp: m.timestamp,
+      outgoing: m.outgoing,
+      expires: m.expires,
+      groupId:
+        m.group_id ??
+        store.db.prepare("SELECT group_id FROM messages WHERE id=?").get(m.id)
+          ?.group_id,
+      reactions: reactionSummary(store, String(m.id), user),
+      quote: quoteSummary(store, String(m.id), user),
+      saved: !!store.db
+        .prepare(
+          "SELECT 1 FROM saved_messages WHERE user_id=? AND message_id=?",
+        )
+        .get(user, m.id),
+      ...messageContent(m),
+      senderName: m.outgoing
+        ? "You"
+        : (store.db
+            .prepare(
+              "SELECT name FROM sender_names WHERE user_id=? AND sender=?",
+            )
+            .get(user, m.sender)?.name ??
+          (/^\+\d+$/.test(String(m.sender)) ? m.sender : "Signal member")),
+      senderAvatar:
+        "/api/messages/" +
+        store.db
+          .prepare(
+            "SELECT MIN(id) AS id FROM messages WHERE user_id=? AND sender=?",
+          )
+          .get(user, m.sender)?.id +
+        "/avatar",
+      photos: store.db
+        .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
+        .all(m.id as string)
+        .filter(
+          (p) =>
+            !messageContent(m).previews.some(
+              (preview: any) => preview.imageId === p.id,
+            ),
+        )
+        .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
+    };
+  }
   app.get("/api/messages", async (req) => {
     const { group, before, beforeId, since } = z
       .object({
@@ -489,36 +555,7 @@ export async function createApp(options: {
         since ?? null,
         since ? -1 : 200,
       )
-      .map((m) => ({
-        ...m,
-        ...messageContent(m),
-        senderName: m.outgoing
-          ? "You"
-          : (store.db
-              .prepare(
-                "SELECT name FROM sender_names WHERE user_id=? AND sender=?",
-              )
-              .get(req.user.id, m.sender)?.name ??
-            (/^\+\d+$/.test(String(m.sender)) ? m.sender : "Signal member")),
-        senderAvatar:
-          "/api/messages/" +
-          store.db
-            .prepare(
-              "SELECT MIN(id) AS id FROM messages WHERE user_id=? AND sender=?",
-            )
-            .get(req.user.id, m.sender)?.id +
-          "/avatar",
-        photos: store.db
-          .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
-          .all(m.id as string)
-          .filter(
-            (p) =>
-              !messageContent(m).previews.some(
-                (preview: any) => preview.imageId === p.id,
-              ),
-          )
-          .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
-      }));
+      .map((m) => presentMessage(req.user.id, m));
   });
   const avatarRefresh = new Map<string, number>();
   const profileReads = new Map<
@@ -526,6 +563,16 @@ export async function createApp(options: {
     Promise<Awaited<ReturnType<typeof normalizePhoto>>>
   >();
   async function profilePhoto(user: User, sender: string) {
+    const personId = store.peer(user.id, sender)?.recipient ?? sender;
+    const shared = store.db
+      .prepare("SELECT image,width,height FROM shared_people WHERE person_id=?")
+      .get(personId.toLowerCase());
+    if (shared)
+      return {
+        data: Buffer.from(shared.image as Uint8Array),
+        width: Number(shared.width),
+        height: Number(shared.height),
+      };
     const key = `${user.id}:${sender}`;
     const pending = profileReads.get(key);
     if (pending) return pending;
@@ -674,6 +721,10 @@ export async function createApp(options: {
         body: z.string().max(10000).default(""),
         requestId: z.uuid(),
         uploads: z.array(z.uuid()).max(10).default([]),
+        replyTo: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
         mentions: z
           .array(
             z.object({
@@ -706,6 +757,7 @@ export async function createApp(options: {
         input.uploads,
         input.mentions,
         input.preview,
+        input.replyTo,
       ]),
     );
     const existing = store.db
@@ -721,6 +773,15 @@ export async function createApp(options: {
         );
       return { timestamp: existing.timestamp };
     }
+    const quote = input.replyTo
+      ? store.db
+          .prepare(
+            "SELECT * FROM messages WHERE id=? AND user_id=? AND group_id=? AND (expires IS NULL OR expires>?)",
+          )
+          .get(input.replyTo, req.user.id, input.group, Date.now())
+      : undefined;
+    if (input.replyTo && !quote)
+      return fail(404, "Original message unavailable");
     const direct = input.group.startsWith("dm:"),
       recipient = direct ? input.group.slice(3) : undefined;
     for (const mention of input.mentions)
@@ -792,6 +853,15 @@ export async function createApp(options: {
       )
     )
       return fail(400, "An attachment is no longer available");
+    if (
+      quote &&
+      !store.db
+        .prepare(
+          "SELECT 1 FROM messages WHERE id=? AND body=? AND (expires IS NULL OR expires>?)",
+        )
+        .get(quote.id, quote.body, Date.now())
+    )
+      return fail(404, "Original message changed or expired");
     store.db
       .prepare("INSERT INTO sends VALUES(?,?,?,'pending',NULL)")
       .run(req.user.id, input.requestId, hash);
@@ -806,6 +876,13 @@ export async function createApp(options: {
         account: req.user.account,
         ...(direct ? { recipient: [recipient] } : { groupId: input.group }),
         message: input.body,
+        ...(quote
+          ? {
+              quoteTimestamp: quote.timestamp,
+              quoteAuthor: quote.sender,
+              quoteMessage: quote.body,
+            }
+          : {}),
         attachments: uploads.map(
           (f) =>
             "data:" +
@@ -848,6 +925,9 @@ export async function createApp(options: {
           sentMessage: {
             timestamp: result.timestamp,
             message: input.body,
+            ...(quote
+              ? { quote: { id: quote.timestamp, author: quote.sender } }
+              : {}),
             ...(direct
               ? { destinationUuid: recipient }
               : { groupInfo: { groupId: input.group } }),

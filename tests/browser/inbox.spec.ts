@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 test("passwordless linking, private chat selection, messaging and mobile back navigation", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -41,18 +42,16 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Family/ })).toHaveCount(0);
   await page
-    .getByRole("textbox", { name: "Search chats", exact: true })
-    .fill("San Francisco");
+    .getByRole("banner")
+    .getByRole("textbox", { name: "Search all messages", exact: true })
+    .fill("demo night");
   await expect(
-    page
-      .getByRole("log")
-      .getByText("Anyone around for the demo night on Thursday?", {
-        exact: true,
-      }),
-  ).toHaveCount(1);
+    page.getByRole("heading", { name: "Search", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".evidence-row")).toHaveCount(1);
   await page
-    .getByRole("textbox", { name: "Search chats", exact: true })
-    .fill("");
+    .getByRole("button", { name: "Back to chats", exact: true })
+    .click();
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("I’ll bring the updated designs.");
@@ -94,6 +93,9 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .getByRole("log")
     .getByRole("button", { name: "@Maya", exact: true })
     .click();
+  await page
+    .getByRole("button", { name: "Message on Signal", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Maya", exact: true, level: 2 }),
   ).toBeVisible();
@@ -106,6 +108,58 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .getByRole("button", { name: "Cosign builders", exact: true })
     .click();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
+  const first = page.getByRole("log").locator("article.message").first();
+  await first.getByRole("button", { name: "React to message" }).click();
+  await first
+    .getByRole("button", {
+      name: "React " + String.fromCodePoint(0x1f44d),
+      exact: true,
+    })
+    .click();
+  await expect(
+    first.getByRole("button", { name: /1 reactions, including you/ }),
+  ).toBeVisible();
+  await first.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.locator(".composer-reply")).toContainText("Maya");
+  await page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("Reply with clear context");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const reply = page
+    .getByRole("log")
+    .locator("article.message")
+    .filter({ hasText: "Reply with clear context" });
+  await expect(reply.locator(".quoted-message")).toContainText("demo night");
+  await reply.locator(".quoted-message").click();
+  await expect(first).toHaveClass(/message-focused/);
+  await first.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(page.locator(".saved-item")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Waiting for reply", exact: true })
+    .click();
+  await expect(page.locator(".saved-state")).toContainText(
+    "Waiting for a reply",
+  );
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await expect(
+    page.locator(".resource-row").filter({ hasText: "demo.txt" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .locator(".tools-page")
+    .getByRole("textbox", { name: "Search all messages", exact: true })
+    .fill("demo");
+  await page.getByRole("button", { name: "Enable Luna", exact: true }).click();
+  await page.getByRole("button", { name: "Ask Luna", exact: true }).click();
+  await expect(page.locator(".ai-answer")).toContainText(
+    "Demo night is on Thursday.",
+  );
+  await page.screenshot({ path: "test-results/workspace-search.png" });
+  await page
+    .getByRole("button", { name: "Back to chats", exact: true })
+    .click();
+
   await page
     .getByRole("button", { name: "Import history", exact: true })
     .click();

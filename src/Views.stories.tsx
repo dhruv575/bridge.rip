@@ -1,3 +1,4 @@
+import { MessageActions, QuotedMessage } from "./MessageActions";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectView, ChooseChats, InboxView } from "./Views";
 import { HistoryImport } from "./HistoryImport";
@@ -109,4 +110,45 @@ export const EmptyInbox = {
       />
     </div>
   ),
+};
+
+export const RepliesAndReactions = {
+  render: () => {
+    const message = {
+      id: "reply",
+      sender: "Maya",
+      senderName: "Maya",
+      body: "See you there!",
+      timestamp: 1794524400000,
+      outgoing: 0,
+      expires: null,
+      quote: {
+        id: "original",
+        author: "Alex",
+        name: "Alex",
+        body: "Demo night is on Thursday.",
+        timestamp: 1794524300000,
+      },
+      reactions: [
+        {
+          emoji: "\u{1f44d}",
+          count: 3,
+          mine: true,
+          people: ["You", "Maya", "Alex"],
+        },
+      ],
+    };
+    return (
+      <div style={{ padding: 24, maxWidth: 600 }}>
+        <QuotedMessage message={message} onJump={() => {}} />
+        <p>{message.body}</p>
+        <MessageActions
+          message={message}
+          onReact={async () => {}}
+          onReply={() => {}}
+          onSave={async () => {}}
+        />
+      </div>
+    );
+  },
 };
