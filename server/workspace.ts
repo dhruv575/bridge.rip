@@ -411,7 +411,9 @@ export function workspaceRoutes(
             ),
           );
         messages = searchMessages(store, req.user.id, {
-          q: plan.terms.map((t) => '"' + t.replaceAll('"', "") + '"').join(" "),
+          q: plan.terms
+            .flatMap((t) => t.match(/[\p{L}\p{N}_]+/gu) ?? [])
+            .join(" "),
           any: true,
           limit: 120,
           group: input.group ?? parseSearch(input.q).filters.in,

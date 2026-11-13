@@ -17,7 +17,7 @@ async function setup(t: any) {
     ai: async (_instructions, input: any) => {
       aiCalls++;
       return input.question && !input.messages
-        ? { terms: ["immigration", "lawyer"] }
+        ? { terms: ["immigration recommendations", "legal referrals"] }
         : {
             items: [
               {
