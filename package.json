@@ -63,8 +63,10 @@
       "app": "desktop"
     },
     "files": [
-      "**/*"
+      "**/*",
+      "!node_modules{,/**/*}"
     ],
+    "npmRebuild": false,
     "artifactName": "Coslack-${version}-${os}-${arch}.${ext}",
     "icon": "public/icons/icon-512.png",
     "win": {
