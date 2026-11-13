@@ -23,6 +23,12 @@
     ],
     "experiments": {
       "tsconfigPaths": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "18a23c91-2950-4b72-8c17-923baf189b35"
+      }
+    },
+    "owner": "dg16z"
   }
 }
