@@ -41,6 +41,9 @@ import Svg, { Path } from "react-native-svg";
 const SERVER =
   process.env.EXPO_PUBLIC_BRIDGE_URL ??
   "https://coslack.co";
+const TOKEN_STORE = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+} as const;
 type Group = {
   kind?: "group" | "direct";
   id: string;
@@ -231,7 +234,7 @@ function Screen() {
     });
     const result = await response.json();
     if (response.status === 401) {
-      await SecureStore.deleteItemAsync("bridge-token");
+      await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
       setToken("");
       setMe(null);
       setGroups([]);
@@ -262,7 +265,7 @@ function Screen() {
     setQuery("");
   };
   useEffect(() => {
-    void SecureStore.getItemAsync("bridge-token").then((t) => {
+    void SecureStore.getItemAsync("bridge-token", TOKEN_STORE).then((t) => {
       if (t) setToken(t);
       setReady(true);
     });
@@ -345,7 +348,7 @@ function Screen() {
     if (!credential) {
       const result = await request("/session", { consent: true, native: true });
       credential = result.token;
-      await SecureStore.setItemAsync("bridge-token", credential);
+      await SecureStore.setItemAsync("bridge-token", credential, TOKEN_STORE);
       setToken(credential);
     }
     await request("/link", { consent: true }, "POST", credential);
@@ -353,7 +356,7 @@ function Screen() {
   }
   async function endSession() {
     await request("/logout", {});
-    await SecureStore.deleteItemAsync("bridge-token");
+    await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
     setToken("");
     setMe(null);
     setGroup(null);
