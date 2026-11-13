@@ -103,3 +103,9 @@ Settings can create a 30-day read-only MCP bearer token for `/api/mcp`. Tools ar
 Shared pictures are explicitly curated images keyed by Signal UUID, not copied from another user's private Signal avatar. A backend administrator can PUT image bytes to `/api/admin/people/:uuid/image`, or run `DATA_DIR=/data npx tsx scripts/set-person-image.ts <uuid> <image-path>` on the backend. Reads still require membership eligibility. Shared pictures override Signal pictures; the existing fallback remains when neither exists.
 
 Reactions preserve each person's current emoji and synchronize add/remove events with Signal. Reply shows a quoted author and original-message preview, and clicking it opens the original. Deleted/expired originals show an unavailable label without retaining a copied body. The desktop exporter now preserves quote references and available reactions; `--context-only` exports only messages with that metadata for idempotent backfills. Only context actually retained by Signal Desktop can be recovered.
+
+## Public domain
+
+The production web app is https://coslack.co. https://www.coslack.co serves the same deployment; canonical and social metadata point to the apex domain. Cloudflare DNS-only CNAME records route both names to Railway, which manages HTTPS. Railway remains in us-west2 with the existing persistent data volume.
+
+`PUBLIC_ORIGIN=https://coslack.co` is the primary browser origin. `ADDITIONAL_ORIGINS` is an exact comma-separated allowlist, currently the previous Railway URL and https://www.coslack.co, so existing clients remain usable. Do not broaden it to wildcard or arbitrary request-host matching. Sessions are host-only cookies: a different domain does not automatically inherit a browser session. Existing desktop/mobile installation identifiers and storage keys stay stable across the rename; their display names and default server URLs are Coslack.
