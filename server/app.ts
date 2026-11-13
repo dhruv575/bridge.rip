@@ -35,6 +35,7 @@ export async function createApp(options: {
   dir: string;
   signal?: SignalPort;
   origin?: string;
+  additionalOrigins?: string[];
   ai?: AiGenerator;
 }) {
   const store = new Store(options.dir);
@@ -53,6 +54,7 @@ export async function createApp(options: {
   const app = Fastify({ logger: false, bodyLimit: 32000, trustProxy: false });
   const origin =
     options.origin ?? process.env.PUBLIC_ORIGIN ?? "http://localhost:4310";
+  const allowedOrigins = new Set([origin, ...(options.additionalOrigins ?? (process.env.ADDITIONAL_ORIGINS ?? "").split(",").filter(Boolean))]);
   await app.register(cookie);
   await app.register(rateLimit, { max: 180, timeWindow: "1 minute" });
   app.decorateRequest("user");
@@ -65,7 +67,7 @@ export async function createApp(options: {
       "Content-Security-Policy",
       "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
-    if (req.headers.origin && req.headers.origin !== origin)
+    if (req.headers.origin && !allowedOrigins.has(req.headers.origin))
       return reply.code(403).send({ error: "Origin not allowed" });
     const route = req.routeOptions.url ?? "";
     if (
@@ -287,7 +289,7 @@ export async function createApp(options: {
           .call(
             req.user.id,
             "finishLink",
-            { deviceLinkUri, deviceName: "Cosign Bridge" },
+            { deviceLinkUri, deviceName: "Coslack" },
             180000,
           )
           .then(async (result) => {

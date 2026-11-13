@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Cosign Bridge",
-  "short_name": "Bridge",
+  "name": "Coslack",
+  "short_name": "Coslack",
   "description": "A focused workspace for your Signal community.",
   "start_url": "/",
   "scope": "/",

@@ -1,4 +1,4 @@
-# Cosign Bridge
+# Coslack
 
 A standalone, passwordless inbox for your selected Signal groups. React web app, Electron desktop shell, Expo/React Native iOS client, and a Node 24/Fastify backend. No dependency on the Cosign application, Convex, or Beeper.
 
@@ -58,7 +58,7 @@ npx tsx --env-file=.env scripts/signal-smoke.ts
 
 Before calling real messaging validated: link two consenting test accounts; select only a test group; verify incoming/outgoing text in both directions, sync from the primary phone, duplicate suppression after reconnect, group removal and membership removal, disappearing-message expiry, and server restart with keys preserved. Confirm a nonapproved group and a DM with someone outside selected channels never enter application storage. Send only to the explicitly authorized test group.
 
-To revoke the bridge, remove **Cosign Bridge** from Signal’s Linked devices first. Then an operator can remove the corresponding app sessions, message records, and Signal directory. There is no destructive account-unregister endpoint: unregistering a primary Signal account is never part of this app’s workflow.
+To revoke the bridge, remove **Coslack** from Signal’s Linked devices first. Then an operator can remove the corresponding app sessions, message records, and Signal directory. There is no destructive account-unregister endpoint: unregistering a primary Signal account is never part of this app’s workflow.
 
 ## Cosign design system
 

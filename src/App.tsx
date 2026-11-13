@@ -221,7 +221,7 @@ export function App() {
     <div className="app-shell">
       <header className="site-header">
         <a href="/" className="brand">
-          Cosign <span>Bridge</span>
+          Coslack
         </a>
         {me?.linked && (
           <div

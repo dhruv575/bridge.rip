@@ -54,7 +54,7 @@
   "main": "desktop/main.cjs",
   "build": {
     "appId": "co.cosign.bridge",
-    "productName": "Cosign Bridge",
+    "productName": "Coslack",
     "directories": {
       "output": "release",
       "app": "desktop"

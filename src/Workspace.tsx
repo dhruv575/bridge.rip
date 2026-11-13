@@ -403,7 +403,7 @@ export function InboxView({
       </nav>
       <aside className="slack-sidebar" aria-label="Conversations">
         <div className="workspace-heading">
-          <h1>Cosign Bridge</h1>
+          <h1>Coslack</h1>
           <Button
             variant="quietPlain"
             size="compactIcon"

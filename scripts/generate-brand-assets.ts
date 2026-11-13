@@ -43,8 +43,8 @@ try {
     p{font-size:26px;line-height:1.5;color:#737373;margin:0;position:relative;z-index:1}
     footer{position:absolute;bottom:52px;font-size:16px;color:#525252}
     .art{position:absolute;width:410px;height:410px;right:-80px;top:154px;opacity:.12}
-  </style><main><header>${mark}<span>Cosign Bridge</span></header><h1>Your people.<br>Your conversations.</h1><p>A focused workspace for your Signal community.</p><footer>Chat &nbsp; / &nbsp; Search &nbsp; / &nbsp; Stay in the loop</footer><div class="art">${mark}</div></main>`);
+  </style><main><header>${mark}<span>Coslack</span></header><h1>Your people.<br>Your conversations.</h1><p>A focused workspace for your Signal community.</p><footer>Chat &nbsp; / &nbsp; Search &nbsp; / &nbsp; Stay in the loop</footer><div class="art">${mark}</div></main>`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: 'public/og-image.png' });
 } finally { await browser.close(); }
-console.log('Generated Cosign Bridge icons and 1200 × 630 social preview.');
+console.log('Generated Coslack icons and 1200 × 630 social preview.');

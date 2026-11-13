@@ -320,3 +320,15 @@ test("Signal discovery tolerates null group titles and honors actual expiration 
     rows[0].expires >= before + 60000 && rows[0].expires <= Date.now() + 60000,
   );
 });
+
+test("custom domain and legacy origin allowlist stays exact", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "coslack-domain-"));
+  const { app } = await createApp({dir,origin:"https://coslack.co",additionalOrigins:["https://bridge-production-66be6215.up.railway.app"],signal:{close(){},async call(){return {};}}});
+  t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+  for (const origin of ["https://coslack.co","https://bridge-production-66be6215.up.railway.app"]) {
+    assert.equal((await app.inject({url:"/api/health",headers:{origin}})).statusCode,200);
+  }
+  for (const origin of ["https://coslack.co.evil.test","https://evil.test","null","http://coslack.co"]) {
+    assert.equal((await app.inject({url:"/api/health",headers:{origin}})).statusCode,403);
+  }
+});

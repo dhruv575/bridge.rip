@@ -49,7 +49,7 @@ export function ConnectView({
         ) : (
           <>
             <p className="connect-description">
-              Bring the Signal chats you choose into Cosign Bridge.
+              Bring the Signal chats you choose into Coslack.
             </p>
             <Button
               size="comfortableRounded"

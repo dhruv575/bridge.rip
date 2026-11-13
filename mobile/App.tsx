@@ -35,7 +35,7 @@ import { colors } from "../vendor/cosign-ui/src/native/tokens";
 import Svg, { Path } from "react-native-svg";
 const SERVER =
   process.env.EXPO_PUBLIC_BRIDGE_URL ??
-  "https://bridge-production-66be6215.up.railway.app";
+  "https://coslack.co";
 type Group = {
   kind?: "group" | "direct";
   id: string;
@@ -447,7 +447,7 @@ function Screen() {
       >
         <View style={s.header}>
           <Body style={s.brand}>
-            Cosign <Body style={s.brandDetail}>Bridge</Body>
+            Coslack
           </Body>
           {me?.linked && (
             <Button
@@ -525,7 +525,7 @@ function Screen() {
             ) : (
               <>
                 <Body style={[s.copy, { textAlign: "center" }]}>
-                  Bring the Signal chats you choose into Cosign Bridge.
+                  Bring the Signal chats you choose into Coslack.
                 </Body>
                 <Button
                   title={

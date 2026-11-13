@@ -218,7 +218,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Back to chats" }).click();
   await expect(
-    page.getByRole("heading", { name: "Cosign Bridge", exact: true }),
+    page.getByRole("heading", { name: "Coslack", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-mobile-list.png" });
   await page.getByRole("button", { name: /Cosign builders/ }).click();

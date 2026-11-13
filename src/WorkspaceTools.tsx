@@ -724,7 +724,7 @@ export function WorkspaceTools({
               <h3>Shared profile pictures</h3>
               <p>
                 Backend-managed pictures follow each person's stable Signal ID
-                across Bridge sessions. Signal pictures are used when no shared
+                across Coslack sessions. Signal pictures are used when no shared
                 picture is set.
               </p>
             </section>

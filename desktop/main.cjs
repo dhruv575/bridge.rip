@@ -9,7 +9,7 @@ app.whenReady().then(() => {
   const target =
     process.env.BRIDGE_URL ||
     stored.url ||
-    "https://bridge-production-66be6215.up.railway.app";
+    "https://coslack.co";
   const url = new URL(target);
   if (
     url.protocol !== "https:" &&
@@ -18,7 +18,7 @@ app.whenReady().then(() => {
       ["localhost", "127.0.0.1"].includes(url.hostname)
     )
   )
-    throw new Error("Bridge URL must use HTTPS");
+    throw new Error("Coslack URL must use HTTPS");
   session.defaultSession.setPermissionRequestHandler(
     (_webContents, _permission, callback) => callback(false),
   );
