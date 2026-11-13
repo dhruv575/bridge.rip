@@ -5,7 +5,7 @@ import { Button } from "@cosign/ui/Button";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { LoadingRows } from "./LoadingRows";
 import { reconcileMessages } from "./messageState";
-import { api, type Group, type Message, type Member, type Upload } from "./api";
+import { api, decodeResponse, type Group, type Message, type Member, type Upload } from "./api";
 import { ChooseChats, ConnectView, InboxView } from "./Views";
 import { WorkspaceTools, type WorkspaceView } from "./WorkspaceTools";
 import { HistoryImport } from "./HistoryImport";
@@ -426,9 +426,7 @@ export function App() {
                 body: file,
               },
             );
-            const result = await response.json();
-            if (!response.ok) throw Error(result.error ?? "Upload failed");
-            return result as Upload;
+            return decodeResponse<Upload>(response);
           }}
           onRemoveUpload={(id) => {
             void api("/uploads/" + id, undefined, "DELETE").catch(() => {});
