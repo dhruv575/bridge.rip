@@ -111,6 +111,26 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   await react.click();
   await expect(picker).toHaveCSS("transition-duration", "0s");
   await page.keyboard.press("Escape");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toHaveAttribute("placeholder", "Message Cosign builders");
+  expect((await input.boundingBox())!.height).toBeLessThan(45);
+  await input.fill("One\nTwo\nThree");
+  expect((await input.boundingBox())!.height).toBeGreaterThan(55);
+  await input.fill("");
+  for (const [name, selector] of [["People", ".person-card"], ["Search", ".results-count"], ["Library", ".results-count"], ["Catch up", ".tools-results"], ["Follow-ups", ".tools-empty"], ["Settings", ".settings-section"]]) {
+    await page.getByRole("button", { name: name === "Follow-ups" ? "Later" : name, exact: true }).click();
+    await expect(page.locator(".tools-page").getByRole("heading", {name, exact:true})).toBeVisible();
+    await expect(page.locator(selector).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path: `test-results/page-${name.replaceAll(" ", "-")}.png`});
+  }
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", {name:"Filters", exact:true}).click();
+  await expect(page.getByRole("textbox", {name:"Channel or DM", exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({path:"test-results/page-search-mobile.png"});
+
 });
 test("touch screens expose an explicit action toggle and keep picker inside the viewport", async ({
   browser,
@@ -146,3 +166,4 @@ test("touch screens expose an explicit action toggle and keep picker inside the 
     await context.close();
   }
 });
+

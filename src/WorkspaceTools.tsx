@@ -6,6 +6,7 @@ import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { api, type Message, type Group } from "./api";
 import { RichText, LinkPreviews } from "./RichMessage";
 import { MessageMedia } from "./Media";
+import { Icon } from "./Icons";
 import { QuotedMessage } from "./MessageActions";
 export type WorkspaceView =
   "chats" | "search" | "catch-up" | "people" | "saved" | "library" | "settings";
@@ -101,6 +102,7 @@ export function WorkspaceTools({
     [thinking, setThinking] = useState(false),
     [aiSettings, setAI] = useState<any>(null),
     [token, setToken] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterGroup, setFilterGroup] = useState(""),
     [filterSender, setFilterSender] = useState("");
   const refresh = () => setRevision((n) => n + 1);
@@ -242,8 +244,16 @@ export function WorkspaceTools({
     library: "Library",
     settings: "Settings",
   };
+  const descriptions: Record<string, string> = {
+    search: "Find the conversation worth coming back to.",
+    "catch-up": "A little context. Back in the loop.",
+    people: "The people in your corner of Signal.",
+    saved: "Keep the important things moving.",
+    library: "Everything shared, easy to find again.",
+    settings: "Make this workspace yours.",
+  };
   const aiControl = (
-    <div className="ai-control">
+    <div className="ai-control" data-enabled={Boolean(aiSettings?.enabled)}>
       {aiSettings?.enabled ? (
         <Button
           size="compact"
@@ -255,7 +265,7 @@ export function WorkspaceTools({
           onClick={() => void ask()}
         >
           {thinking
-            ? "Luna is reading - "
+            ? "Luna is reading..."
             : view === "catch-up"
               ? "Summarize with Luna"
               : view === "people"
@@ -284,12 +294,10 @@ export function WorkspaceTools({
     </div>
   );
   return (
-    <div className="tools-page">
+    <div className={"tools-page tools-" + view}>
       <header className="tools-header">
-        <Button variant="quietMuted" size="compact" onClick={onClose}>
-          Back to chats
-        </Button>
-        <h2>{titles[view]}</h2>
+        <div className="tools-title"><span className="tools-eyebrow">YOUR WORKSPACE</span><h2>{titles[view]}</h2><p>{descriptions[view]}</p></div>
+        <Button variant="quietMuted" size="compact" onClick={onClose} className="tools-back"><Icon name="back" /> Back to chats</Button>
         {view === "people" && personId && (
           <Button
             variant="secondary"
@@ -302,7 +310,7 @@ export function WorkspaceTools({
       </header>
       <div className="tools-controls">
         {["search", "library", "people"].includes(view) && !personId && (
-          <TextField
+          <div className="tools-search-field"><Icon name="search" /><TextField
             label={
               view === "search"
                 ? "Search all messages"
@@ -313,22 +321,19 @@ export function WorkspaceTools({
             labelHidden
             placeholder={
               view === "search"
-                ? "Search history, or ask a question - "
+                ? "Search messages or ask a question"
                 : view === "library"
-                  ? "Find links and files - "
-                  : "Search people or shared channels - "
+                  ? "Find a link, file, or image"
+                  : "Search names or shared channels"
             }
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-          />
+          /></div>
         )}{" "}
         {view === "search" && (
           <>
-            <p className="search-help">
-              Use from:"Maya", in:"Builders", after:2026-10-01,
-              before:2026-11-01, has:file or has:link.
-            </p>
-            <div className="tool-filters">
+            <div className="search-actions"><Button variant="quietMuted" size="compact" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="settings" />Filters{filterGroup || filterSender ? " (active)" : ""}</Button>{aiControl}</div>
+            {filtersOpen && <div className="search-filter-panel"><div className="tool-filters">
               <TextField
                 label="Channel or DM"
                 placeholder="All conversations"
@@ -341,8 +346,7 @@ export function WorkspaceTools({
                 value={filterSender}
                 onChange={(e) => setFilterSender(e.target.value)}
               />
-            </div>
-            {aiControl}
+            </div><p className="search-help">Try <code>from:"Maya"</code>, <code>in:"Builders"</code>, <code>after:2026-10-01</code>, <code>has:file</code> or <code>has:link</code>.</p></div>}
           </>
         )}
         {view === "catch-up" && (
@@ -353,6 +357,7 @@ export function WorkspaceTools({
                   key={d}
                   variant={days === d ? "secondary" : "quietMuted"}
                   size="compact"
+                  aria-pressed={days === d}
                   onClick={() => setDays(d)}
                 >
                   {d === 1 ? "24 hours" : d + " days"}
@@ -387,6 +392,7 @@ export function WorkspaceTools({
                 key={k}
                 size="compact"
                 variant={kind === k ? "secondary" : "quietMuted"}
+                aria-pressed={kind === k}
                 onClick={() => setKind(k)}
               >
                 {k[0].toUpperCase() + k.slice(1)}
@@ -398,7 +404,7 @@ export function WorkspaceTools({
       {error && <StatusMessage tone="danger">{error}</StatusMessage>}
       {loading && !data && (
         <StatusMessage pending>
-          Loading {titles[view].toLowerCase()} -
+          Loading {titles[view].toLowerCase()}...
         </StatusMessage>
       )}
       {answer && (
@@ -439,8 +445,9 @@ export function WorkspaceTools({
         {view === "search" && data && (
           <>
             <p className="results-count">
-              {data.total.toLocaleString()} matching messages
+              {data.total.toLocaleString()} {data.total === 1 ? "message" : "messages"}{query.trim() ? " found" : " in your history"}
             </p>
+            {!data.messages.length && !loading && <div className="tools-empty"><Icon name="search" /><h3>No messages found</h3><p>Try another phrase or broaden your filters.</p></div>}
             {data.messages.map((m: ResultMessage) => (
               <Evidence
                 key={m.id}
@@ -459,7 +466,7 @@ export function WorkspaceTools({
               </StatusMessage>
             )}
             {!data.messages.length && !loading && (
-              <p className="tools-empty">You - re caught up for this period.</p>
+              <div className="tools-empty"><Icon name="check" /><h3>You're all caught up</h3><p>New conversations will be waiting here.</p></div>
             )}
             {data.messages.map((m: ResultMessage) => (
               <Evidence
@@ -510,7 +517,8 @@ export function WorkspaceTools({
               ))}
             </>
           ) : (
-            <div className="people-grid">
+            <><p className="results-count">{Array.isArray(data) ? data.length : 0} people in your selected conversations</p><div className="people-grid">
+              {Array.isArray(data) && !data.length && <div className="tools-empty"><Icon name="group" /><h3>No people found</h3><p>Try another name or channel.</p></div>}
               {Array.isArray(data) &&
                 data.map((p: any) => (
                   <Button
@@ -523,7 +531,7 @@ export function WorkspaceTools({
                     <Avatar
                       src={p.avatar}
                       name={p.name}
-                      size={56}
+                      size={40}
                       shape="rounded"
                       fallback="person"
                       priority
@@ -533,21 +541,16 @@ export function WorkspaceTools({
                       <small>
                         {p.channels.map((c: any) => c.name).join("  -  ")}
                       </small>
-                      <small>
-                        {p.messages} messages in your retained history
-                      </small>
-                    </span>
+                      <small className="person-message-count">{p.messages.toLocaleString()} messages</small>
+                    </span><Icon name="chevron" className="person-chevron" />
                   </Button>
                 ))}
-            </div>
+            </div></>
           ))}
         {view === "saved" && Array.isArray(data) && (
           <>
             {!data.length && !loading && (
-              <p className="tools-empty">
-                Save a message to keep it here, set a reminder, or track a
-                reply.
-              </p>
+              <div className="tools-empty"><Icon name="bookmark" /><h3>A place for your next steps</h3><p>Save a message to set a reminder or keep track of a reply.</p></div>
             )}
             {data.map((m: ResultMessage) => (
               <SavedItem
@@ -568,15 +571,10 @@ export function WorkspaceTools({
                 ? "  -  showing resources from the newest 10,000 matching messages"
                 : ""}
             </p>
+            {!data.items.length && !loading && <div className="tools-empty"><Icon name="file" /><h3>Nothing here yet</h3><p>Links and files from your conversations appear here.</p></div>}
             {data.items.map((r: any) => (
               <article className="resource-row" key={r.id}>
-                <span className="resource-type">
-                  {r.kind === "links"
-                    ? "Link"
-                    : r.kind === "images"
-                      ? "Image"
-                      : "File"}
-                </span>
+                <span className="resource-type" aria-label={r.kind}><Icon name={r.kind === "links" ? "link" : r.kind === "images" ? "image" : "file"} /></span>
                 <div>
                   <a
                     href={r.url}
@@ -725,7 +723,7 @@ export function WorkspaceTools({
             <section className="settings-section">
               <h3>Shared profile pictures</h3>
               <p>
-                Backend-managed pictures follow each person - s stable Signal ID
+                Backend-managed pictures follow each person's stable Signal ID
                 across Bridge sessions. Signal pictures are used when no shared
                 picture is set.
               </p>
@@ -733,7 +731,7 @@ export function WorkspaceTools({
           </>
         )}
       </div>
-      {(view === "search" || view === "library") && data && (
+      {(view === "search" || view === "library") && data && (data.hasMore || offset > 0) && (
         <div className="tool-pagination">
           <Button
             variant="secondary"

@@ -355,3 +355,20 @@ html[data-input="keyboard"] :is(.photo-dialog, .composer-reply, .jump-latest, .m
     transition: none !important; transform: none !important;
   }
 }
+
+/* Natural media silhouettes: height is the limit, never a minimum size. */
+.media-tile, .media-tile:only-child {
+  width: max-content; min-width: 0; max-width: 100%; height: auto; flex: 0 0 auto;
+  align-self: flex-start; background: transparent;
+}
+.media-tile .photo-button { width: max-content; max-width: 100%; height: auto; }
+.slack-message .media-tile .photo-button img, .media-tile .photo-button img, .media-tile video {
+  width: auto; height: auto; max-height: 240px; max-width: 100%; object-fit: contain;
+}
+.media-tile.audio-tile { width: 320px; height: 100px; max-width: 100%; background: var(--surface); }
+.slack-composer textarea { min-height: 36px !important; padding: 10px 12px 2px !important; }
+.composer-toolbar { padding: 2px 8px 7px; }
+.slack-composer { box-shadow: none; }
+@media (max-width: 700px) {
+  .slack-message .media-tile .photo-button img, .media-tile .photo-button img, .media-tile video { max-height: 210px; }
+}

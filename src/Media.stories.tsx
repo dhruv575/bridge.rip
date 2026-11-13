@@ -17,6 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Photos: Story = {};
+export const SmallImage: Story = { args: { message: { photos: [{ id: "small", url: image("#c4aca0", 80, 60), width: 80, height: 60 }] } } };
 export const Phone: Story = { decorators: [(Story) => <div style={{ width: 300 }}><Story /></div>] };
 export const MixedMedia: Story = { args: { message: { ...meta.args.message, files: [...meta.args.message.files,
   { id: "video", mime: "video/mp4", name: "Walkthrough.mp4", size: 4096, url: "/fixture-video.mp4" },

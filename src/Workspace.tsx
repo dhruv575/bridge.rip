@@ -869,12 +869,10 @@ export function InboxView({
                       labelHidden
                       appearance="messageComposerPlain"
                       placeholder={
-                        "Message " +
-                        (group.kind === "direct" ? "" : "# ") +
-                        group.name
+                        "Message " + group.name
                       }
                       value={draft.body}
-                      rows={2}
+                      rows={1}
                       autoGrow
                       maxLength={10000}
                       showCount={false}
