@@ -3,7 +3,7 @@ import { Fragment, useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
 import type { Message, SharedFile } from "./api";
 import { Icon } from "./Icons";
-import { EmojiText } from "./Emoji";
+import { HighlightedEmojiText } from "./Emoji";
 export function safeLink(value: string) {
   try {
     const u = new URL(value);
@@ -18,9 +18,11 @@ export { editMentions } from "./mentionRanges";
 export function RichText({
   message,
   onPerson,
+  highlight,
 }: {
   message: Message;
   onPerson?: (id: string) => void;
+  highlight?: string;
 }) {
   const [revealed, setRevealed] = useState(false);
   const body = message.body,
@@ -75,7 +77,7 @@ export function RichText({
           link = links.find(
             (r) => r.start <= start && r.start + r.text.length >= end,
           );
-        let text = <EmojiText>{body.slice(start, end)}</EmojiText>;
+        let text = <HighlightedEmojiText query={highlight}>{body.slice(start, end)}</HighlightedEmojiText>;
         if (link && safeLink(link.text))
           text = (
             <a
@@ -142,8 +144,9 @@ export function LinkCard({ preview, messageId }: { preview: LinkMetadata; messag
   const [metadata, setMetadata] = useState<LinkMetadata>(preview);
   const [loading, setLoading] = useState(!preview.image);
   const [failedImage, setFailedImage] = useState(false);
+  const [imageReady, setImageReady] = useState(false);
   useEffect(() => {
-    setMetadata(preview); setFailedImage(false);
+    setMetadata(preview); setFailedImage(false); setImageReady(false);
     if (preview.image) { setLoading(false); return; }
     setLoading(true);
     const abort = new AbortController();
@@ -163,7 +166,10 @@ export function LinkCard({ preview, messageId }: { preview: LinkMetadata; messag
       <strong>{metadata.title || new URL(preview.url).hostname}</strong>
       {metadata.description ? <span className="link-description">{metadata.description}</span> : loading ? <SkeletonBlock className="link-text-skeleton" corners="sm" /> : <span className="link-description">{new URL(preview.url).pathname === "/" ? "Open website" : new URL(preview.url).pathname}</span>}
     </span>
-    {loading ? <SkeletonBlock className="link-image-skeleton" corners="lg" /> : metadata.image && !failedImage ? <img src={metadata.image} alt="" loading="lazy" onError={() => setFailedImage(true)} /> : null}
+    {loading ? <SkeletonBlock className="link-image-skeleton" corners="lg" /> : metadata.image && !failedImage ? <span className="link-media">
+      {!imageReady && <SkeletonBlock className="link-image-skeleton" corners="lg" />}
+      <img className={imageReady ? "is-ready" : ""} src={metadata.image} alt="" loading="eager" decoding="async" onLoad={() => setImageReady(true)} onError={() => setFailedImage(true)} />
+    </span> : null}
   </a>;
 }
 export function LinkPreviews({ message }: { message: Message }) {

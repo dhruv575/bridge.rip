@@ -22,13 +22,17 @@ function Evidence({
   m,
   onJump,
   onSave,
+  highlight,
+  searchResult = false,
 }: {
   m: ResultMessage;
   onJump: (id: string) => void;
   onSave?: () => void;
+  highlight?: string;
+  searchResult?: boolean;
 }) {
   return (
-    <article className="evidence-row">
+    <article className={"evidence-row " + (searchResult ? "search-result" : "")}>
       <Avatar
         identity={m.sender} src={m.senderAvatar}
         name={m.senderName ?? "Signal member"}
@@ -51,17 +55,18 @@ function Evidence({
           </time>
         </header>
         <QuotedMessage message={m} onJump={onJump} />
-        <RichText message={m} />
+        <RichText message={m} highlight={highlight} />
         <MessageMedia message={m} />
         <footer>
           <Button
             variant="quietMuted"
             size="compact"
             onClick={() => onJump(m.id)}
-            aria-label="Open message"
-            title="Open message"
+            aria-label={searchResult ? "Jump to message" : "Open message"}
+            title={searchResult ? "Jump to message" : "Open message"}
           >
             <Icon name="chat" />
+            {searchResult && <span>Jump to message</span>}
           </Button>
           {onSave && (
             <Button variant="quietMuted" size="compact" onClick={onSave} aria-label={m.saved ? "Saved" : "Save for later"} title={m.saved ? "Saved" : "Save for later"}>
@@ -105,9 +110,6 @@ export function WorkspaceTools({
     [thinking, setThinking] = useState(false),
     [aiSettings, setAI] = useState<any>(null),
     [token, setToken] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filterGroup, setFilterGroup] = useState(""),
-    [filterSender, setFilterSender] = useState("");
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
     let active = true;
@@ -124,7 +126,7 @@ export function WorkspaceTools({
     setAnswer(null);
     setError("");
     setToken("");
-  }, [view, query, kind, days, personId, filterGroup, filterSender]);
+  }, [view, query, kind, days, personId]);
   useEffect(() => {
     if (view === "chats") return;
     let active = true;
@@ -137,11 +139,7 @@ export function WorkspaceTools({
             ? "/search?q=" +
               encodeURIComponent(query) +
               "&offset=" +
-              offset +
-              (filterGroup ? "&group=" + encodeURIComponent(filterGroup) : "") +
-              (filterSender
-                ? "&sender=" + encodeURIComponent(filterSender)
-                : "")
+              offset
             : view === "catch-up"
               ? "/catch-up?days=" + days
               : view === "people"
@@ -179,8 +177,6 @@ export function WorkspaceTools({
     days,
     revision,
     personId,
-    filterGroup,
-    filterSender,
   ]);
   useEffect(() => {
     const t = setInterval(refresh, 15000);
@@ -227,8 +223,6 @@ export function WorkspaceTools({
         q: query,
         person: personId || undefined,
         days,
-        group: filterGroup || undefined,
-        sender: filterSender || undefined,
       });
       setAnswer(result);
     });
@@ -291,7 +285,7 @@ export function WorkspaceTools({
   );
   return (
     <div className={"tools-page tools-" + view}>
-      <header className="tools-header">
+      {view !== "search" && <header className="tools-header">
         <div className="tools-title"><h2>{titles[view]}</h2></div>
         <Button variant="quietMuted" size="compact" onClick={onClose} className="tools-back"><Icon name="back" /> Back to chats</Button>
         {view === "people" && personId && (
@@ -303,7 +297,7 @@ export function WorkspaceTools({
             All people
           </Button>
         )}
-      </header>
+      </header>}
       <div className="tools-controls">
         {["search", "library", "people"].includes(view) && !personId && (
           <div className="tools-search-field"><Icon name="search" /><TextField
@@ -326,25 +320,6 @@ export function WorkspaceTools({
             onChange={(e) => onQuery(e.target.value)}
           /></div>
         )}{" "}
-        {view === "search" && (
-          <>
-            <div className="search-actions"><Button variant="quietMuted" size="compact" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="settings" />Filters{filterGroup || filterSender ? " (active)" : ""}</Button>{aiControl}</div>
-            {filtersOpen && <div className="search-filter-panel"><div className="tool-filters">
-              <TextField
-                label="Channel or DM"
-                placeholder="All conversations"
-                value={filterGroup}
-                onChange={(e) => setFilterGroup(e.target.value)}
-              />
-              <TextField
-                label="Person"
-                placeholder="Anyone"
-                value={filterSender}
-                onChange={(e) => setFilterSender(e.target.value)}
-              />
-            </div><p className="search-help">Try <code>from:"Maya"</code>, <code>in:"Builders"</code>, <code>after:2026-10-01</code>, <code>has:file</code> or <code>has:link</code>.</p></div>}
-          </>
-        )}
         {view === "catch-up" && (
           <>
             <div className="tool-tabs">
@@ -449,6 +424,8 @@ export function WorkspaceTools({
                 m={m}
                 onJump={onJump}
                 onSave={() => save(m)}
+                highlight={query.replace(/\b(?:from|in|after|before|has):(?:"[^"]*"|\S+)/gi, " ").trim()}
+                searchResult
               />
             ))}
           </>

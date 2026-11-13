@@ -50,13 +50,11 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .getByRole("banner")
     .getByRole("textbox", { name: "Search all messages", exact: true })
     .fill("demo night");
-  await expect(
-    page.getByRole("heading", { name: "Search", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Search", exact: true })).toHaveCount(0);
+  await expect(page.locator(".tools-search").getByRole("textbox", { name: "Search all messages", exact: true })).toHaveCount(1);
   await expect(page.locator(".evidence-row")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Back to chats", exact: true })
-    .click();
+  await expect(page.locator("mark.search-match")).toContainText("demo night");
+  await page.getByRole("button", { name: "Jump to message", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("I’ll bring the updated designs.");
@@ -160,15 +158,10 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .locator(".tools-page")
     .getByRole("textbox", { name: "Search all messages", exact: true })
     .fill("demo");
-  await page.getByRole("button", { name: "Enable Luna", exact: true }).click();
-  await page.getByRole("button", { name: "Ask Luna", exact: true }).click();
-  await expect(page.locator(".ai-answer")).toContainText(
-    "Demo night is on Thursday.",
-  );
+  await expect(page.locator(".search-result")).not.toHaveCount(0);
+  await expect(page.locator("mark.search-match").first()).toContainText("demo");
   await page.screenshot({ path: "test-results/workspace-search.png" });
-  await page
-    .getByRole("button", { name: "Back to chats", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
 
   await page
     .getByRole("button", { name: "Import history", exact: true })

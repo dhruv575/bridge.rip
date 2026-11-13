@@ -86,9 +86,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
       .locator(".tools-page")
       .getByRole("textbox", { name: "Search all messages" }),
   ).toBeFocused();
-  await page
-    .getByRole("button", { name: "Back to chats", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toHaveValue("Keep this draft");
@@ -119,14 +117,19 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   await input.fill("");
   for (const [name, selector] of [["People", ".person-card"], ["Search", ".results-count"], ["Library", ".results-count"], ["Catch up", ".tools-results"], ["Follow-ups", ".tools-empty"], ["Settings", ".settings-section"]]) {
     await page.getByRole("button", { name: name === "Follow-ups" ? "Later" : name, exact: true }).click();
-    await expect(page.locator(".tools-page").getByRole("heading", {name, exact:true})).toBeVisible();
+    if (name === "Search") {
+      await expect(page.locator(".tools-page").getByRole("heading", {name, exact:true})).toHaveCount(0);
+      await expect(page.locator(".tools-search").getByRole("textbox", {name:"Search all messages", exact:true})).toBeVisible();
+    } else await expect(page.locator(".tools-page").getByRole("heading", {name, exact:true})).toBeVisible();
     await expect(page.locator(selector).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path: `test-results/page-${name.replaceAll(" ", "-")}.png`});
   }
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("button", {name:"Filters", exact:true}).click();
-  await expect(page.getByRole("textbox", {name:"Channel or DM", exact:true})).toBeVisible();
+  await page.locator(".tools-search").getByRole("textbox", {name:"Search all messages", exact:true}).fill("location");
+  await expect(page.locator(".search-result")).not.toHaveCount(0);
+  await expect(page.locator(".search-result").first().getByRole("button", {name:"Jump to message", exact:true})).toBeVisible();
+  await expect(page.locator("mark.search-match").first()).toHaveText(/location/i);
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path:"test-results/page-search-mobile.png"});
@@ -138,7 +141,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
     polls++;
     return route.fulfill({json:Array.from({length:200},(_,i)=>({id:"scroll-"+i,sender:"maya",senderName:"Maya",body:"A message to read while new activity arrives.",timestamp:stamp+i*1000,outgoing:0,expires:null,reactions:i===0&&polls>1?[{emoji:"ok",count:polls,mine:false,people:[]}]:[]}))});
   });
-  await page.getByRole("button", {name:"Back to chats",exact:true}).click();
+  await page.getByRole("button", {name:"Home",exact:true}).click();
   await expect(page.locator("article.message")).toHaveCount(200);
   await page.locator(".slack-messages").evaluate(el => { el.scrollTop = el.scrollHeight-el.clientHeight-60; el.dispatchEvent(new Event("scroll")); });
   const beforePoll = polls;
