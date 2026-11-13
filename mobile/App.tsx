@@ -24,12 +24,15 @@ import {
   StyleSheet,
   View,
   useColorScheme,
+  type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
+import * as Haptics from "expo-haptics";
+import Animated, { FadeInDown, LinearTransition, ReduceMotion } from "react-native-reanimated";
 import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
 import { CosignMark } from "../vendor/cosign-ui/src/native/CosignMark";
 import { CosignLoader } from "../vendor/cosign-ui/src/native/CosignLoader";
@@ -205,7 +208,7 @@ function Screen() {
       null,
     ),
     currentGroup = useRef(group?.id),
-    scroll = useRef<ScrollView>(null),
+    scroll = useRef<ScrollViewInstance>(null),
     nearBottom = useRef(true);
   currentGroup.current = group?.id;
   const colorScheme = useColorScheme();
@@ -438,6 +441,7 @@ function Screen() {
     setMentions((m) => ({ ...m, [id]: [] }));
     requestId.current = null;
     setDrafts((d) => ({ ...d, [id]: "" }));
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const ms = await request(
       "/messages?group=" +
         encodeURIComponent(id) +
@@ -453,9 +457,11 @@ function Screen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={s.header}>
+          <CosignMark size={23} />
           <Body style={s.brand}>
             Coslack
           </Body>
+          <View style={s.fill} />
           {me?.linked && (
             <Button
               quiet
@@ -793,7 +799,7 @@ function Screen() {
                 </View>
               )}
               {messages.map((m) => (
-                <View key={m.id} style={s.message}>
+                <Animated.View key={m.id} entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)} layout={LinearTransition.duration(160).reduceMotion(ReduceMotion.System)} style={s.message}>
                   <View style={s.meta}>
                     <GroupIcon person name={m.senderName} identity={m.sender} src={m.senderAvatar} token={token} />
                     <Body style={s.sender}>
@@ -847,7 +853,7 @@ function Screen() {
                       if (currentGroup.current === id) setMessages(ms);
                     }}
                   />
-                </View>
+                </Animated.View>
               ))}
             </ScrollView>
             <View style={{ paddingHorizontal: 12, gap: 4 }}>
@@ -890,7 +896,7 @@ function Screen() {
                 small
                 disabled={busy}
                 onPress={() => void action(pickFiles)}
-              />
+              ><Body style={s.composerAction}>＋</Body></Button>
               <Button
                 title="@ Mention"
                 quiet
@@ -905,7 +911,7 @@ function Screen() {
                     ),
                   )
                 }
-              />
+              ><Body style={s.composerAction}>@</Body></Button>
             </View>
             <Modal
               visible={!!mentionMembers}
@@ -1068,9 +1074,10 @@ const s = StyleSheet.create({
     borderColor: colors.line,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 9,
   },
   brand: { fontFamily: "GeistMedium", fontSize: 21, letterSpacing: -0.6 },
+  composerAction: { fontFamily: "GeistMedium", fontSize: 20, color: colors.mutedStrong },
   brandDetail: {
     fontSize: 14,
     color: colors.muted,
@@ -1195,8 +1202,8 @@ const s = StyleSheet.create({
     gap: 20,
   },
   roomTitle: { fontFamily: "GeistMedium", fontSize: 15, flex: 1 },
-  messages: { padding: 16, gap: 18 },
-  message: { width: "100%", alignSelf: "stretch" },
+  messages: { paddingHorizontal: 16, paddingVertical: 18, gap: 4 },
+  message: { width: "100%", alignSelf: "stretch", paddingVertical: 9, paddingHorizontal: 8, borderRadius: 10 },
   outgoing: {
     alignSelf: "flex-end",
     backgroundColor: colors.surface,

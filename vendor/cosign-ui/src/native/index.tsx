@@ -17,6 +17,7 @@ import {
   View,
   type TextProps,
   type TextInputProps,
+  type TextInputInstance,
 } from "react-native";
 import { colors } from "./tokens";
 import { CosignLoader } from "./CosignLoader";
@@ -193,11 +194,11 @@ export function TextField({
   label: string;
   labelHidden?: boolean;
   onClear?: () => void;
-  editorRef?: React.RefObject<TextInput | null>;
+  editorRef?: React.RefObject<TextInputInstance | null>;
   dismissible?: boolean;
   appearance?: "boxed" | "underline" | "composer" | "postComposer" | "search" | "message" | "messageUnderline" | "headerSearch" | "note" | "reply" | "inlineIdentity";
 }) {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const accessoryId = useId();
   const needsDone = Platform.OS === "ios" && !props.inputAccessoryViewID && (dismissible || ["number-pad", "decimal-pad", "phone-pad", "numeric"].includes(props.keyboardType ?? ""));

@@ -55,7 +55,7 @@
   },
   "main": "desktop/main.cjs",
   "build": {
-    "appId": "co.cosign.bridge",
+    "appId": "co.cosign.coslack",
     "productName": "Coslack",
     "directories": {
       "output": "release",
@@ -64,6 +64,8 @@
     "files": [
       "**/*"
     ],
+    "artifactName": "Coslack-${version}-${os}-${arch}.${ext}",
+    "icon": "public/icons/icon-512.png",
     "win": {
       "target": "nsis"
     },

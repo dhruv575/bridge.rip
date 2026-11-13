@@ -1,19 +1,25 @@
 {
   "expo": {
     "name": "Coslack",
-    "slug": "cosign-bridge",
+    "slug": "coslack",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "scheme": "coslack",
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "co.cosign.bridge",
+      "bundleIdentifier": "co.cosign.coslack",
+      "icon": "./assets/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "experiments": {
       "tsconfigPaths": false

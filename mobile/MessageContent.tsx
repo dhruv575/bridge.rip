@@ -1,8 +1,9 @@
 import React from "react";
-import { Linking, View, StyleSheet } from "react-native";
+import { Image, Linking, View, StyleSheet } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Body, Button } from "../vendor/cosign-ui/src/native";
+import { colors } from "../vendor/cosign-ui/src/native/tokens";
 import type { Message } from "../src/api";
 const safe = (v: string) => {
   try {
@@ -13,6 +14,15 @@ const safe = (v: string) => {
   } catch {
     return null;
   }
+};
+const fileType = (name: string, mime: string) => {
+  const ext = name.split(".").pop()?.toUpperCase();
+  if (mime === "application/pdf" || ext === "PDF") return "PDF";
+  if (/word|document/.test(mime) || ["DOC", "DOCX", "RTF"].includes(ext ?? "")) return "Document";
+  if (/sheet|excel|csv/.test(mime) || ["XLS", "XLSX", "CSV"].includes(ext ?? "")) return "Spreadsheet";
+  if (/zip|archive|compressed/.test(mime) || ["ZIP", "RAR", "7Z"].includes(ext ?? "")) return "Archive";
+  if (mime.startsWith("text/") || ["TXT", "MD", "JSON"].includes(ext ?? "")) return "Text";
+  return ext && ext.length < 6 ? ext : "File";
 };
 export function MessageContent({
   message,
@@ -85,9 +95,10 @@ export function MessageContent({
               {p.title || p.url}
             </Body>
             {p.description ? <Body style={s.note}>{p.description}</Body> : null}
+            {p.image ? <Image source={{ uri: server + p.image, headers: { Authorization: "Bearer " + token } }} style={s.previewImage} resizeMode="contain" accessibilityLabel="Link preview"/> : null}
           </View>
         ))}
-      {message.files?.map((f) => (
+      {message.files?.filter((f) => !f.mime.startsWith("image/")).map((f) => (
         <Button
           key={f.id}
           row
@@ -118,11 +129,14 @@ export function MessageContent({
             })().catch((e) => onError(e.message))
           }
         >
-          <View>
+          <View style={s.fileRow}>
+            <View style={s.fileBadge}><Body style={s.fileBadgeText}>{fileType(f.name, f.mime).slice(0, 4)}</Body></View>
+            <View style={s.fileCopy}>
             <Body style={s.filename}>{f.name}</Body>
             <Body style={s.note}>
-              {Math.max(1, Math.round(f.size / 1024))} KB · Download / open
+              {fileType(f.name, f.mime)} · {Math.max(1, Math.round(f.size / 1024))} KB
             </Body>
+            </View>
           </View>
         </Button>
       ))}
@@ -132,22 +146,28 @@ export function MessageContent({
 const s = StyleSheet.create({
   content: { gap: 6 },
   text: { fontSize: 15, lineHeight: 23 },
-  link: { color: "#1264a3" },
-  mention: { color: "#1264a3", backgroundColor: "#e6f2fb" },
+  link: { color: colors.accent },
+  mention: { color: colors.accent, backgroundColor: colors.accentSubtle },
   preview: {
     borderLeftWidth: 3,
-    borderLeftColor: "#ddd",
+    borderLeftColor: colors.lineStrong,
     paddingLeft: 12,
     gap: 4,
     marginVertical: 6,
   },
-  note: { fontSize: 11, color: "#777" },
+  previewImage: { width: "100%", height: 170, marginTop: 5, borderRadius: 8, backgroundColor: colors.surfaceSubtle },
+  note: { fontSize: 11, color: colors.muted },
   file: {
     padding: 12,
     borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 7,
+    borderColor: colors.line,
+    borderRadius: 9,
     justifyContent: "flex-start",
+    backgroundColor: colors.background,
   },
+  fileRow: { flexDirection: "row", alignItems: "center", flex: 1, gap: 10 },
+  fileCopy: { flex: 1, gap: 2 },
+  fileBadge: { width: 36, height: 40, borderRadius: 6, alignItems: "center", justifyContent: "flex-end", paddingBottom: 5, backgroundColor: colors.surfaceSubtle },
+  fileBadgeText: { color: colors.accent, fontSize: 8, fontFamily: "GeistSemibold" },
   filename: { fontSize: 13, fontFamily: "GeistMedium" },
 });
