@@ -5,4 +5,8 @@ export default meta;
 type Story=StoryObj<typeof meta>;
 export const OpenGraph:Story={};
 export const Fetching:Story={args:{preview:{url:"https://example.com",title:""}}};
+export const Burst:Story={
+  args:{preview:{url:"https://example.com",title:""}},
+  render:()=> <div style={{display:"grid",gap:8}}>{Array.from({length:10},(_,index)=><LinkCard key={index} messageId="sample" preview={{url:`https://example.com/${index}`}} />)}</div>,
+};
 

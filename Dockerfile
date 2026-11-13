@@ -18,4 +18,4 @@ COPY public ./public
 RUN npx vite build
 ENV NODE_ENV=production HOST=0.0.0.0 DATA_DIR=/data PORT=4310
 EXPOSE 4310
-CMD ["npm","start"]
+CMD ["node","--import","tsx","server/index.ts"]

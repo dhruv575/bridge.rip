@@ -24,3 +24,9 @@ export const MixedMedia: Story = { args: { message: { ...meta.args.message, file
   { id: "audio", mime: "audio/mpeg", name: "Voice note.mp3", size: 1024, url: "/fixture-audio.mp3" },
   { id: "document", mime: "application/pdf", name: "Notes.pdf", size: 1024, url: "/fixture.pdf" },
 ] } } };
+export const Documents: Story = { args: { message: { photos: [], files: [
+  { id: "pdf", mime: "application/pdf", name: "Launch brief.pdf", size: 842000, url: "/fixture.pdf" },
+  { id: "sheet", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "Budget.xlsx", size: 124000, url: "/fixture.xlsx" },
+  { id: "archive", mime: "application/zip", name: "Brand assets.zip", size: 4200000, url: "/fixture.zip" },
+  { id: "text", mime: "application/octet-stream", name: "release-notes.md", size: 3200, url: "/fixture.md" },
+] } } };

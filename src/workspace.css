@@ -547,16 +547,18 @@
   gap: 10px;
   border: 1px solid var(--surface);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 9px 10px;
   color: var(--foreground);
   text-decoration: none;
   background: var(--background);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 .file-card:hover {
   border-color: var(--line-strong);
   background: var(--surface-subtle);
+  transform: translateY(-1px);
 }
-.file-card > span:nth-child(2) {
+.file-copy {
   min-width: 0;
   flex: 1;
 }
@@ -574,12 +576,45 @@
   margin-top: 2px;
 }
 .file-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 38px;
   background: var(--surface-subtle);
   border-radius: 5px;
-  padding: 6px;
   color: var(--muted);
 }
-.file-card > svg {
+.file-symbol > svg {
+  width: 22px;
+  height: 22px;
+}
+.file-symbol > span {
+  position: absolute;
+  inset: auto 3px 3px;
+  overflow: hidden;
+  text-align: center;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: .035em;
+  line-height: 10px;
+  color: var(--accent);
+  background: var(--background);
+  border-radius: 2px;
+}
+.file-download {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.file-card:hover .file-download {
+  color: var(--foreground);
+  background: var(--surface);
+}
+.file-download > svg {
   color: var(--muted);
   width: 17px;
 }

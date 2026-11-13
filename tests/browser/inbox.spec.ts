@@ -85,6 +85,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(
     page.getByRole("log").getByRole("link", { name: /demo.txt/ }),
   ).toBeVisible();
+  await expect(page.getByRole("log").locator(".file-card small")).toContainText("Text · 1 KB");
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("log")
