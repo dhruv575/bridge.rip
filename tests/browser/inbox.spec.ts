@@ -109,8 +109,10 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .click();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
   const first = page.getByRole("log").locator("article.message").first();
+  await first.hover();
   await first.getByRole("button", { name: "React to message" }).click();
-  await first
+  await page
+    .getByRole("dialog", { name: "Choose a reaction" })
     .getByRole("button", {
       name: "React " + String.fromCodePoint(0x1f44d),
       exact: true,
@@ -132,6 +134,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(reply.locator(".quoted-message")).toContainText("demo night");
   await reply.locator(".quoted-message").click();
   await expect(first).toHaveClass(/message-focused/);
+  await first.hover();
   await first.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Later", exact: true }).click();
   await expect(page.locator(".saved-item")).toHaveCount(1);

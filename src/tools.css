@@ -108,7 +108,8 @@
   font-weight: 600;
 }
 .conversation-tabs button.active {
-  border-color: var(--accent) !important;
+  border-color: transparent !important;
+  border-bottom-color: var(--accent) !important;
 }
 .composer-toolbar .slack-send {
   background: var(--accent);
@@ -460,23 +461,6 @@
 .mcp-config textarea {
   font-family: monospace;
   font-size: 12px;
-}
-.message-interactions {
-  margin-top: 3px;
-}
-.message-action-row {
-  display: flex;
-  gap: 3px;
-  opacity: 0.65;
-}
-.slack-message:hover .message-action-row,
-.message-action-row:focus-within {
-  opacity: 1;
-}
-.message-action-row button {
-  font-size: 10px;
-  padding: 1px 6px;
-  min-height: 22px;
 }
 .reaction-bar {
   display: flex;

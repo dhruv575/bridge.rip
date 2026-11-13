@@ -131,6 +131,12 @@
       "source": "packages\\ui\\src\\native\\CosignMark.tsx",
       "destination": "src/native/CosignMark.tsx",
       "sha256": "d55dc2016af1b020632097e97a4f65805e5b7859d273ed932c15ee5b659bac37"
+    },
+    {
+      "source": "packages/ui/src/Tooltip.tsx",
+      "destination": "src/Tooltip.tsx",
+      "sha256": "b118024437c7d23122988febc8cf409c0dd55b33adf2c606cf5853c146fc62ac",
+      "commit": "25a4baaee8e8d591a42e9d8d0944f6d635734862"
     }
   ]
 }

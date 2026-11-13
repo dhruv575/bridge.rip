@@ -395,7 +395,7 @@ export function WorkspaceTools({
         )}
       </div>
       {error && <StatusMessage tone="danger">{error}</StatusMessage>}
-      {loading && (
+      {loading && !data && (
         <StatusMessage pending>
           Loading {titles[view].toLowerCase()} -
         </StatusMessage>

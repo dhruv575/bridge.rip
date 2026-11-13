@@ -62,6 +62,23 @@ export function App() {
     [selected, setSelected] = useState(""),
     [messages, setMessages] = useState<Message[]>([]),
     [choices, setChoices] = useState<Group[] | null>(null);
+  useEffect(() => {
+    if (!me?.linked) return;
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setView("search");
+        setPersonId("");
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>(".tools-page input")
+            ?.focus(),
+        );
+      }
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [me?.linked]);
   const currentGroup = useRef(selected);
   const historyStart = useRef<number | null>(null);
   const historyEpoch = useRef(0);
@@ -207,13 +224,17 @@ export function App() {
           Cosign <span>Bridge</span>
         </a>
         {me?.linked && (
-          <div className="global-search">
+          <div
+            className="global-search"
+            title="Search messages (Ctrl+K / Cmd+K)"
+          >
             <Icon name="search" />
             <TextField
               label="Search all messages"
               labelHidden
               appearance="menuSearch"
               placeholder="Search all messages"
+              aria-keyshortcuts="Control+K Meta+K"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -221,6 +242,9 @@ export function App() {
                 setPersonId("");
               }}
             />
+            <kbd className="search-shortcut" aria-hidden="true">
+              {navigator.platform.includes("Mac") ? "Cmd" : "Ctrl"} K
+            </kbd>
           </div>
         )}
         {me?.linked && (

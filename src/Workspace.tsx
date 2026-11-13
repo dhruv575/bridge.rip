@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { MessageActions, QuotedMessage } from "./MessageActions";
 import type { WorkspaceView } from "./WorkspaceTools";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextAreaField, TextField } from "@cosign/ui/Field";
 import { Avatar } from "@cosign/ui/Avatar";
@@ -111,6 +111,9 @@ export function InboxView({
     [linkOpen, setLinkOpen] = useState(false),
     [linkUrl, setLinkUrl] = useState(""),
     [linkTitle, setLinkTitle] = useState("");
+  const [showLatest, setShowLatest] = useState(false),
+    [newMessages, setNewMessages] = useState(0);
+  const lastTail = useRef<{ group: string; timestamp: number } | null>(null);
   const scroll = useRef<HTMLDivElement>(null),
     nearBottom = useRef(true),
     lastGroup = useRef(""),
@@ -140,11 +143,34 @@ export function InboxView({
       alive = false;
     };
   }, [selected, onMembers]);
-  useEffect(() => {
+  function jumpToLatest() {
     const el = scroll.current;
-    if (el && (lastGroup.current !== selected || nearBottom.current))
+    if (el) el.scrollTop = el.scrollHeight;
+    nearBottom.current = true;
+    setShowLatest(false);
+    setNewMessages(0);
+  }
+  useLayoutEffect(() => {
+    const el = scroll.current,
+      tail = messages.at(-1),
+      previous = lastTail.current;
+    if (el && (lastGroup.current !== selected || nearBottom.current)) {
       el.scrollTop = el.scrollHeight;
+      nearBottom.current = true;
+      setShowLatest(false);
+      setNewMessages(0);
+    } else if (
+      previous?.group === selected &&
+      tail &&
+      tail.timestamp > previous.timestamp
+    ) {
+      setNewMessages(
+        (n) =>
+          n + messages.filter((m) => m.timestamp > previous.timestamp).length,
+      );
+    }
     lastGroup.current = selected;
+    if (tail) lastTail.current = { group: selected, timestamp: tail.timestamp };
   }, [selected, messages]);
   useEffect(() => {
     if (toolView !== "chats") setMobileDetail(true);
@@ -159,6 +185,7 @@ export function InboxView({
     if (el && focusedElement.current !== el) {
       focusedElement.current = el;
       nearBottom.current = false;
+      setShowLatest(true);
       document
         .querySelectorAll(".message-focused")
         .forEach((n) => n.classList.remove("message-focused"));
@@ -251,6 +278,7 @@ export function InboxView({
     try {
       await onSend(draft.body, request.id, options);
       pending.current = null;
+      jumpToLatest();
       setDrafts((d) => ({ ...d, [id]: empty }));
       setError("");
     } catch (e) {
@@ -274,6 +302,7 @@ export function InboxView({
         variant="quietPlain"
         size="media"
         className={"channel-row " + (g.id === selected ? "is-selected" : "")}
+        aria-label={g.name}
         aria-current={g.id === selected ? "page" : undefined}
         onClick={() => {
           onSelect(g.id);
@@ -295,6 +324,11 @@ export function InboxView({
           <Icon name="hash" />
         )}
         <span>{g.name}</span>
+        {!!(
+          drafts[g.id]?.body ||
+          drafts[g.id]?.files.length ||
+          drafts[g.id]?.reply
+        ) && <small className="channel-draft">Draft</small>}
       </Button>
     );
   }
@@ -333,18 +367,6 @@ export function InboxView({
         >
           <Icon name="chat" />
           <span>DMs</span>
-        </Button>
-        <Button
-          variant="quietPlain"
-          size="media"
-          className="rail-item"
-          onClick={() => {
-            setTab("files");
-            setMobileDetail(true);
-          }}
-        >
-          <Icon name="file" />
-          <span>Files</span>
         </Button>
         {onToolView &&
           (
@@ -563,6 +585,8 @@ export function InboxView({
                     const el = scroll.current!;
                     nearBottom.current =
                       el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                    setShowLatest(!nearBottom.current);
+                    if (nearBottom.current) setNewMessages(0);
                   }}
                   onLoadCapture={() => {
                     const el = scroll.current;
@@ -638,6 +662,40 @@ export function InboxView({
                           </div>
                         )}
                         <article
+                          tabIndex={i === visible.length - 1 ? 0 : -1}
+                          aria-keyshortcuts="R E"
+                          onKeyDown={(e) => {
+                            if (
+                              e.target !== e.currentTarget ||
+                              e.metaKey ||
+                              e.ctrlKey ||
+                              e.altKey
+                            )
+                              return;
+                            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                              e.preventDefault();
+                              const rows = [
+                                  ...scroll.current!.querySelectorAll<HTMLElement>(
+                                    "article.message",
+                                  ),
+                                ],
+                                index = rows.indexOf(e.currentTarget);
+                              rows[
+                                index + (e.key === "ArrowDown" ? 1 : -1)
+                              ]?.focus();
+                            } else if (e.key.toLowerCase() === "r") {
+                              e.preventDefault();
+                              update({ reply: m });
+                              textarea.current?.focus();
+                            } else if (e.key.toLowerCase() === "e") {
+                              e.preventDefault();
+                              e.currentTarget
+                                .querySelector<HTMLButtonElement>(
+                                  '[aria-label="React to message"]',
+                                )
+                                ?.click();
+                            }
+                          }}
                           id={"message-" + m.id}
                           className={
                             "slack-message message " +
@@ -718,6 +776,21 @@ export function InboxView({
                     );
                   })}
                 </div>
+                {showLatest && tab === "messages" && (
+                  <div className="latest-container">
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      className="jump-latest"
+                      onClick={jumpToLatest}
+                    >
+                      <Icon name="down" />
+                      {newMessages
+                        ? `${newMessages} new message${newMessages === 1 ? "" : "s"}`
+                        : "Jump to latest"}
+                    </Button>
+                  </div>
+                )}
                 <div
                   className={
                     "composer-container " + (dragging ? "dragging" : "")
@@ -869,6 +942,11 @@ export function InboxView({
                             setMentionQuery(null);
                             return;
                           }
+                        }
+                        if (e.key === "Escape" && draft.reply) {
+                          e.preventDefault();
+                          update({ reply: undefined });
+                          return;
                         }
                         if (
                           e.key === "Enter" &&

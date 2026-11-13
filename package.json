@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "assets:generate": "tsx scripts/generate-brand-assets.ts",
     "dev:api": "tsx --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && vite build",
     "start": "tsx --env-file-if-exists=.env server/index.ts",

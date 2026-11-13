@@ -1,0 +1,276 @@
+/* Quiet, stable message rows. Frequent actions reveal instantly. */
+.slack-message {
+  position: relative;
+  padding-bottom: 5px !important;
+  scroll-margin-block: 48px;
+}
+.slack-message:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+  background: var(--surface-subtle) !important;
+}
+.slack-message:focus-within .message-avatar time {
+  opacity: 1;
+}
+.message-interactions {
+  margin: 0;
+  min-height: 0;
+}
+.message-action-row {
+  position: absolute;
+  top: -14px;
+  right: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 9%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+.message-action-row::before {
+  content: "";
+  position: absolute;
+  inset: 100% 0 -9px;
+  pointer-events: inherit;
+}
+.message-action-row button {
+  width: 30px !important;
+  height: 30px;
+  min-height: 30px;
+  padding: 5px !important;
+  border-radius: 5px;
+  color: var(--muted-strong);
+}
+.message-action-row button:hover {
+  background: var(--surface);
+  color: var(--foreground);
+}
+.message-action-row button.is-saved {
+  color: var(--accent);
+}
+.message-action-row button.is-saved svg {
+  fill: var(--accent-subtle);
+}
+.message-action-row svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.message-action-row:focus-within,
+.slack-message:focus-within .message-action-row,
+.message-interactions[data-actions-open] .message-action-row {
+  opacity: 1;
+  pointer-events: auto;
+}
+.slack-message:has(.message-interactions[data-actions-open]),
+.slack-message:focus-within {
+  z-index: 6;
+}
+@media (hover: hover) and (pointer: fine) {
+  .slack-message:hover .message-action-row {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .slack-message:hover {
+    z-index: 5;
+  }
+}
+.message-actions-toggle {
+  display: none !important;
+}
+.reaction-bar {
+  margin-top: 5px;
+  gap: 5px;
+}
+.reaction-chip {
+  min-height: 26px !important;
+  border-radius: 7px !important;
+  padding: 2px 7px !important;
+}
+.reaction-chip span {
+  font-variant-numeric: tabular-nums;
+}
+.message-reaction-popover {
+  position: fixed;
+  z-index: 70;
+  display: block;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--background);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--foreground) 13%, transparent);
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+  .message-reaction-popover:not([data-keyboard]) {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.message-reaction-popover[data-keyboard] {
+  transition: none;
+}
+.message-reaction-popover > div {
+  width: auto;
+}
+.reaction-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-strong);
+}
+.reaction-picker-heading button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 4px;
+}
+.reaction-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.reaction-emoji-grid .emoji-choice {
+  width: 100%;
+  height: 42px;
+  font-size: 24px !important;
+  border-radius: 7px;
+}
+.reaction-emoji-grid .emoji-choice:hover {
+  background: var(--surface);
+}
+.reaction-custom {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.reaction-custom > div {
+  flex: 1;
+  min-width: 0;
+}
+.reaction-custom input {
+  width: 100%;
+  font-size: 14px;
+  min-height: 34px;
+}
+.reaction-custom label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.reaction-custom > button {
+  font-size: 12px !important;
+  min-height: 34px;
+}
+.interaction-error {
+  padding: 5px 0;
+  font-size: 12px;
+}
+.latest-container {
+  position: relative;
+  height: 0;
+  flex-shrink: 0;
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+}
+.jump-latest {
+  position: absolute;
+  bottom: 12px;
+  border-radius: 20px !important;
+  gap: 7px;
+  padding: 7px 12px !important;
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--foreground) 10%, transparent);
+  font-size: 12px !important;
+  background: var(--background);
+}
+.jump-latest svg {
+  width: 14px;
+  height: 14px;
+}
+.channel-row .channel-draft {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+  font-style: italic;
+}
+.channel-row.is-selected .channel-draft {
+  color: var(--accent);
+}
+.search-shortcut {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.slack-day > span {
+  border-color: var(--line);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-strong);
+  padding: 3px 12px;
+}
+.slack-composer:focus-within {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 1px var(--line);
+}
+@media (hover: none), (pointer: coarse) {
+  .message-actions-toggle {
+    display: inline-flex !important;
+    position: absolute;
+    right: 7px;
+    top: 5px;
+    width: 32px;
+    height: 32px;
+    color: var(--muted);
+  }
+  .slack-message {
+    padding-right: 42px !important;
+  }
+  .message-action-row {
+    right: 8px;
+    top: 1px;
+  }
+  .message-action-row button {
+    width: 40px !important;
+    height: 40px;
+  }
+  .message-interactions[data-actions-open] .message-actions-toggle {
+    visibility: hidden;
+  }
+  .reaction-emoji-grid .emoji-choice {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-reaction-popover {
+    transition: none;
+    transform: none;
+  }
+}

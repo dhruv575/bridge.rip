@@ -4,6 +4,12 @@ export function Icon({
   ...props
 }: SVGProps<SVGSVGElement> & {
   name:
+    | "smile"
+    | "reply"
+    | "copy"
+    | "check"
+    | "more"
+    | "down"
     | "bookmark"
     | "chat"
     | "back"
@@ -26,7 +32,14 @@ export function Icon({
     | "lock";
 }) {
   const paths = {
-    bookmark:"M6 3h12v18l-6-4-6 4Z",
+    smile:
+      "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 14s1.5 3 4 3 4-3 4-3M8 9h.01M16 9h.01",
+    reply: "m9 5-6 6 6 6M3 11h10a8 8 0 0 1 8 8",
+    copy: "M9 9h12v12H9ZM5 15H3V3h12v2",
+    check: "m5 12 4 4L19 6",
+    more: "M5 12h.01M12 12h.01M19 12h.01",
+    down: "M12 4v16m-6-6 6 6 6-6",
+    bookmark: "M6 3h12v18l-6-4-6 4Z",
     hash: "M10 3 8 21M16 3l-2 18M4 9h17M3 15h17",
     plus: "M12 5v14M5 12h14",
     search: "m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",

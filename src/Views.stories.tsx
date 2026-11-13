@@ -139,7 +139,11 @@ export const RepliesAndReactions = {
       ],
     };
     return (
-      <div style={{ padding: 24, maxWidth: 600 }}>
+      <article
+        className="slack-message message"
+        tabIndex={0}
+        style={{ margin: 40, maxWidth: 600 }}
+      >
         <QuotedMessage message={message} onJump={() => {}} />
         <p>{message.body}</p>
         <MessageActions
@@ -148,7 +152,7 @@ export const RepliesAndReactions = {
           onReply={() => {}}
           onSave={async () => {}}
         />
-      </div>
+      </article>
     );
   },
 };
