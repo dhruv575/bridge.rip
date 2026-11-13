@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { CosignLoader } from "../vendor/cosign-ui/src/native/CosignLoader";
 import { MessageContent } from "./MessageContent";
 export function NativeWorkspace({
   request,
@@ -10,12 +12,14 @@ export function NativeWorkspace({
   server,
   onClose,
   onDM,
+  onJump,
 }: {
   request: (path: string, data?: unknown, method?: string) => Promise<any>;
   token: string;
   server: string;
   onClose: () => void;
   onDM: (id: string) => void;
+  onJump: (message: { id: string; groupId: string; timestamp: number }) => void;
 }) {
   const [view, setView] = useState("Search"),
     [query, setQuery] = useState(""),
@@ -97,57 +101,18 @@ export function NativeWorkspace({
       ? data
       : (data?.messages ?? []);
   return (
-    <SafeAreaView
-      style={{
-        flex: 1,
-        backgroundColor: colors.background,
-        padding: 16,
-        gap: 10,
-      }}
-    >
-      <Button quiet title="Back to chats" onPress={onClose} />
-      <ScrollView
-        horizontal
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ gap: 6 }}
-      >
-        {[
-          "Search",
-          "Catch up",
-          "People",
-          "Follow-ups",
-          "Library",
-          "Settings",
-        ].map((v) => (
-          <Button
-            small
-            quiet
-            selected={view === v}
-            key={v}
-            title={v}
-            onPress={() => {
-              setView(v);
-              setPerson("");
-              setQuery("");
-            }}
-          />
-        ))}
-      </ScrollView>
-      <Body accessibilityRole="header">{view}</Body>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.header}>
+        <Button quiet back title="Chats" onPress={onClose} />
+        {view !== "Search" && <Body accessibilityRole="header" style={styles.title}>{view}</Body>}
+        <View style={{ flex: 1 }} />
+      </View>
       {["Search", "Library", "People"].includes(view) && !person && (
-        <TextField
-          label="Search"
-          placeholder={
-            view === "Search"
-              ? "Search history; from:, in:, after:, has:file"
-              : "Search"
-          }
-          value={query}
-          onChangeText={setQuery}
-        />
+        <View style={styles.search}><TextField label="Search" labelHidden appearance="search" placeholder={view === "Search" ? "Search messages" : `Search ${view.toLowerCase()}`} value={query} onChangeText={setQuery}/></View>
       )}
-      {!!error && <Body accessibilityRole="alert">{error}</Body>}
-      <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 30 }}>
+      {!!error && <Body accessibilityRole="alert" style={styles.error}>{error}</Body>}
+      <ScrollView contentContainerStyle={styles.content} keyboardDismissMode="interactive">
+        {data === null && !error && <View style={styles.loading}><CosignLoader size={28}/></View>}
         {view === "Catch up" && (
           <>
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -251,15 +216,7 @@ export function NativeWorkspace({
             ))
           ))}
         {messages.map((m: any) => (
-          <View
-            key={m.id}
-            style={{
-              gap: 8,
-              borderBottomWidth: 1,
-              borderColor: colors.line,
-              paddingBottom: 16,
-            }}
-          >
+          <View key={m.id} style={styles.result}>
             <Body style={{ fontFamily: "GeistSemibold" }}>
               {m.senderName} - {m.groupName}
             </Body>
@@ -289,8 +246,9 @@ export function NativeWorkspace({
             <Button
               small
               quiet
-              title="Open message"
-              onPress={() => open(m.id)}
+              title="Jump to message"
+              disabled={!m.groupId}
+              onPress={() => onJump(m)}
             />
             {view === "Follow-ups" ? (
               <>
@@ -405,6 +363,14 @@ export function NativeWorkspace({
           </View>
         )}
       </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.nav} contentContainerStyle={styles.navContent}>
+        {["Search", "Catch up", "People", "Follow-ups", "Library", "Settings"].map((v) => (
+          <Button small pill quiet selected={view === v} key={v} title={v} style={[styles.navItem, view === v && styles.navSelected]} onPress={() => {
+            void Haptics.selectionAsync();
+            setView(v); setPerson(""); setQuery("");
+          }}/>
+        ))}
+      </ScrollView>
       <Modal
         visible={!!source}
         presentationStyle="pageSheet"
@@ -436,3 +402,18 @@ export function NativeWorkspace({
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  header: { minHeight: 52, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderColor: colors.line },
+  title: { fontFamily: "GeistSemibold", fontSize: 15 },
+  search: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
+  error: { marginHorizontal: 16, padding: 10, color: colors.danger, backgroundColor: colors.surfaceSubtle, borderRadius: 8 },
+  content: { gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 },
+  loading: { alignItems: "center", paddingVertical: 48 },
+  result: { gap: 7, borderWidth: 1, borderColor: colors.line, borderRadius: 11, padding: 13, backgroundColor: colors.background },
+  nav: { flexGrow: 0, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
+  navContent: { gap: 4, paddingHorizontal: 12, paddingVertical: 9 },
+  navItem: { minHeight: 34, paddingHorizontal: 12 },
+  navSelected: { backgroundColor: colors.surface },
+});

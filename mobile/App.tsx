@@ -6,6 +6,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { editMentions } from "../src/mentionRanges";
 import { MessageContent } from "./MessageContent";
+import { decodeResponse } from "../src/api";
 import type {
   Message as SharedMessage,
   Upload,
@@ -191,6 +192,7 @@ function Screen() {
     [error, setError] = useState("");
   const [groups, setGroups] = useState<Group[]>([]),
     [group, setGroup] = useState<Group | null>(null),
+    [jump, setJump] = useState<{ id: string; group: string; timestamp: number } | null>(null),
     [messages, setMessages] = useState<Message[]>([]),
     [drafts, setDrafts] = useState<Record<string, string>>({});
   const [uploads, setUploads] = useState<Record<string, Upload[]>>({}),
@@ -232,7 +234,6 @@ function Screen() {
       },
       body: data ? JSON.stringify(data) : undefined,
     });
-    const result = await response.json();
     if (response.status === 401) {
       await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
       setToken("");
@@ -242,8 +243,7 @@ function Screen() {
       setMessages([]);
       setChoices(null);
     }
-    if (!response.ok) throw new Error(result.error ?? "Connection failed");
-    return result;
+    return decodeResponse(response);
   }
   async function action(fn: () => Promise<void>) {
     setError("");
@@ -265,10 +265,10 @@ function Screen() {
     setQuery("");
   };
   useEffect(() => {
-    void SecureStore.getItemAsync("bridge-token", TOKEN_STORE).then((t) => {
-      if (t) setToken(t);
-      setReady(true);
-    });
+    void SecureStore.getItemAsync("bridge-token", TOKEN_STORE)
+      .then((t) => { if (t) setToken(t); })
+      .catch(() => setError("Secure session storage is unavailable. Restart the app and try again."))
+      .finally(() => setReady(true));
   }, []);
   useEffect(() => {
     if (!token) return;
@@ -300,8 +300,8 @@ function Screen() {
   }, [me?.linked]);
   useEffect(() => {
     setMessages([]);
-    historyStart.current = null;
-    setHasOlder(false);
+    historyStart.current = jump && jump.group === group?.id ? jump.timestamp : null;
+    setHasOlder(!!jump && jump.group === group?.id);
     if (!group) return;
     let alive = true;
     const id = group.id;
@@ -332,7 +332,7 @@ function Screen() {
       alive = false;
       clearInterval(timer);
     };
-  }, [group?.id, token]);
+  }, [group?.id, token, jump?.id]);
   useEffect(() => {
     const timer = setInterval(
       () =>
@@ -395,9 +395,12 @@ function Screen() {
             },
           },
         );
-        const uploaded = JSON.parse(response.body);
+        let uploaded: any;
+        try { uploaded = JSON.parse(response.body); } catch {}
         if (response.status !== 200)
-          throw Error(uploaded.error ?? "Upload failed");
+          throw Error(typeof uploaded?.error === "string" ? uploaded.error : "Coslack could not upload this file. Try again shortly.");
+        if (!uploaded?.id || typeof uploaded.name !== "string")
+          throw Error("Coslack returned an unexpected upload response. Try again shortly.");
         setUploads((u) => ({ ...u, [id]: [...(u[id] ?? []), uploaded] }));
       } finally {
         if (
@@ -697,6 +700,7 @@ function Screen() {
                     row
                     onPress={() => {
                       setGroup(g);
+                      setJump(null);
                       nearBottom.current = true;
                     }}
                     style={s.chatRow}
@@ -802,7 +806,11 @@ function Screen() {
                 </View>
               )}
               {messages.map((m) => (
-                <Animated.View key={m.id} entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)} layout={LinearTransition.duration(160).reduceMotion(ReduceMotion.System)} style={s.message}>
+                <Animated.View key={m.id} entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)} layout={LinearTransition.duration(160).reduceMotion(ReduceMotion.System)} style={[s.message, jump?.id === m.id && s.messageFocused]} onLayout={(event) => {
+                  if (jump?.id !== m.id) return;
+                  nearBottom.current = false;
+                  scroll.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 120), animated: true });
+                }}>
                   <View style={s.meta}>
                     <GroupIcon person name={m.senderName} identity={m.sender} src={m.senderAvatar} token={token} />
                     <Body style={s.sender}>
@@ -1026,6 +1034,14 @@ function Screen() {
                   setWorkspace(false);
                 })
               }
+              onJump={(message) => {
+                const target = groups.find((candidate) => candidate.id === message.groupId);
+                if (!target) { setError("That conversation is no longer available."); return; }
+                nearBottom.current = false;
+                setJump({ id: message.id, group: message.groupId, timestamp: message.timestamp });
+                setGroup(target);
+                setWorkspace(false);
+              }}
             />
           )}
         </Modal>
@@ -1207,6 +1223,7 @@ const s = StyleSheet.create({
   roomTitle: { fontFamily: "GeistMedium", fontSize: 15, flex: 1 },
   messages: { paddingHorizontal: 16, paddingVertical: 18, gap: 4 },
   message: { width: "100%", alignSelf: "stretch", paddingVertical: 9, paddingHorizontal: 8, borderRadius: 10 },
+  messageFocused: { backgroundColor: colors.accentSubtle, borderLeftWidth: 2, borderLeftColor: colors.accent },
   outgoing: {
     alignSelf: "flex-end",
     backgroundColor: colors.surface,
