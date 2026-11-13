@@ -32,6 +32,11 @@ test("passwordless linking, private chat selection, messaging and mobile back na
         .evaluate((el: HTMLImageElement) => el.naturalWidth),
     )
     .toBeGreaterThan(0);
+  const media = page.getByRole("region", { name: "Shared media" }).first();
+  await expect(media.locator(".media-tile")).toHaveCount(1);
+  await expect(media.getByRole("link", { name: "Download photo", exact: true })).toBeVisible();
+  const mediaBox = await media.boundingBox();
+  expect(mediaBox!.width).toBeLessThanOrEqual(720);
   await page.getByRole("button", { name: "Open photo", exact: true }).click();
   await expect(page.getByAltText("Full-size chat photo")).toBeVisible();
   await page.keyboard.press("Escape");

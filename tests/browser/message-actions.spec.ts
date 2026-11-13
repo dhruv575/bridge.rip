@@ -43,6 +43,9 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "location",
   );
+  await page.getByRole("heading", { name: "Cosign builders", exact: true, level: 2 }).hover();
+  await expect(toolbar).toHaveCSS("opacity", "0");
+  await row.hover();
   const react = row.getByRole("button", { name: "React to message" });
   await react.click();
   const picker = page.getByRole("dialog", { name: "Choose a reaction" });

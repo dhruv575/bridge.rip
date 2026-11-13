@@ -62,14 +62,14 @@
   height: 17px;
   flex-shrink: 0;
 }
-.message-action-row:focus-within,
-.slack-message:focus-within .message-action-row,
+.slack-message:focus-visible .message-action-row,
+.slack-message:has(:focus-visible) .message-action-row,
 .message-interactions[data-actions-open] .message-action-row {
   opacity: 1;
   pointer-events: auto;
 }
 .slack-message:has(.message-interactions[data-actions-open]),
-.slack-message:focus-within {
+.slack-message:has(:focus-visible) {
   z-index: 6;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -272,5 +272,86 @@
   .message-reaction-popover {
     transition: none;
     transform: none;
+  }
+}
+/* Adapted from Cosign PostImages / ProductContentSections: a bounded, manual media rail. */
+.media-rail.message-photos {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  border-radius: 12px;
+  padding-bottom: 4px;
+}
+.media-rail:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.media-tile {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(66.666667%, 360px);
+  min-width: 160px;
+  height: 240px;
+  overflow: hidden;
+  border-radius: 12px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: var(--surface);
+}
+.media-tile:only-child { width: min(100%, 360px); }
+.media-tile .photo-button { display: block; width: 100%; height: 100%; max-width: none; border: 0; border-radius: inherit !important; }
+.slack-message .media-tile .photo-button img,
+.media-tile .photo-button img,
+.media-tile video { display: block; width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.media-tile.audio-tile { height: 100px; align-self: flex-end; display: flex; align-items: flex-end; padding: 8px; }
+.media-tile audio { width: 100%; }
+.media-download {
+  position: absolute; right: 8px; top: 8px; z-index: 2;
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--background); color: var(--foreground);
+  box-shadow: 0 2px 8px #00000014;
+}
+.media-download svg { width: 17px; height: 17px; }
+.media-download:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.message-action-row { top: 3px; }
+@media (max-width: 700px) {
+  .media-tile { width: 83.333333%; height: 210px; }
+  .media-download { width: 40px; height: 40px; }
+}
+
+/* Emil's motion recipes: quick feedback, origin-aware entry, no moving message text. */
+:root { --bridge-ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.media-download, .message-action-row button, .reaction-chip, .emoji-choice {
+  transition: transform 160ms var(--bridge-ease-out);
+}
+.media-download:active, .message-action-row button:active, .reaction-chip:active, .emoji-choice:active { transform: scale(.95); }
+.message-action-row button svg { transition: transform 200ms var(--bridge-ease-out); }
+.message-action-row button.is-saved svg { transform: rotate(-9deg) scale(1.12); }
+.message-action-row button[aria-label="Copied"] svg { transform: scale(1.14); }
+.reaction-chip[aria-pressed="true"] { transform: scale(1.04); }
+@media (hover: hover) and (pointer: fine) {
+  .emoji-choice:hover { transform: translateY(-2px) rotate(-7deg) scale(1.12); }
+  .emoji-choice:nth-child(even):hover { transform: translateY(-2px) rotate(7deg) scale(1.12); }
+  .media-download:hover svg { transform: translateY(2px); }
+  .message-action-row button:hover svg { transform: rotate(-6deg); }
+}
+.media-download svg { transition: transform 160ms var(--bridge-ease-out); }
+.photo-dialog[open], .composer-reply, .jump-latest {
+  opacity: 1; transform: translateY(0) scale(1);
+  transition: opacity 200ms var(--bridge-ease-out), transform 200ms var(--bridge-ease-out);
+}
+@starting-style {
+  .photo-dialog[open] { opacity: 0; transform: scale(.96); }
+  .composer-reply { opacity: 0; transform: translateY(6px); }
+  .jump-latest { opacity: 0; transform: translateY(8px) scale(.97); }
+}
+html[data-input="keyboard"] :is(.photo-dialog, .composer-reply, .jump-latest, .media-download, .media-download svg, .message-action-row button, .message-action-row button svg, .reaction-chip, .emoji-choice) { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .photo-dialog[open], .composer-reply, .jump-latest, .media-download, .media-download svg, .message-action-row button, .message-action-row button svg, .reaction-chip, .emoji-choice, .emoji-choice:hover {
+    transition: none !important; transform: none !important;
   }
 }

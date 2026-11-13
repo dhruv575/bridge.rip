@@ -6,11 +6,10 @@ import { Button } from "@cosign/ui/Button";
 import { TextAreaField, TextField } from "@cosign/ui/Field";
 import { Avatar } from "@cosign/ui/Avatar";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
-import { Photos } from "./Media";
+import { MessageMedia } from "./Media";
 import { Icon } from "./Icons";
 import {
   RichText,
-  SharedFiles,
   LinkPreviews,
   editMentions,
   fileSize,
@@ -755,12 +754,7 @@ export function InboxView({
                                 m.body === "[Attachment in Signal Desktop]"
                               ) && <RichText message={m} onPerson={onPerson} />}
                             <LinkPreviews message={m} />
-                            {m.photos?.length ? (
-                              <Photos photos={m.photos} />
-                            ) : null}
-                            {m.files?.length ? (
-                              <SharedFiles files={m.files} />
-                            ) : null}
+                            <MessageMedia message={m} />
                             <MessageActions
                               message={m}
                               onReact={onReact}

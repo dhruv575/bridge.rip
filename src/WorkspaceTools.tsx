@@ -4,7 +4,8 @@ import { TextField, TextAreaField } from "@cosign/ui/Field";
 import { Avatar } from "@cosign/ui/Avatar";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { api, type Message, type Group } from "./api";
-import { RichText, SharedFiles, LinkPreviews } from "./RichMessage";
+import { RichText, LinkPreviews } from "./RichMessage";
+import { MessageMedia } from "./Media";
 import { QuotedMessage } from "./MessageActions";
 export type WorkspaceView =
   "chats" | "search" | "catch-up" | "people" | "saved" | "library" | "settings";
@@ -49,7 +50,7 @@ function Evidence({
         </header>
         <QuotedMessage message={m} onJump={onJump} />
         <RichText message={m} />
-        {m.files?.length ? <SharedFiles files={m.files} /> : null}
+        <MessageMedia message={m} />
         <footer>
           <Button
             variant="quietMuted"

@@ -211,6 +211,11 @@ export function MessageActions({
       <div
         className="message-action-row"
         role="group"
+        onPointerLeave={() => {
+          if (!open && !touchOpen && document.documentElement.dataset.input !== "keyboard" && root.current?.contains(document.activeElement)) {
+            (document.activeElement as HTMLElement)?.blur();
+          }
+        }}
         aria-label="Message actions"
       >
         {onReact && (
