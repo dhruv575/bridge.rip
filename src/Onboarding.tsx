@@ -23,6 +23,8 @@ export function Onboarding({
       : undefined,
   );
   const [phone, setPhone] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => { if(content.current) content.current.scrollTop=0; }, [f.step,f.done]);
   const [color, setColor] = useState(0),
     [symbol, setSymbol] = useState(0),
     [finish, setFinish] = useState(1),
@@ -99,7 +101,7 @@ export function Onboarding({
             <i key={n} data-active={n <= f.step} data-current={n === f.step} />
           ))}
         </div>
-        <div className="onboarding-content">
+        <div ref={content} className="onboarding-content">
           <h1>
             {f.done ? (
               "Make yourself at home."

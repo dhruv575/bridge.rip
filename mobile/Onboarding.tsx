@@ -149,6 +149,8 @@ export function Onboarding({
     [imageBusy, setImageBusy] = useState(false),
     [imageError, setImageError] = useState(""),
     [example, setExample] = useState(0);
+  const scroll = useRef<ScrollView>(null);
+  useEffect(() => { scroll.current?.scrollTo({y:0,animated:false}); }, [f.step,f.done]);
   const motion = useRef(new Animated.Value(1)).current,
     reduce = useRef(true);
   useEffect(() => {
@@ -254,6 +256,7 @@ export function Onboarding({
         </Tap>
       </View>
       <ScrollView
+        ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 24,

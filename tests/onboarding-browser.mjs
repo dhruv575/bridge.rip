@@ -71,5 +71,25 @@ try{
  await p.reload();
  await expect(p.getByRole('button',{name:'Try onboarding'})).toBeVisible();
  await expect(p.getByRole('heading',{name:'Make it yours.'})).toHaveCount(0);
+ for(const width of [320,393,430]){
+  const page=await browser.newPage({viewport:{width,height:852}});const requests=[];
+  page.on('request',r=>{if(r.url().includes('/api/'))requests.push(r.url());});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?preview=onboarding');
+  await page.getByRole('button',{name:'Connect Signal',exact:true}).click();
+  await page.getByRole('button',{name:'Simulate connection',exact:true}).click();
+  await page.getByLabel('Server name',{exact:true}).fill('Weekend people');
+  await page.getByRole('button',{name:'Lagoon',exact:true}).click();
+  await page.getByRole('button',{name:'Wave',exact:true}).click();
+  await page.screenshot({path:`.tools/onboarding-review/web-${width}-customize.png`});
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Horizontal overflow');
+  await page.getByRole('button',{name:'Choose chats',exact:true}).click();
+  await page.getByRole('checkbox',{name:'W Weekend plans'}).check();
+  await page.getByRole('button',{name:/Preview server/}).click();
+  await expect(page.getByText('This is your preview. Nothing was created.')).toBeVisible();
+  await page.getByRole('button',{name:'Finish preview'}).click();
+  await expect(page.getByRole('button',{name:'Connect Signal',exact:true})).toBeVisible();
+  if(requests.length)throw Error('Standalone preview made API requests');
+  await page.close();
+ }
  console.log('Web: first-server setup, handoff, failed discovery/save recovery, retained draft/selection, idempotent retry, isolated full mock flow, returning-account bypass.');
 }finally{await browser.close();server.close();}
