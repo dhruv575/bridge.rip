@@ -24,7 +24,9 @@ export function Onboarding({
   );
   const [phone, setPhone] = useState(false);
   const content = useRef<HTMLDivElement>(null);
-  useEffect(() => { if(content.current) content.current.scrollTop=0; }, [f.step,f.done]);
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [f.step, f.done]);
   const [color, setColor] = useState(0),
     [symbol, setSymbol] = useState(0),
     [finish, setFinish] = useState(1),
@@ -72,8 +74,8 @@ export function Onboarding({
       className="onboarding"
       style={
         {
-          "--accent": palettes[color][1],
-          "--tint": palettes[color][3],
+          "--accent": palettes[color][2],
+          "--tint": "#242427",
         } as React.CSSProperties
       }
     >
@@ -86,11 +88,7 @@ export function Onboarding({
           >
             ‹
           </button>
-          <span>
-            {f.preview
-              ? "Your playground · nothing is saved"
-              : "✓ Signal connected"}
-          </span>
+          <span>{f.preview ? "Preview" : "✓ Signal connected"}</span>
           {f.preview && <button onClick={onClose}>Close</button>}
         </header>
         <div
@@ -103,37 +101,20 @@ export function Onboarding({
         </div>
         <div ref={content} className="onboarding-content">
           <h1>
-            {f.done ? (
-              "Make yourself at home."
-            ) : f.step === 0 ? (
-              <>
-                Good conversations.
-                <br />A place of their own.
-              </>
-            ) : f.step === 1 ? (
-              <>
-                A little connection.
-                <br />A lot closer.
-              </>
-            ) : f.step === 2 ? (
-              "Make it yours."
-            ) : (
-              "Bring your people."
-            )}
-          </h1>
-          <p>
             {f.done
-              ? f.preview
-                ? "This is your preview. Nothing was created."
-                : "Your server is ready. Your people are already here."
+              ? "Your server is ready"
               : f.step === 0
-                ? "Your Signal chats, gathered into spaces you’ll love coming back to."
+                ? "Your chats, together"
                 : f.step === 1
-                  ? "Link Signal on your laptop, then bring your conversations back here."
+                  ? "Connect Signal"
                   : f.step === 2
-                    ? "Give your first server a name and a little personality."
-                    : "Choose the Signal chats that belong together. You can always change this."}
-          </p>
+                    ? "Create a server"
+                    : "Choose chats"}
+          </h1>
+          {f.done && f.preview && (
+            <p>This is your preview. Nothing was created.</p>
+          )}
+          {f.step === 0 && <p>Organize your Signal conversations.</p>}
           <div className="onboarding-stage">
             {f.step === 1 && !f.done ? (
               <div className="connection-scene">
@@ -153,14 +134,16 @@ export function Onboarding({
                   src={f.icon || serverArtwork[`${color}-${symbol}-${finish}`]}
                   alt="Your server icon"
                 />
-                <h2>
-                  {f.name.trim() ||
-                    (f.step === 0
-                      ? example
-                        ? "The studio"
-                        : "Weekend people"
-                      : "Your little corner")}
-                </h2>
+                {f.step !== 2 && (
+                  <h2>
+                    {f.name.trim() ||
+                      (f.step === 0
+                        ? example
+                          ? "The studio"
+                          : "Weekend people"
+                        : "Your little corner")}
+                  </h2>
+                )}
                 {(f.step === 0 || f.step === 3 || f.done) && (
                   <div className="mini-channels">
                     {(f.step === 0
@@ -189,7 +172,6 @@ export function Onboarding({
                     )}
                   </div>
                 )}
-                {f.step === 2 && <small>A space with your signature.</small>}
               </>
             )}
           </div>
@@ -218,6 +200,15 @@ export function Onboarding({
           )}
           {f.step === 2 && !f.done && (
             <div className="customization">
+              <label className="onboarding-icon-picker">
+                Upload your own icon
+                <input
+                  type="file"
+                  aria-label="Server icon"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => void chooseIcon(e.target.files?.[0])}
+                />
+              </label>
               <input
                 className="server-name"
                 aria-label="Server name"
@@ -288,15 +279,6 @@ export function Onboarding({
                   ))}
                 </div>
               </div>
-              <label className="onboarding-icon-picker">
-                Use your own photo
-                <input
-                  type="file"
-                  aria-label="Server icon"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => void chooseIcon(e.target.files?.[0])}
-                />
-              </label>
             </div>
           )}
           {!!iconError && <p role="alert">{iconError}</p>}
@@ -340,16 +322,6 @@ export function Onboarding({
                 </button>
               )}
             </>
-          )}
-          {f.done && (
-            <div className="welcome-note">
-              <h2>You made room.</h2>
-              <p>
-                For the plans, the little updates, and the people who make your
-                day. Welcome to {f.name}.
-              </p>
-              <span>With love, Bridge ↗</span>
-            </div>
           )}
           {!!f.error && <p role="alert">{f.error}</p>}
           {!f.preview && (

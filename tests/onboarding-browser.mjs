@@ -30,7 +30,7 @@ try{
    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
  });
  await p.goto('http://127.0.0.1:'+server.address().port);
- await expect(p.getByRole('heading',{name:'Make it yours.'})).toBeVisible();
+ await expect(p.getByRole('heading',{name:'Create a server'})).toBeVisible();
  await p.getByLabel('Server name',{exact:true}).fill('Friends');
  await p.getByRole('button',{name:'Lagoon',exact:true}).click();
  await p.getByRole('button',{name:'Wave',exact:true}).click();
@@ -53,7 +53,7 @@ try{
  await dialog.getByRole('button',{name:'Choose chats',exact:true}).click();
  await dialog.getByRole('checkbox',{name:'W Weekend plans'}).check();
  await dialog.getByRole('button',{name:/Preview server/}).click();
- await expect(dialog.getByRole('heading',{name:'Make yourself at home.'})).toBeVisible();
+ await expect(dialog.getByRole('heading',{name:'Your server is ready'})).toBeVisible();
  if(writes.length)throw Error('Mock created a real server');
  await dialog.getByRole('button',{name:'Finish preview'}).click();
  await expect(p.getByLabel('Server name',{exact:true})).toHaveValue('Friends');
@@ -63,14 +63,14 @@ try{
  await expect(p.getByRole('checkbox',{name:'W Weekend plans'})).toBeChecked();
  await p.screenshot({path:'.tools/onboarding-review/web-retry.png'});
  await p.getByRole('button',{name:/Create server/}).click();
- await expect(p.getByRole('heading',{name:'Make yourself at home.'})).toBeVisible();
+ await expect(p.getByRole('heading',{name:'Your server is ready'})).toBeVisible();
  if(writes[1].icon!==chosenIcon)throw Error('Customized icon was not saved');
  await p.screenshot({path:'.tools/onboarding-review/after-save.png'});
  await p.getByRole('button',{name:'Open server',exact:true}).click();
  if(writes.length!==2||writes[0].requestId!==writes[1].requestId)throw Error('Retry did not retain creation ID');
  await p.reload();
  await expect(p.getByRole('button',{name:'Try onboarding'})).toBeVisible();
- await expect(p.getByRole('heading',{name:'Make it yours.'})).toHaveCount(0);
+ await expect(p.getByRole('heading',{name:'Create a server'})).toHaveCount(0);
  for(const width of [320,393,430]){
   const page=await browser.newPage({viewport:{width,height:852}});const requests=[];
   page.on('request',r=>{if(r.url().includes('/api/'))requests.push(r.url());});
@@ -84,6 +84,13 @@ try{
   const action=await page.getByRole('button',{name:'Choose chats',exact:true}).boundingBox();
   if(!action||action.y+action.height>852)throw Error('Primary action fell below viewport');
   if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Horizontal overflow');
+  const preset=await page.getByAltText('Your server icon').getAttribute('src');
+  await page.getByLabel('Server icon',{exact:true}).setInputFiles({name:'my-icon.png',mimeType:'image/png',buffer:Buffer.from(preset.split(',')[1],'base64')});
+  await expect(page.getByRole('button',{name:'Wave',exact:true})).toHaveAttribute('aria-pressed','false');
+  const upload=await page.getByAltText('Your server icon').getAttribute('src');
+  await page.getByRole('button',{name:'Choose chats',exact:true}).click();
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.getByAltText('Your server icon')).toHaveAttribute('src',upload);
   await page.getByRole('button',{name:'Choose chats',exact:true}).click();
   await page.getByRole('checkbox',{name:'W Weekend plans'}).check();
   await page.getByRole('button',{name:/Preview server/}).click();
