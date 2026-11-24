@@ -41,7 +41,7 @@ Read-only EAS and App Store Connect checks on November 24:
 
 Build 13 EAS ID: `21589de1-9b9d-45e0-9628-d78496ee462f`; Apple build ID: `0a6d9695-50ab-49d6-b961-9644eafcc52f`. Minimum iOS version reported by Apple: 16.4.
 
-The active production channel points to the production branch. Latest iOS update group: `da8d8b37-1645-4e7e-9a24-2f0efc92a9e7`, runtime `0.1.2`, message "Restore original compact composer; retain Discord rows and highlights," published November 24 UTC from committed source `d576c04`. The update endpoint returned this exact update for the production iOS runtime. This is publication evidence, not proof that a particular phone downloaded it. See [release verification](releases/2026-11-24-discord-chat.md).
+The active production channel points to the production branch. Latest iOS update group: `803824d4-5935-41a8-af68-7d714febef2c`, runtime `0.1.2`, message "First-server onboarding, safe preview footer, and blue message links," published November 24 UTC from source `bd78641`. The production update endpoint returned exact update `01a20cf0-55fe-7efc-b4c7-673ea5de4ab2`. Railway deployment `1062bffa-73a1-4215-8d20-98bc7a43c155` is healthy, and Vercel deployment `dpl_9F1Ej24KpjsLx1eKkRbDo9gFvcpa` is aliased to bridge.rip. This establishes publication, not installation on a specific phone. See [release verification](releases/2026-11-24-onboarding.md).
 
 Earlier releases were uploaded from a dirty working tree. Their recorded commit `1ede3d83ac997e4b4f9df33c8f9bdf4165612ffa` does not reproduce the complete release. The repository baseline preserves the current source; it is not asserted to be byte-identical to those artifacts.
 
