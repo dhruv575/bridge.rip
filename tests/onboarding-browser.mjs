@@ -9,6 +9,7 @@ const browser=await chromium.launch();
 await mkdir('.tools/onboarding-review',{recursive:true});
 try{
  const p=await browser.newPage({viewport:{width:1024,height:850}});
+ p.on('pageerror',e=>console.log('PAGE ERROR',e.stack));
  let servers=[],writes=[],failSave=true,failLoad=true;
  const groups=[{id:'friends',name:'Weekend plans',kind:'group'},{id:'family',name:'Family',kind:'group'}];
  await p.route('**/api/**',async route=>{
@@ -25,11 +26,16 @@ try{
    }
    else if(path.startsWith('/api/history'))body={messages:[],next:null,cursor:'0',groups:{}};
    else if(path==='/api/members')body=[];
+   else if(path==='/api/messages/sync')body={reset:true,cursor:0,hasMore:false,messages:[],removed:[]};
    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
  });
  await p.goto('http://127.0.0.1:'+server.address().port);
- await expect(p.getByRole('heading',{name:'Create your first server'})).toBeVisible();
+ await expect(p.getByRole('heading',{name:'Make it yours.'})).toBeVisible();
  await p.getByLabel('Server name',{exact:true}).fill('Friends');
+ await p.getByRole('button',{name:'Lagoon',exact:true}).click();
+ await p.getByRole('button',{name:'Wave',exact:true}).click();
+ await p.waitForTimeout(100);
+ const chosenIcon=await p.getByAltText('Your server icon').getAttribute('src');
  await p.getByRole('button',{name:'Continue on iPhone',exact:true}).click();
  await expect(p.getByRole('heading',{name:'Scan with Bridge'})).toBeVisible();
  await p.getByRole('button',{name:'Continue on iPhone',exact:true}).click();
@@ -47,7 +53,7 @@ try{
  await dialog.getByRole('button',{name:'Choose chats',exact:true}).click();
  await dialog.getByRole('checkbox',{name:'W Weekend plans'}).check();
  await dialog.getByRole('button',{name:/Preview server/}).click();
- await expect(dialog.getByRole('heading',{name:'Mock only'})).toBeVisible();
+ await expect(dialog.getByRole('heading',{name:'Make yourself at home.'})).toBeVisible();
  if(writes.length)throw Error('Mock created a real server');
  await dialog.getByRole('button',{name:'Finish preview'}).click();
  await expect(p.getByLabel('Server name',{exact:true})).toHaveValue('Friends');
@@ -57,10 +63,13 @@ try{
  await expect(p.getByRole('checkbox',{name:'W Weekend plans'})).toBeChecked();
  await p.screenshot({path:'.tools/onboarding-review/web-retry.png'});
  await p.getByRole('button',{name:/Create server/}).click();
- await expect(p.getByRole('heading',{name:'What belongs in Friends?'})).toHaveCount(0);
+ await expect(p.getByRole('heading',{name:'Make yourself at home.'})).toBeVisible();
+ if(writes[1].icon!==chosenIcon)throw Error('Customized icon was not saved');
+ await p.screenshot({path:'.tools/onboarding-review/after-save.png'});
+ await p.getByRole('button',{name:'Open server',exact:true}).click();
  if(writes.length!==2||writes[0].requestId!==writes[1].requestId)throw Error('Retry did not retain creation ID');
  await p.reload();
  await expect(p.getByRole('button',{name:'Try onboarding'})).toBeVisible();
- await expect(p.getByRole('heading',{name:'Create your first server'})).toHaveCount(0);
+ await expect(p.getByRole('heading',{name:'Make it yours.'})).toHaveCount(0);
  console.log('Web: first-server setup, handoff, failed discovery/save recovery, retained draft/selection, idempotent retry, isolated full mock flow, returning-account bypass.');
 }finally{await browser.close();server.close();}

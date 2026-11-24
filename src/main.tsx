@@ -1,8 +1,12 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import {useState} from "react";
+import {Onboarding} from "./Onboarding";
 import "./style.css";
 import "./workspace.css";
-createRoot(document.getElementById("root")!).render(<App />);
+// A standalone review route never mounts App or its account/network hooks.
+function OnboardingPlayground(){const [run,restart]=useState(0);return <Onboarding key={run} onClose={()=>restart(n=>n+1)}/>;}
+createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).get("preview")==="onboarding"?<OnboardingPlayground/>:<App />);
 
 import "./tools.css";
 import "./chat-polish.css";

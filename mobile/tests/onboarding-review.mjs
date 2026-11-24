@@ -14,10 +14,13 @@ try {
   const p=await browser.newPage({viewport:{width,height:852},deviceScaleFactor:2,reducedMotion:'reduce'});
   const errors=[],api=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.url().includes('/api/'))api.push(r.url());});
   await p.goto(base+'/?view=onboarding');
-  await expect(p.getByText('Your Signal conversations, together.',{exact:true})).toBeVisible();
+  await expect(p.getByText('Good conversations.',{exact:false})).toBeVisible();
   await p.getByRole('button',{name:'Connect Signal',exact:true}).click();
   await p.getByRole('button',{name:'Simulate connection',exact:true}).click();
   await p.getByLabel('Server name',{exact:true}).fill('Weekend people');
+  await p.getByRole('button',{name:'Iris',exact:true}).click();
+  await p.getByRole('button',{name:'Spark',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Iris',exact:true})).toHaveAttribute('aria-selected','true');
   await p.screenshot({path:`.tools/chat-review/${width}-onboarding-name.png`});
   await p.getByRole('button',{name:'Choose chats',exact:true}).click();
   await p.getByRole('button',{name:'Weekend plans',exact:true}).click();
