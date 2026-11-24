@@ -81,6 +81,8 @@ try{
   await page.getByRole('button',{name:'Lagoon',exact:true}).click();
   await page.getByRole('button',{name:'Wave',exact:true}).click();
   await page.screenshot({path:`.tools/onboarding-review/web-${width}-customize.png`});
+  const action=await page.getByRole('button',{name:'Choose chats',exact:true}).boundingBox();
+  if(!action||action.y+action.height>852)throw Error('Primary action fell below viewport');
   if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Horizontal overflow');
   await page.getByRole('button',{name:'Choose chats',exact:true}).click();
   await page.getByRole('checkbox',{name:'W Weekend plans'}).check();

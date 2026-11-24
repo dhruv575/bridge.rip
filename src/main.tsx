@@ -5,7 +5,7 @@ import {Onboarding} from "./Onboarding";
 import "./style.css";
 import "./workspace.css";
 // A standalone review route never mounts App or its account/network hooks.
-function OnboardingPlayground(){const [run,restart]=useState(0);return <Onboarding key={run} onClose={()=>restart(n=>n+1)}/>;}
+function OnboardingPlayground(){const [run,restart]=useState(0);return <div style={{height:"100dvh",display:"flex",overflow:"hidden"}}><Onboarding key={run} onClose={()=>restart(n=>n+1)}/></div>;}
 createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).get("preview")==="onboarding"?<OnboardingPlayground/>:<App />);
 
 import "./tools.css";
