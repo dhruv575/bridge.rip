@@ -1,3 +1,4 @@
+import { ServerAssembly } from "./ServerAssembly";
 import { useEffect, useRef, useState } from "react";
 import { GroupPicture } from "./Media";
 import { useFirstServer } from "./useFirstServer";
@@ -79,7 +80,7 @@ export function Onboarding({
         } as React.CSSProperties
       }
     >
-      <section className="onboarding-panel">
+      <section className={`onboarding-panel${f.done ? " assembled" : ""}`}>
         <header>
           <button
             aria-label="Back"
@@ -115,66 +116,41 @@ export function Onboarding({
             <p>This is your preview. Nothing was created.</p>
           )}
           {f.step === 0 && <p>Organize your Signal conversations.</p>}
-          <div className="onboarding-stage">
-            {f.step === 1 && !f.done ? (
+          {f.step === 1 && !f.done ? (
+            <div className="onboarding-stage">
               <div className="connection-scene">
                 <div className="laptop">
-                  bridge.rip<strong>↗</strong>
+                  bridge.rip<strong>&#8599;</strong>
                   <small>Connect Signal</small>
                 </div>
                 <div className="phone">
-                  ✓<small>Bridge</small>
+                  &#10003;<small>Bridge</small>
                 </div>
               </div>
-            ) : (
-              <>
-                <img
-                  key={`${color}-${symbol}-${finish}-${custom}`}
-                  className={`server-art ${f.step === 2 ? "large" : ""}`}
-                  src={f.icon || serverArtwork[`${color}-${symbol}-${finish}`]}
-                  alt="Your server icon"
-                />
-                {f.step !== 2 && (
-                  <h2>
-                    {f.name.trim() ||
-                      (f.step === 0
-                        ? example
-                          ? "The studio"
-                          : "Weekend people"
-                        : "Your little corner")}
-                  </h2>
-                )}
-                {(f.step === 0 || f.step === 3 || f.done) && (
-                  <div className="mini-channels">
-                    {(f.step === 0
-                      ? example
-                        ? ["Design friends", "Things we’re making"]
-                        : ["Weekend plans", "The dinner club"]
-                      : f.rows
-                          .filter((g) => f.selected.includes(g.id))
-                          .map((g) => g.name)
-                    )
-                      .slice(0, 3)
-                      .map((name) => (
-                        <div className="mini-row" key={name}>
-                          <span>{name[0]}</span>
-                          <b>{name}</b>
-                          <em>↗</em>
-                        </div>
-                      ))}
-                    {f.step === 3 && !f.selected.length && (
-                      <small>Your chats will gather here</small>
-                    )}
-                    {f.selected.length > 3 && (
-                      <small>
-                        + {f.selected.length - 3} more conversations
-                      </small>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+            </div>
+          ) : (
+            <ServerAssembly
+              icon={f.icon || serverArtwork[`${color}-${symbol}-${finish}`]}
+              name={
+                f.name.trim() ||
+                (f.step === 0
+                  ? example
+                    ? "The studio"
+                    : "Weekend people"
+                  : "")
+              }
+              naming={f.step === 2}
+              expanded={f.done}
+              preview={f.preview}
+              chats={
+                f.step === 0
+                  ? f.rows.slice(example ? 2 : 0, example ? 4 : 2)
+                  : f.selected
+                      .map((id) => f.rows.find((g) => g.id === id))
+                      .filter((g): g is NonNullable<typeof g> => !!g)
+              }
+            />
+          )}
           {f.step === 0 && (
             <div className="example-switch">
               {["Weekend people", "The studio"].map((name, i) => (

@@ -95,6 +95,10 @@ try{
   await page.getByRole('checkbox',{name:'W Weekend plans'}).check();
   await page.getByRole('button',{name:/Preview server/}).click();
   await expect(page.getByText('This is your preview. Nothing was created.')).toBeVisible();
+  await page.getByRole('button',{name:'Preview channel Weekend plans',exact:true}).click();
+  await expect(page.getByText('Your conversation will live here.',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Back to preview channels',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Preview channel Weekend plans',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Finish preview'}).click();
   await expect(page.getByRole('button',{name:'Connect Signal',exact:true})).toBeVisible();
   if(requests.length)throw Error('Standalone preview made API requests');

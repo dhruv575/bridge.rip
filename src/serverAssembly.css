@@ -1,0 +1,303 @@
+.server-assembly {
+  position: relative;
+  display: flex;
+  height: 248px;
+  min-height: 248px;
+  border: 1px solid #2b2e33;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #101012;
+  text-align: left;
+  transition:
+    height 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.5s;
+  isolation: isolate;
+}
+.assembly-rail {
+  position: relative;
+  flex: 0 0 64px;
+  background: #17171a;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding-top: 12px;
+  gap: 12px;
+  border-right: 1px solid #29292f;
+  transition: opacity 0.35s;
+}
+.rail-home {
+  display: grid;
+  place-items: center;
+  border: 1px solid #38383f;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  color: #a3a3a3;
+}
+.assembly-rail > i {
+  height: 44px;
+  width: 44px;
+}
+.rail-add {
+  font-size: 24px;
+  color: #77777d;
+  margin-top: 4px;
+}
+.assembly-icon {
+  z-index: 2;
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  left: 10px;
+  top: 66px;
+  border-radius: 14px;
+  transition:
+    left 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.5s;
+  transform-origin: center;
+  box-shadow: 0 6px 12px #0003;
+}
+.assembly-guide {
+  width: calc(100% - 64px);
+  flex-shrink: 0;
+  min-width: 0;
+  background: #1a1a1e;
+  transition:
+    opacity 0.35s,
+    width 0.5s;
+}
+.assembly-title {
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #2b2e33;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.assembly-title > span {
+  color: #77777d;
+}
+.assembly-section {
+  font-size: 12px;
+  color: #a3a3a3;
+  padding: 19px 16px 8px;
+}
+.assembly-channels {
+  max-height: calc(100% - 90px);
+  overflow: auto;
+  padding: 0 8px 16px;
+}
+.onboarding .assembly-channel {
+  width: 100%;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 8px;
+  animation: channel-assemble 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.assembly-channel > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.assembly-channel .channel-mark {
+  font-size: 16px;
+  color: #77777d;
+}
+.onboarding .assembly-channel[aria-pressed="true"] {
+  background: #303034;
+}
+.assembly-channel i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.6;
+}
+.assembly-placeholders > div {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+  color: #3a3e44;
+}
+.assembly-placeholders i {
+  height: 7px;
+  border-radius: 4px;
+  background: #29292f;
+}
+.naming .assembly-icon {
+  left: calc(50% - 22px);
+  top: 82px;
+  transform: scale(2.65);
+  border-radius: 14px;
+}
+.naming .assembly-rail,
+.naming .assembly-guide {
+  opacity: 0.08;
+  pointer-events: none;
+}
+.assembly-name {
+  position: absolute;
+  bottom: 22px;
+  left: 16px;
+  right: 16px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: #a3a3a3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assembly-conversation {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  background: #101012;
+}
+.assembly-chat-title {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid #2b2e33;
+  font-size: 14px;
+}
+.assembly-chat-title > span:first-of-type {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.onboarding .assembly-chat-title button {
+  display: none;
+  font-size: 24px;
+  padding: 0;
+  width: 32px;
+}
+.assembly-chat-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  text-align: center;
+  gap: 12px;
+}
+.assembly-chat-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: #242427;
+  font-size: 22px;
+}
+.onboarding .assembly-chat-body p {
+  font-size: 12px;
+  max-width: 200px;
+  margin: 0;
+  color: #77777d;
+}
+.assembly-composer {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  margin: 12px;
+  border: 1px solid #303034;
+  border-radius: 24px;
+  color: #77777d;
+  font-size: 13px;
+}
+.assembly-composer span:nth-child(2) {
+  flex: 1;
+}
+.onboarding-panel.assembled {
+  width: min(100%, 1040px);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.assembled .onboarding-content {
+  display: flex;
+  flex-direction: column;
+}
+.assembled .server-assembly {
+  flex-shrink: 0;
+  min-height: 300px;
+}
+.assembled .assembly-guide {
+  width: 220px;
+}
+.assembled .assembly-conversation {
+  display: flex;
+}
+.assembled .onboarding-progress {
+  display: none;
+}
+.assembled h1 {
+  font-size: 18px;
+  margin: 12px 0;
+}
+.assembled .onboarding-content > p {
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.assembled footer {
+  align-self: center;
+  width: min(100%, 400px);
+}
+@keyframes channel-assemble {
+  from {
+    opacity: 0;
+    transform: translate(20px, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+@media (max-width: 600px) {
+  .assembled .assembly-guide {
+    width: calc(100% - 64px);
+  }
+  .assembled .assembly-conversation {
+    display: none;
+  }
+  .assembled .conversation-open .assembly-guide {
+    width: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  .assembled .conversation-open .assembly-conversation {
+    display: flex;
+  }
+  .onboarding .assembly-chat-title button {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-assembly,
+  .server-assembly *,
+  .onboarding-panel.assembled {
+    transition: none !important;
+    animation: none !important;
+  }
+}

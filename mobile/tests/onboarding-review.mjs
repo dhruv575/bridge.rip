@@ -22,7 +22,12 @@ try {
   await p.getByRole('button',{name:'Spark',exact:true}).click();
   await expect(p.getByRole('button',{name:'Iris',exact:true})).toHaveAttribute('aria-selected','true');
   await p.screenshot({path:`.tools/chat-review/${width}-onboarding-name.png`});
+  const icon=p.getByLabel('Your server icon',{exact:true});
+  const before=await icon.boundingBox();
   await p.getByRole('button',{name:'Choose chats',exact:true}).click();
+  await expect.poll(async()=> (await icon.boundingBox())?.width).toBeLessThan(50);
+  const docked=await icon.boundingBox();
+  if(!before||!docked||docked.width>=before.width||docked.x>=before.x)throw Error('Icon did not dock into rail');
   await p.getByRole('button',{name:'Weekend plans',exact:true}).click();
   await p.getByRole('button',{name:'The dinner club',exact:true}).click();
   await p.getByRole('button',{name:'Back',exact:true}).click();
@@ -33,6 +38,11 @@ try {
   await p.getByRole('button',{name:/Preview server . 2 chats/}).click();
   await expect(p.getByText('This is your preview. Nothing was created.',{exact:true})).toBeVisible();
   await p.screenshot({path:`.tools/chat-review/${width}-onboarding-done.png`});
+  await p.getByRole('button',{name:'Preview channel The dinner club',exact:true}).click();
+  await expect(p.getByText('Your conversation will live here.',{exact:true})).toBeVisible();
+  await p.screenshot({path:`.tools/chat-review/${width}-onboarding-conversation.png`});
+  await p.getByRole('button',{name:'Back to preview channels',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Preview channel Weekend plans',exact:true})).toBeVisible();
   await p.goto(base+'/?view=link-review');
   await expect(p.getByRole('link',{name:'https://example.com/story',exact:true})).toHaveCSS('color','rgb(116, 181, 255)');
   if(api.length)throw Error('Mock performed API requests: '+api.join(','));

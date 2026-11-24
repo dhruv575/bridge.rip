@@ -1,10 +1,9 @@
+import { ServerAssembly } from "./ServerAssembly";
 import { PrivateImage } from "./PrivateImage";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useEffect, useRef, useState } from "react";
 import {
-  Animated,
-  AccessibilityInfo,
   Image,
   Pressable,
   KeyboardAvoidingView,
@@ -37,48 +36,6 @@ function Copy({
     >
       {children}
     </Text>
-  );
-}
-function Arrival({ children, style }: React.ComponentProps<typeof View>) {
-  const progress = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduced) => {
-        if (!active || reduced) return;
-        progress.setValue(0);
-        Animated.spring(progress, {
-          toValue: 1,
-          damping: 20,
-          stiffness: 170,
-          useNativeDriver: true,
-        }).start();
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      progress.stopAnimation();
-    };
-  }, []);
-  return (
-    <Animated.View
-      style={[
-        style,
-        {
-          opacity: progress,
-          transform: [
-            {
-              translateY: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [14, 0],
-              }),
-            },
-          ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
   );
 }
 function Tap({
@@ -153,32 +110,9 @@ export function Onboarding({
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [f.step, f.done]);
-  const motion = useRef(new Animated.Value(1)).current,
-    reduce = useRef(true);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(
-      (v) => (reduce.current = v),
-    );
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      (v) => (reduce.current = v),
-    );
-    return () => sub.remove();
-  }, []);
   useEffect(() => {
     if (!custom) f.setIcon(serverArtwork[`${color}-${symbol}-${finish}`]);
   }, [color, symbol, finish, custom]);
-  useEffect(() => {
-    if (reduce.current) return;
-    motion.setValue(0.94);
-    Animated.spring(motion, {
-      toValue: 1,
-      damping: 17,
-      stiffness: 180,
-      useNativeDriver: true,
-    }).start();
-    return () => motion.stopAnimation();
-  }, [color, symbol, finish, f.step, f.done]);
   async function chooseIcon() {
     if (imageBusy) return;
     setImageBusy(true);
@@ -209,7 +143,6 @@ export function Onboarding({
   const tint = "#242427",
     accent = palettes[color][2],
     art = f.icon || serverArtwork[`${color}-${symbol}-${finish}`];
-  const chats = f.rows.filter((g) => f.selected.includes(g.id));
   const heading = f.done
     ? "Your server is ready"
     : f.step === 0
@@ -261,7 +194,7 @@ export function Onboarding({
         }}
       >
         <View
-          style={s.progress}
+          style={[s.progress, f.done && { display: "none" }]}
           accessibilityRole="progressbar"
           accessibilityLabel="Setup progress"
           accessibilityValue={{ min: 1, max: 4, now: f.step + 1 }}
@@ -278,132 +211,49 @@ export function Onboarding({
             />
           ))}
         </View>
-        <Copy accessibilityRole="header" style={s.heading}>
+        <Copy
+          accessibilityRole="header"
+          style={[
+            s.heading,
+            f.done && { fontSize: 18, lineHeight: 24, marginTop: 12 },
+          ]}
+        >
           {heading}
         </Copy>
         {!!caption && <Copy style={s.caption}>{caption}</Copy>}
-        <View style={[s.stage, { backgroundColor: "#1a1a1e" }]}>
-          {f.step === 1 && !f.done ? (
+        {f.step === 1 && !f.done ? (
+          <View style={s.stage}>
             <View style={{ alignItems: "center", paddingTop: 24 }}>
               <View style={s.laptop}>
                 <Copy style={{ fontSize: 12, color: muted }}>bridge.rip</Copy>
-                <View
-                  style={{
-                    margin: 14,
-                    width: 66,
-                    height: 66,
-                    borderRadius: 18,
-                    backgroundColor: accent,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Copy style={{ fontSize: 32, color: "white" }}>↗</Copy>
-                </View>
+                <Copy style={{ fontSize: 36, margin: 14 }}>&#8599;</Copy>
                 <Copy style={{ fontSize: 11 }}>Connect Signal</Copy>
               </View>
               <View style={s.laptopBase} />
               <View style={[s.phone, { borderColor: accent }]}>
-                <Copy style={{ fontSize: 22, color: accent }}>✓</Copy>
-                <Copy style={{ fontSize: 9 }}>Bridge</Copy>
+                <Copy style={{ fontSize: 22 }}>&#10003;</Copy>
               </View>
             </View>
-          ) : (
-            <>
-              <Animated.View
-                style={{
-                  alignItems: "center",
-                  transform: [{ scale: motion }],
-                  paddingTop: f.step === 0 ? 20 : 18,
-                }}
-              >
-                <Image
-                  accessibilityLabel="Your server icon"
-                  source={{ uri: art }}
-                  style={{
-                    width: f.step === 2 ? 142 : 100,
-                    height: f.step === 2 ? 142 : 100,
-                    borderRadius: f.step === 2 ? 38 : 28,
-                    transform: [{ rotate: f.step === 2 ? "0deg" : "0deg" }],
-                  }}
-                />
-                {f.step !== 2 && (
-                  <Copy
-                    numberOfLines={1}
-                    style={{
-                      fontFamily: "GeistSemibold",
-                      fontSize: 20,
-                      marginTop: 16,
-                      maxWidth: "90%",
-                    }}
-                  >
-                    {f.name.trim() ||
-                      (f.step === 0
-                        ? example
-                          ? "The studio"
-                          : "Weekend people"
-                        : "Your little corner")}
-                  </Copy>
-                )}
-              </Animated.View>
-              {(f.step === 0 || f.step === 3 || f.done) && (
-                <View style={s.miniChannels}>
-                  {(f.step === 0
-                    ? example
-                      ? ["Design friends", "Things we’re making"]
-                      : ["Weekend plans", "The dinner club"]
-                    : chats.map((g) => g.name)
-                  )
-                    .slice(0, 3)
-                    .map((name, i) => (
-                      <Arrival key={name} style={s.miniRow}>
-                        <View
-                          style={[
-                            s.miniDot,
-                            { backgroundColor: accent + "20" },
-                          ]}
-                        >
-                          <Copy style={{ color: accent, fontSize: 12 }}>
-                            {name[0]}
-                          </Copy>
-                        </View>
-                        <Copy
-                          numberOfLines={1}
-                          style={{ fontSize: 13, flex: 1 }}
-                        >
-                          {name}
-                        </Copy>
-                        <Copy style={{ color: accent }}>↗</Copy>
-                      </Arrival>
-                    ))}
-                  {f.step === 3 && !chats.length && (
-                    <Copy
-                      style={{
-                        textAlign: "center",
-                        fontSize: 13,
-                        color: muted,
-                        paddingVertical: 12,
-                      }}
-                    >
-                      Your chats will gather here
-                    </Copy>
-                  )}
-                  {chats.length > 3 && (
-                    <Copy
-                      style={{
-                        fontSize: 11,
-                        color: muted,
-                        textAlign: "center",
-                      }}
-                    >
-                      + {chats.length - 3} more conversations
-                    </Copy>
-                  )}
-                </View>
-              )}
-            </>
-          )}
-        </View>
+          </View>
+        ) : (
+          <ServerAssembly
+            icon={art}
+            name={
+              f.name.trim() ||
+              (f.step === 0 ? (example ? "The studio" : "Weekend people") : "")
+            }
+            naming={f.step === 2}
+            expanded={f.done}
+            preview={f.preview}
+            chats={
+              f.step === 0
+                ? f.rows.slice(example ? 2 : 0, example ? 4 : 2)
+                : f.selected
+                    .map((id) => f.rows.find((g) => g.id === id))
+                    .filter((g): g is NonNullable<typeof g> => !!g)
+            }
+          />
+        )}
         {f.step === 0 && !f.done && (
           <View style={s.centerRow}>
             {["Weekend people", "The studio"].map((label, i) => (
