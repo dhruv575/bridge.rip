@@ -11,7 +11,7 @@ import {Icon} from "./Ui";
 import {saveServerWithDeadline} from "./serverSave";
 import type {useServers} from "../src/useServers";
 
-export function Onboarding({model,onClose,token="",server=""}:{model?:ReturnType<typeof useServers>;onClose:()=>void;token?:string;server?:string}){
+export function Onboarding({model,onClose,token="",server="",keyboardManaged=false}:{model?:ReturnType<typeof useServers>;onClose:()=>void;token?:string;server?:string;keyboardManaged?:boolean}){
   const source:FirstServerSource|undefined=model?{load:()=>saveServerWithDeadline(()=>model.availableChannels()),save:value=>saveServerWithDeadline(()=>model.save(value)),requestId:()=>Crypto.randomUUID()}:undefined;
   const f=useFirstServer(source),scale=useRef(new Animated.Value(1)).current,assembly=useRef(new Animated.Value(0)).current;
   useEffect(()=>{if(!f.done)return;let live=true;void AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{if(!live)return;if(reduced){assembly.setValue(1);return;}scale.setValue(.92);Animated.parallel([Animated.spring(scale,{toValue:1,useNativeDriver:true,damping:18,stiffness:180}),Animated.timing(assembly,{toValue:1,duration:280,useNativeDriver:true})]).start();}).catch(()=>assembly.setValue(1));return()=>{live=false;scale.stopAnimation();assembly.stopAnimation();};},[f.done]);
@@ -25,7 +25,7 @@ export function Onboarding({model,onClose,token="",server=""}:{model?:ReturnType
     }catch(e){setImageError((e as Error).message);}finally{setImageBusy(false);}
   }
   const heading=f.done?f.name:f.step===0?"Your Signal conversations, together.":f.step===1?"Connect with your laptop":f.step===2?"Create your first server":`What belongs in ${f.name.trim()}?`;
-  return <KeyboardAvoidingView style={{flex:1,backgroundColor:colors.background}} behavior={Platform.OS==="ios"?"padding":undefined}>
+  return <KeyboardAvoidingView enabled={!keyboardManaged} style={{flex:1,backgroundColor:colors.background}} behavior={Platform.OS==="ios"?"padding":undefined}>
     <View style={{paddingHorizontal:20,paddingTop:12,flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}>
       <Button quiet small title="Back" disabled={f.busy||f.step===(f.preview?0:2)||f.done} onPress={()=>f.setStep(f.step-1)}/>
       <Body style={{color:colors.muted,fontSize:12}}>{f.preview?"Preview · nothing is saved":"Signal connected"}</Body>

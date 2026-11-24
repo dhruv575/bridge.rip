@@ -880,7 +880,7 @@ function Screen() {
         ) : !servers.loaded ? (
           <View style={{flex:1,padding:24,justifyContent:"center",gap:16}}><Body>{servers.error||"Opening your servers…"}</Body><Button secondary title="Retry" onPress={()=>void servers.refresh()}/></View>
         ) : (!servers.servers.length || firstSetup) ? (
-          <Onboarding key={me.id} model={{...servers,save:async(value,id)=>{setFirstSetup(true);try{return await servers.save(value,id);}catch(e){setFirstSetup(false);throw e;}}}} token={token} server={SERVER} onClose={finishFirstSetup}/>
+          <Onboarding keyboardManaged key={me.id} model={{...servers,save:async(value,id)=>{setFirstSetup(true);try{return await servers.save(value,id);}catch(e){setFirstSetup(false);throw e;}}}} token={token} server={SERVER} onClose={finishFirstSetup}/>
         ) : (
           <Drawer
             open={drawerOpen}
