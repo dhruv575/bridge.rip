@@ -2,7 +2,7 @@ import {chromium,expect} from '@playwright/test';
 import {mkdir,readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {resolve,extname,sep} from 'node:path';
-const root=resolve('mobile/preview-dist');
+const root=resolve('.tools/native-preview');
 const server=createServer(async(req,res)=>{try{const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));if(!file.startsWith(root+sep))throw Error();res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.ttf':'font/ttf'})[extname(file)]??'application/octet-stream');res.end(await readFile(file));}catch{res.statusCode=404;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -37,7 +37,7 @@ for(const incoming of [false,true]){
  await p.goto(base+'/?view=reaction-review'+(incoming?'&incoming=1':''));
  const bubble=await p.getByTestId('message-bubble-review').boundingBox();
  const badges=await p.getByTestId('reaction-badges-review').boundingBox();
- if(incoming ? Math.abs(badges.x+badges.width-(bubble.x+bubble.width-8))>2 : Math.abs(badges.x-(bubble.x+8))>2)throw Error('Incorrect reaction alignment');
+ if(badges.y < bubble.y+bubble.height || Math.abs(badges.x-(bubble.x+53))>2)throw Error('Reactions must sit below the message, aligned with its text');
  await p.getByRole('button',{name:/reactions. View people/}).first().click();
  await expect(p.getByTestId('reaction-strip')).toBeVisible();
  await p.getByRole('button',{name:'Show people who reacted'}).click();

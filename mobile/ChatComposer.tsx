@@ -1,6 +1,7 @@
+import { ReactionEmoji } from "./ReactionEmoji";
 import { GlassMenu, MenuItem } from "./GlassMenu";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { Body } from "../vendor/cosign-ui/src/native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
 import { GlassSurface } from "./GlassSurface";
@@ -41,6 +42,10 @@ export function ChatComposer({
   placeholder: string;
   direct: boolean;
 }) {
+  const {height: windowHeight} = useWindowDimensions();
+  const [expanded,setExpanded] = useState(false), [keyboardHeight,setKeyboardHeight] = useState(0), [emojiOpen,setEmojiOpen] = useState(false);
+  useEffect(()=>{const show=Keyboard.addListener("keyboardDidShow",e=>setKeyboardHeight(e.endCoordinates.height));const hide=Keyboard.addListener("keyboardDidHide",()=>setKeyboardHeight(0));return()=>{show.remove();hide.remove();};},[]);
+  const expandedHeight=Math.max(140,Math.min(460,windowHeight-keyboardHeight-240));
   const input = useRef<React.ComponentRef<typeof TextInput>>(null),
     [height, setHeight] = useState(44),
     [attachments, setAttachments] = useState(false);
@@ -79,17 +84,23 @@ export function ChatComposer({
     setAttachments(false);
     if (Platform.OS !== "ios") finishAttachment();
   };
+  function insertText(text:string) {
+    const start=Math.min(selection.start,value.length), end=Math.min(selection.end,value.length);
+    const prefix=text==="@" && start>0 && !/\s/.test(value[start-1]) ? " " : "";
+    onChange(value.slice(0,start)+prefix+text+value.slice(end));
+    const cursor=start+prefix.length+text.length;setSelection({start:cursor,end:cursor});input.current?.focus();
+  }
   const canSend = !!value.trim() || uploads.length > 0;
   return (
     <View
       style={{ paddingHorizontal: 10, paddingTop: 6, paddingBottom: 8, gap: 6 }}
     >
-      {open && <View style={{position:"absolute",bottom:"100%",left:62,right:10,zIndex:20,paddingBottom:8}}>
+      {open && <View style={{position:"absolute",bottom:"100%",left:10,right:10,zIndex:20,paddingBottom:8}}>
         <GlassSurface style={{borderRadius:20,overflow:"hidden"}}>
           <ScrollView keyboardShouldPersistTaps="always" style={{maxHeight:220}} contentContainerStyle={{padding:5}}>
             {loading ? <View style={{padding:16}}><ActivityIndicator accessibilityLabel="Loading people"/></View> : error ?
-              <Pressable onPress={()=>setRetry(n=>n+1)} style={{padding:16}}><Body>Couldn?t load people. Tap to retry</Body></Pressable> :
-              matches.length ? matches.map(m=><Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`Mention ${m.name}`} onPress={()=>choose(m)} style={({pressed})=>({minHeight:48,paddingHorizontal:12,borderRadius:12,flexDirection:"row",alignItems:"center",gap:10,backgroundColor:pressed?colors.surface:"transparent"})}>
+              <Pressable onPress={()=>setRetry(n=>n+1)} style={{padding:16}}><Body>Could not load people. Tap to retry</Body></Pressable> :
+              matches.length ? matches.map(m=><Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`Mention ${m.name}`} onPointerDown={e=>{if(Platform.OS==="web")e.preventDefault();}} onPress={()=>choose(m)} style={({pressed})=>({minHeight:48,paddingHorizontal:12,borderRadius:12,flexDirection:"row",alignItems:"center",gap:10,backgroundColor:pressed?colors.surface:"transparent"})}>
                 <View style={{width:30,height:30,borderRadius:15,backgroundColor:colors.surface,alignItems:"center",justifyContent:"center"}}><Body style={{fontSize:13}}>{m.name.slice(0,1)}</Body></View><Body numberOfLines={1} style={{flex:1,fontSize:15}}>{m.name}</Body>
               </Pressable>) : <Body style={{padding:15,color:colors.muted}}>No matching people</Body>}
           </ScrollView>
@@ -142,91 +153,38 @@ export function ChatComposer({
           ))}
         </View>
       )}
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-        <GlassSurface style={{ borderRadius: 24, marginBottom: 4 }}>
-          <ActionButton
-            label="Add attachment"
-            icon="plus"
-            disabled={busy}
-            onPress={() => setAttachments(true)}
-          />
-        </GlassSurface>
-        <GlassSurface style={{ flex: 1, borderRadius: 26, overflow: "hidden" }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-end",
-              padding: 4,
-              gap: 2,
-            }}
-          >
+      <GlassSurface style={{borderRadius:22,overflow:"hidden"}}>
+        <View testID="chat-composer" style={{padding:5}}>
+          <View style={{paddingRight:38}}>
             <TextInput
-              ref={input}
-              accessibilityLabel="Message"
-              editable={!busy}
-              multiline
-              maxLength={10000}
-              value={value}
-              selection={selection}
-              onFocus={()=>setFocused(true)}
-              onBlur={()=>setFocused(false)}
+              ref={input} accessibilityLabel="Message" editable={!busy} multiline maxLength={10000}
+              value={value} selection={selection}
+              onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
               onSelectionChange={e=>setSelection(e.nativeEvent.selection)}
               onChangeText={text=>{const pos=Math.max(0,selection.end+text.length-value.length);setSelection({start:pos,end:pos});onChange(text);}}
-              placeholder={placeholder}
-              placeholderTextColor={colors.muted}
-              keyboardAppearance="dark"
-              scrollEnabled={height >= 140}
-              onContentSizeChange={(e) =>
-                setHeight(
-                  Math.max(44, Math.min(140, e.nativeEvent.contentSize.height)),
-                )
-              }
-              style={{
-                flex: 1,
-                height: value ? height : 44,
-                paddingTop: 11,
-                paddingBottom: 11,
-                paddingLeft: 12,
-                paddingRight: 10,
-                textAlignVertical: "top",
-                includeFontPadding: false,
-                fontFamily: "Geist",
-                fontSize: 16,
-                lineHeight: 22,
-                color: colors.foreground,
-              }}
+              placeholder={placeholder} placeholderTextColor={colors.muted} keyboardAppearance="dark"
+              scrollEnabled={expanded || height >= 140}
+              onContentSizeChange={e=>setHeight(Math.max(44,Math.min(140,e.nativeEvent.contentSize.height)))}
+              style={{height:expanded?expandedHeight:value?height:44,paddingTop:12,paddingBottom:10,paddingLeft:12,paddingRight:0,textAlignVertical:"top",includeFontPadding:false,fontFamily:"Geist",fontSize:16,lineHeight:22,color:colors.foreground}}
             />
-            {canSend || busy ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Send message"
-                accessibilityState={{ disabled: busy, busy }}
-                disabled={busy}
-                onPress={() => {
-                  selectionFeedback();
-                  onSend();
-                }}
-                style={({ pressed }) => ({
-                  width: 38,
-                  height: 38,
-                  margin: 3,
-                  borderRadius: 19,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: colors.foreground,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                })}
-              >
-                {busy ? (
-                  <ActivityIndicator color={colors.background} />
-                ) : (
-                  <Icon name="send" color={colors.background} />
-                )}
-              </Pressable>
-            ) : null}
           </View>
-        </GlassSurface>
-      </View>
+          <View style={{position:"absolute",right:3,top:3}}><ActionButton label={expanded?"Collapse composer":"Expand composer"} icon={expanded?"collapse":"expand"} onPress={()=>{setExpanded(v=>!v);input.current?.focus();}}/></View>
+          <View style={{flexDirection:"row",alignItems:"center",gap:0,paddingHorizontal:1}}>
+            <ActionButton label="Add attachment" icon="plus" disabled={busy} onPress={()=>setAttachments(true)}/>
+            <ActionButton label="Insert emoji" icon="smile" disabled={busy} onPress={()=>setEmojiOpen(v=>!v)}/>
+            {!direct && <ActionButton label="Mention someone" icon="mention" disabled={busy} onPress={()=>insertText("@")} />}
+            <View style={{flex:1}}/>
+            <Pressable accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{disabled:busy||!canSend,busy}} disabled={busy||!canSend}
+              onPress={()=>{selectionFeedback();onSend();}}
+              style={({pressed})=>({width:38,height:38,margin:3,borderRadius:12,alignItems:"center",justifyContent:"center",backgroundColor:canSend?"#168568":"transparent",opacity:(busy||!canSend)?0.4:1,transform:[{scale:pressed?0.96:1}]})}>
+              {busy?<ActivityIndicator color={colors.foreground}/>:<Icon name="sendPlane" color={canSend?"#ffffff":colors.muted}/>}
+            </Pressable>
+          </View>
+          {emojiOpen && <View accessibilityLabel="Quick emoji" style={{flexDirection:"row",flexWrap:"wrap",padding:6,borderTopWidth:1,borderTopColor:colors.line}}>
+            {["\u{1f600}","\u{1f602}","\u2764\ufe0f","\u{1f44d}","\u{1f64c}","\u{1f525}","\u{1f389}","\u2705","\u{1f440}","\u{1f64f}","\u{1f4af}","\u2728"].map(emoji=><Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`Insert ${emoji}`} disabled={busy} onPress={()=>{insertText(emoji);setEmojiOpen(false);}} style={{width:"16.666%",height:44,alignItems:"center",justifyContent:"center"}}><ReactionEmoji value={emoji} size={25}/></Pressable>)}
+          </View>}
+        </View>
+      </GlassSurface>
       <GlassMenu
         visible={attachments}
         onClose={() => setAttachments(false)}

@@ -1,3 +1,4 @@
+import { messageAttention } from "./messagePresentation";
 import {PrivateCollection} from "./PrivateCollection";
 import {ChatBackGesture} from "./ChatBackGesture";
 import {BridgeSplash} from "./BridgeSplash";
@@ -89,6 +90,7 @@ const TOKEN_STORE = {
 type Group = import("../src/api").Group;
 type Message = SharedMessage;
 type Me = {
+  selfIds?: string[];
   id: string;
   vaultKey: string;
   vaultLocked: boolean;
@@ -223,6 +225,7 @@ function Screen() {
   const lastTail=useRef<string|undefined>(undefined);
   const jumpAttempts=useRef(0),jumpTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const jumpIndex=useRef<number|null>(null);
+  const outgoingIds=useMemo(()=>new Set(messages.filter(m=>m.outgoing).map(m=>m.id)),[messages]);
   const newestFirst=useMemo(()=>[...messages].reverse(),[messages]);
   const searchOrigin=useRef(false);
   function openSearch(scope?:string){if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
@@ -1164,6 +1167,7 @@ function Screen() {
                   renderItem={({ item: m, index }) => (
                     <MessageBubble
                       message={m}
+                      attention={messageAttention(m, me?.selfIds ?? [], outgoingIds)}
                       previous={newestFirst[index + 1]}
                       next={newestFirst[index - 1]}
                       direct={group?.kind === "direct"}
@@ -1205,7 +1209,7 @@ function Screen() {
                   value={drafts[group.id] ?? ""}
                   busy={busy}
                   direct={group?.kind === "direct"}
-                  placeholder="Message"
+                  placeholder={`Message ${group.name}`}
                   reply={replies[group.id]}
                   uploads={uploads[group.id] ?? []}
                   onCancelReply={() =>
@@ -1500,7 +1504,7 @@ const s = StyleSheet.create({
     gap: 10,
   },
   roomTitle: { fontFamily: "GeistSemibold", fontSize: 18, flex: 1 },
-  messages: { paddingHorizontal: 12, paddingVertical: 12, gap: 0 },
+  messages: { paddingHorizontal: 0, paddingVertical: 12, gap: 0 },
   message: {
     maxWidth: "86%",
     paddingVertical: 8,

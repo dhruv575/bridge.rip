@@ -1,3 +1,4 @@
+import { ownSignalIds } from "./self-identity.ts";
 import {catalogRoutes} from "./catalog.ts";
 import {collectionRoutes} from "./collection.ts";
 import {ReadSync,ingestReadSync} from "./read-sync.ts";
@@ -48,6 +49,7 @@ export async function createApp(options: {
 }) {
   if (options.allowLegacyStorageForTests && process.env.NODE_ENV === "production") throw Error("Plaintext test mode is forbidden in production");
   const store = new Store(options.dir, options.allowLegacyStorageForTests);
+  const selfIdentities = new Map<string, { account: string; ids: string[] }>();
   let closing = false;
   const mediaTasks = new Map<string, Promise<void>>();
   const receive = (user: string, event: any) => {
@@ -147,6 +149,7 @@ export async function createApp(options: {
     const joined = groups.filter(
       (g) => g.isMember && !g.isBlocked && !g.isTerminated,
     );
+    selfIdentities.set(user.id, { account: user.account, ids: ownSignalIds(user.account, joined) });
     const selected=new Set(store.db.prepare("SELECT group_id FROM selected_groups WHERE user_id=? ORDER BY group_id").all(user.id).map(r=>String(r.group_id)));
     const membershipSignature=JSON.stringify([user.account,[...selected],joined]);
     // Still query Signal on every authorization check. Only skip identical
@@ -301,6 +304,7 @@ export async function createApp(options: {
   >();
   app.get("/api/me", async (req) => ({
     id: req.user.id,
+    selfIds: req.user.account ? (selfIdentities.get(req.user.id)?.account === req.user.account ? selfIdentities.get(req.user.id)!.ids : [req.user.account]) : [],
     vaultKey: store.vault.key(req.user.id) ?? null,
     name: "Signal",
     linked: !!req.user.account,

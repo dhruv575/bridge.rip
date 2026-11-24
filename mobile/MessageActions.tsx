@@ -86,9 +86,9 @@ export function NativeMessageActions({
           gap: 4,
         }}
       >
-        {m.reactions?.flatMap(r=>Array.from({length:Math.min(r.count,3)},(_,copy)=>({...r,copy}))).slice(0,5).map((r,i) => (
-          <Pressable key={r.emoji+r.copy} accessibilityRole="button" accessibilityLabel={`${r.emoji}, ${r.count} reactions. View people`} disabled={busy} onPress={()=>{reactionOpenFeedback();setSelected(r.emoji);setOpen(true);}} style={{width:32,height:32,borderRadius:16,marginLeft:i?-8:0,backgroundColor:r.mine&&r.copy===0?"#1689f8":"#303034",borderWidth:2,borderColor:"#101012",alignItems:"center",justifyContent:"center",zIndex:5-i}}>
-            <ReactionEmoji value={r.emoji} size={20}/>
+        {m.reactions?.map(r => (
+          <Pressable key={r.emoji} accessibilityRole="button" accessibilityLabel={`${r.emoji}, ${r.count} reactions. View people`} disabled={busy} onPress={()=>{reactionOpenFeedback();setSelected(r.emoji);setOpen(true);}} style={{minWidth:48,minHeight:30,paddingHorizontal:8,paddingVertical:3,borderRadius:9,backgroundColor:r.mine?"#5865f233":"#28282e",borderWidth:1,borderColor:r.mine?"#8891fa":"#ffffff0a",flexDirection:"row",gap:5,alignItems:"center",justifyContent:"center"}}>
+            <ReactionEmoji value={r.emoji} size={18}/><Body style={{fontSize:12,color:r.mine?"#c5c9ff":colors.mutedStrong,fontFamily:"GeistMedium"}}>{r.count}</Body>
           </Pressable>
         ))}
       </View>

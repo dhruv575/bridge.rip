@@ -3,6 +3,20 @@ import assert from "node:assert/strict";
 import { fetchWithDeadline } from "../request";
 import { loadSessionSnapshot } from "../sessionBootstrap";
 
+test("first snapshot resolves own UUID after the group refresh", async()=>{
+  const calls:string[]=[];
+  const result=await loadSessionSnapshot(async path=>{calls.push(path);return path==="/groups"?[]:{linked:true,vaultLocked:false,selfIds:calls.length===1?["number"]:["number","uuid"]};});
+  assert.deepEqual(calls,["/me","/groups","/me"]);
+  assert.deepEqual(result.me.selfIds,["number","uuid"]);
+});
+
+test("optional identity refresh failure retains successfully loaded chats", async()=>{
+  let calls=0;
+  const result=await loadSessionSnapshot(async path=>{calls++;if(calls===3)throw Error("offline");return path==="/groups"?[{id:"chat"}]:{linked:true,vaultLocked:false,selfIds:["number"]};});
+  assert.deepEqual(result.groups,[{id:"chat"}]);
+  assert.deepEqual(result.me.selfIds,["number"]);
+});
+
 test("first linked snapshot waits for conversations before becoming ready", async () => {
   let release!: (groups: unknown[]) => void;
   const groups = new Promise<unknown[]>((r) => (release = r));
