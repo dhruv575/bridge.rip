@@ -32,7 +32,8 @@ export function Onboarding({
     [symbol, setSymbol] = useState(0),
     [finish, setFinish] = useState(1),
     [custom, setCustom] = useState(false),
-    [example, setExample] = useState(0);
+    [example, setExample] = useState(0),
+    [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
     if (!custom) f.setIcon(serverArtwork[`${color}-${symbol}-${finish}`]);
   }, [color, symbol, finish, custom]);
@@ -132,7 +133,7 @@ export function Onboarding({
             <ServerAssembly
               icon={f.icon || serverArtwork[`${color}-${symbol}-${finish}`]}
               name={
-                f.name.trim() ||
+                f.name ||
                 (f.step === 0
                   ? example
                     ? "The studio"
@@ -140,6 +141,9 @@ export function Onboarding({
                   : "")
               }
               naming={f.step === 2}
+              onNameChange={f.setName}
+              onIconPress={() => setPickerOpen((v) => !v)}
+              pickerOpen={pickerOpen}
               expanded={f.done}
               preview={f.preview}
               chats={
@@ -174,88 +178,58 @@ export function Onboarding({
               <li>Choose Continue on iPhone, then scan with Bridge.</li>
             </ol>
           )}
-          {f.step === 2 && !f.done && (
-            <div className="customization">
-              <label className="onboarding-icon-picker">
-                Upload your own icon
-                <input
-                  type="file"
-                  aria-label="Server icon"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => void chooseIcon(e.target.files?.[0])}
-                />
-              </label>
-              <input
-                className="server-name"
-                aria-label="Server name"
-                maxLength={80}
-                placeholder="Name your space"
-                value={f.name}
-                onChange={(e) => f.setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && f.name.trim()) f.setStep(3);
-                }}
-              />
-              <div className="art-control">
-                <span>Color</span>
-                <div>
-                  {palettes.map((p, i) => (
+          {f.step === 2 && !f.done && pickerOpen && (
+            <section className="icon-tray" aria-label="Choose a server icon">
+              <div className="icon-tray-top">
+                <label className="onboarding-icon-picker">
+                  Upload your own icon
+                  <input
+                    type="file"
+                    aria-label="Server icon"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => void chooseIcon(e.target.files?.[0])}
+                  />
+                </label>
+                <button
+                  aria-label="Close icon picker"
+                  onClick={() => setPickerOpen(false)}
+                >
+                  Done
+                </button>
+              </div>
+              <div className="icon-gallery">
+                {symbols.flatMap((label, j) =>
+                  palettes.map((p, i) => (
                     <button
-                      key={p[0]}
-                      aria-label={p[0]}
-                      aria-pressed={color === i && !custom}
-                      className="color-choice"
+                      key={`${i}-${j}`}
+                      aria-label={`${p[0]} ${label}`}
+                      aria-pressed={!custom && color === i && symbol === j}
                       onClick={() => {
                         setCustom(false);
                         setColor(i);
+                        setSymbol(j);
                       }}
                     >
-                      <i style={{ background: p[1] }} />
+                      <img src={serverArtwork[`${i}-${j}-${finish}`]} alt="" />
                     </button>
-                  ))}
-                </div>
+                  )),
+                )}
               </div>
-              <div className="art-control">
-                <span>Symbol</span>
-                <div>
-                  {symbols.map((label, i) => (
-                    <button
-                      key={label}
-                      aria-label={label}
-                      aria-pressed={symbol === i && !custom}
-                      onClick={() => {
-                        setCustom(false);
-                        setSymbol(i);
-                      }}
-                    >
-                      <img
-                        src={serverArtwork[`${color}-${i}-0`]}
-                        alt=""
-                        width="36"
-                        height="36"
-                      />
-                    </button>
-                  ))}
-                </div>
+              <div className="icon-finishes">
+                {["Smooth", "Sculpted"].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={!custom && finish === i}
+                    onClick={() => {
+                      setCustom(false);
+                      setFinish(i);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-              <div className="art-control">
-                <span>Finish</span>
-                <div>
-                  {["Smooth", "Sculpted"].map((label, i) => (
-                    <button
-                      key={label}
-                      aria-pressed={finish === i && !custom}
-                      onClick={() => {
-                        setCustom(false);
-                        setFinish(i);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            </section>
           )}
           {!!iconError && <p role="alert">{iconError}</p>}
           {f.step === 3 && !f.done && (

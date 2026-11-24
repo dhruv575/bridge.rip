@@ -8,6 +8,9 @@ export function ServerAssembly({
   naming,
   expanded,
   preview,
+  onNameChange,
+  onIconPress,
+  pickerOpen,
 }: {
   icon: string;
   name: string;
@@ -15,13 +18,19 @@ export function ServerAssembly({
   naming: boolean;
   expanded: boolean;
   preview: boolean;
+  onNameChange?: (name: string) => void;
+  onIconPress?: () => void;
+  pickerOpen?: boolean;
 }) {
   const [active, setActive] = useState(""),
     [opened, setOpened] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
-  const [narrow,setNarrow]=useState(window.innerWidth<=600);
+  const [narrow, setNarrow] = useState(window.innerWidth <= 600);
   useEffect(() => {
-    const resize = () => {setViewportHeight(window.innerHeight);setNarrow(window.innerWidth<=600);};
+    const resize = () => {
+      setViewportHeight(window.innerHeight);
+      setNarrow(window.innerWidth <= 600);
+    };
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
@@ -44,8 +53,45 @@ export function ServerAssembly({
         <i />
         <span className="rail-add">+</span>
       </aside>
-      <img className="assembly-icon" src={icon} alt="Your server icon" />
-      <section className="assembly-guide" aria-hidden={naming||(opened&&narrow)} inert={naming||(opened&&narrow)}>
+      <div className="assembly-icon">
+        <img src={icon} alt="Your server icon" />
+        {naming && (
+          <button
+            className="assembly-edit-icon"
+            aria-label="Edit server icon"
+            aria-expanded={pickerOpen}
+            onClick={onIconPress}
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+        )}
+      </div>
+      {naming && (
+        <div className="assembly-edit-title">
+          <input
+            aria-label="Server name"
+            placeholder="Name your server"
+            value={name}
+            onChange={(e) => onNameChange?.(e.target.value)}
+            maxLength={80}
+          />
+          <span aria-hidden="true">&#9998;</span>
+        </div>
+      )}
+      {naming && (
+        <button
+          className="assembly-edit-hint"
+          onClick={onIconPress}
+          aria-expanded={pickerOpen}
+        >
+          Change icon
+        </button>
+      )}
+      <section
+        className="assembly-guide"
+        aria-hidden={naming || (opened && narrow)}
+        inert={naming || (opened && narrow)}
+      >
         <div className="assembly-title">
           {name || "Your server"}
           <span>⌄</span>
@@ -98,9 +144,7 @@ export function ServerAssembly({
           <span>⌕</span>
         </div>
         <div className="assembly-chat-body">
-          <div className="assembly-chat-avatar">
-            {selected?.name[0] || "↗"}
-          </div>
+          <div className="assembly-chat-avatar">{selected?.name[0] || "↗"}</div>
           <strong>{selected?.name || name}</strong>
           <p>
             {preview

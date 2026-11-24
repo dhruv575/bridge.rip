@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -98,6 +99,9 @@ export function ServerAssembly({
   naming,
   expanded,
   preview,
+  onNameChange,
+  onIconPress,
+  pickerOpen,
 }: {
   icon: string;
   name: string;
@@ -105,6 +109,9 @@ export function ServerAssembly({
   naming: boolean;
   expanded: boolean;
   preview: boolean;
+  onNameChange?: (name: string) => void;
+  onIconPress?: () => void;
+  pickerOpen?: boolean;
 }) {
   const [width, setWidth] = useState(320),
     [active, setActive] = useState(""),
@@ -171,10 +178,10 @@ export function ServerAssembly({
   }, [opened, reduced]);
   const previous = useRef<string[]>([]);
   useEffect(() => {
-    const added=chats.find(g=>!previous.current.includes(g.id));
-    if(added)setActive(added.id);
+    const added = chats.find((g) => !previous.current.includes(g.id));
+    if (added) setActive(added.id);
     else if (!chats.some((g) => g.id === active)) setActive(chats[0]?.id || "");
-    previous.current=chats.map(g=>g.id);
+    previous.current = chats.map((g) => g.id);
   }, [chats, active]);
   const current = chats.find((g) => g.id === active),
     guideWidth = Math.max(0, width - 64);
@@ -191,7 +198,7 @@ export function ServerAssembly({
           {
             opacity: travel.interpolate({
               inputRange: [0, 1],
-              outputRange: [0.08, 1],
+              outputRange: [0, 1],
             }),
           },
         ]}
@@ -203,7 +210,7 @@ export function ServerAssembly({
         <Label style={{ fontSize: 24, color: muted }}>+</Label>
       </Animated.View>
       <Animated.View
-        pointerEvents="none"
+        pointerEvents={naming ? "auto" : "none"}
         style={[
           s.icon,
           {
@@ -217,25 +224,111 @@ export function ServerAssembly({
               {
                 translateY: travel.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [16, 0],
+                  outputRange: [52, 0],
                 }),
               },
               {
                 scale: travel.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [2.65, 1],
+                  outputRange: [2.1, 1],
                 }),
               },
             ],
           },
         ]}
       >
-        <Image
-          accessibilityLabel="Your server icon"
-          source={{ uri: icon }}
-          style={{ width: 44, height: 44, borderRadius: 14 }}
-        />
+        <Pressable
+          accessibilityRole={naming ? "button" : undefined}
+          accessibilityLabel={naming ? "Edit server icon" : undefined}
+          accessibilityState={{ expanded: pickerOpen }}
+          onPress={naming ? onIconPress : undefined}
+          disabled={!naming}
+        >
+          <Image
+            accessibilityLabel="Your server icon"
+            source={{ uri: icon }}
+            style={{ width: 44, height: 44, borderRadius: 14 }}
+          />
+          {naming && (
+            <View
+              style={{
+                position: "absolute",
+                right: -3,
+                bottom: -3,
+                width: 15,
+                height: 15,
+                borderRadius: 8,
+                backgroundColor: ink,
+                borderWidth: 2,
+                borderColor: "#101012",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Label style={{ color: "#101012", fontSize: 10, lineHeight: 11 }}>
+                +
+              </Label>
+            </View>
+          )}
+        </Pressable>
       </Animated.View>
+      {naming && (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 3,
+            height: 62,
+            borderBottomWidth: 1,
+            borderColor: "#2b2e33",
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 20,
+            gap: 10,
+            backgroundColor: "#1a1a1e",
+          }}
+        >
+          <TextInput
+            accessibilityLabel="Server name"
+            placeholder="Name your server"
+            placeholderTextColor="#77777d"
+            value={name}
+            onChangeText={onNameChange}
+            maxLength={80}
+            returnKeyType="done"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: 60,
+              fontFamily: "GeistSemibold",
+              fontSize: 18,
+              color: ink,
+            }}
+          />
+          <Label style={{ color: muted }}>{"\u270e"}</Label>
+        </View>
+      )}
+      {naming && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change icon"
+          onPress={onIconPress}
+          style={{
+            position: "absolute",
+            bottom: 5,
+            left: 0,
+            right: 0,
+            height: 44,
+            zIndex: 3,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Label style={{ fontSize: 12, color: muted }}>Change icon</Label>
+        </Pressable>
+      )}
       <View
         style={{
           position: "absolute",
@@ -258,7 +351,7 @@ export function ServerAssembly({
               width: guideWidth,
               opacity: travel.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0.08, 1],
+                outputRange: [0, 1],
               }),
               transform: [
                 {

@@ -18,10 +18,14 @@ try {
   await p.getByRole('button',{name:'Connect Signal',exact:true}).click();
   await p.getByRole('button',{name:'Simulate connection',exact:true}).click();
   await p.getByLabel('Server name',{exact:true}).fill('Weekend people');
-  await p.getByRole('button',{name:'Iris',exact:true}).click();
-  await p.getByRole('button',{name:'Spark',exact:true}).click();
-  await expect(p.getByRole('button',{name:'Iris',exact:true})).toHaveAttribute('aria-selected','true');
+  await p.getByRole('button',{name:'Edit server icon',exact:true}).click();
+  await p.getByRole('button',{name:'Iris Spark',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Iris Spark',exact:true})).toHaveAttribute('aria-selected','true');
   await p.screenshot({path:`.tools/chat-review/${width}-onboarding-name.png`});
+  await p.getByRole('button',{name:'Close icon picker',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Iris Spark',exact:true})).toHaveCount(0);
+  await p.getByRole('button',{name:'Edit server icon',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Iris Spark',exact:true})).toHaveAttribute('aria-selected','true');
   const icon=p.getByLabel('Your server icon',{exact:true});
   const before=await icon.boundingBox();
   await p.getByRole('button',{name:'Choose chats',exact:true}).click();

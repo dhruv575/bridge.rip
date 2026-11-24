@@ -105,7 +105,8 @@ export function Onboarding({
     [custom, setCustom] = useState(false),
     [imageBusy, setImageBusy] = useState(false),
     [imageError, setImageError] = useState(""),
-    [example, setExample] = useState(0);
+    [example, setExample] = useState(0),
+    [pickerOpen, setPickerOpen] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
@@ -239,10 +240,13 @@ export function Onboarding({
           <ServerAssembly
             icon={art}
             name={
-              f.name.trim() ||
+              f.name ||
               (f.step === 0 ? (example ? "The studio" : "Weekend people") : "")
             }
             naming={f.step === 2}
+            onNameChange={f.setName}
+            onIconPress={() => setPickerOpen((v) => !v)}
+            pickerOpen={pickerOpen}
             expanded={f.done}
             preview={f.preview}
             chats={
@@ -295,126 +299,119 @@ export function Onboarding({
             ))}
           </View>
         )}
-        {f.step === 2 && !f.done && (
-          <View style={{ gap: 17, marginTop: 20 }}>
-            <Tap
-              title={imageBusy ? "Preparing photo…" : "Upload your own icon"}
-              disabled={imageBusy}
-              onPress={() => void chooseIcon()}
-              style={{
-                alignSelf: "stretch",
-                borderWidth: 1,
-                borderColor: "#3a3e44",
-                borderRadius: 14,
-                alignItems: "center",
-                minHeight: 48,
-              }}
+        {f.step === 2 && !f.done && pickerOpen && (
+          <View
+            accessibilityLabel="Choose a server icon"
+            style={{
+              marginTop: 12,
+              padding: 12,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: "#303034",
+              backgroundColor: "#1a1a1e",
+              gap: 12,
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
-              <Copy
+              <Tap
+                title={
+                  imageBusy ? "Preparing photo..." : "Upload your own icon"
+                }
+                disabled={imageBusy}
+                onPress={() => void chooseIcon()}
                 style={{
-                  fontSize: 12,
-                  color: ink,
+                  flex: 1,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  backgroundColor: "#29292f",
                 }}
               >
-                Upload your own icon
-              </Copy>
-            </Tap>
-            <TextInput
-              accessibilityLabel="Server name"
-              placeholder="Name your space"
-              placeholderTextColor="#77777d"
-              value={f.name}
-              onChangeText={f.setName}
-              maxLength={80}
-              autoCapitalize="sentences"
-              returnKeyType="next"
-              onSubmitEditing={() => f.name.trim() && f.setStep(3)}
-              style={s.nameInput}
-            />
-            <View style={s.controlRow}>
-              <Copy style={s.controlLabel}>Color</Copy>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {palettes.map((p, i) => (
-                  <Tap
-                    key={p[0]}
-                    title={p[0]}
-                    selected={i === color && !custom}
-                    onPress={() => {
-                      setCustom(false);
-                      setColor(i);
-                    }}
-                    style={[
-                      s.swatch,
-                      {
-                        borderColor:
-                          i === color && !custom ? accent : "transparent",
-                      },
-                    ]}
-                  >
-                    <View
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        backgroundColor: p[1],
+                <Copy style={{ fontSize: 12 }}>
+                  {imageBusy ? "Preparing photo..." : "Upload your own icon"}
+                </Copy>
+              </Tap>
+              <Tap
+                title="Close icon picker"
+                onPress={() => setPickerOpen(false)}
+                style={{ paddingHorizontal: 8 }}
+              >
+                <Copy style={{ fontSize: 12, color: muted }}>Done</Copy>
+              </Tap>
+            </View>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                width: "100%",
+                maxWidth: 264,
+                alignSelf: "center",
+              }}
+            >
+              {symbols.flatMap((label, j) =>
+                palettes.map((p, i) => (
+                  <View key={`${i}-${j}`} style={{ width: "25%", padding: 3 }}>
+                    <Tap
+                      title={`${p[0]} ${label}`}
+                      selected={!custom && color === i && symbol === j}
+                      onPress={() => {
+                        setCustom(false);
+                        setColor(i);
+                        setSymbol(j);
                       }}
-                    />
-                  </Tap>
-                ))}
-              </View>
+                      style={{
+                        aspectRatio: 1,
+                        borderRadius: 16,
+                        padding: 4,
+                        borderWidth: 2,
+                        borderColor:
+                          !custom && color === i && symbol === j
+                            ? ink
+                            : "transparent",
+                      }}
+                    >
+                      <Image
+                        source={{ uri: serverArtwork[`${i}-${j}-${finish}`] }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: 10,
+                        }}
+                      />
+                    </Tap>
+                  </View>
+                )),
+              )}
             </View>
-            <View style={s.controlRow}>
-              <Copy style={s.controlLabel}>Symbol</Copy>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {symbols.map((label, i) => (
-                  <Tap
-                    key={label}
-                    title={label}
-                    selected={symbol === i && !custom}
-                    onPress={() => {
-                      setCustom(false);
-                      setSymbol(i);
-                    }}
-                    style={[
-                      s.symbol,
-                      {
-                        backgroundColor:
-                          symbol === i && !custom ? tint : "#1a1a1e",
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={{ uri: serverArtwork[`${color}-${i}-0`] }}
-                      style={{ width: 36, height: 36, borderRadius: 12 }}
-                    />
-                  </Tap>
-                ))}
-              </View>
-            </View>
-            <View style={s.controlRow}>
-              <Copy style={s.controlLabel}>Finish</Copy>
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                {["Smooth", "Sculpted"].map((label, i) => (
-                  <Tap
-                    key={label}
-                    title={label}
-                    selected={finish === i && !custom}
-                    onPress={() => {
-                      setCustom(false);
-                      setFinish(i);
-                    }}
-                    style={[
-                      s.pill,
-                      {
-                        backgroundColor:
-                          finish === i && !custom ? tint : "#1a1a1e",
-                      },
-                    ]}
-                  >
-                    <Copy style={{ fontSize: 12 }}>{label}</Copy>
-                  </Tap>
-                ))}
-              </View>
+            <View
+              style={{
+                flexDirection: "row",
+                padding: 3,
+                borderRadius: 14,
+                backgroundColor: "#101012",
+              }}
+            >
+              {["Smooth", "Sculpted"].map((label, i) => (
+                <Tap
+                  key={label}
+                  title={label}
+                  selected={!custom && finish === i}
+                  onPress={() => {
+                    setCustom(false);
+                    setFinish(i);
+                  }}
+                  style={{
+                    flex: 1,
+                    alignItems: "center",
+                    borderRadius: 11,
+                    backgroundColor:
+                      !custom && finish === i ? "#303034" : "transparent",
+                  }}
+                >
+                  <Copy style={{ fontSize: 12 }}>{label}</Copy>
+                </Tap>
+              ))}
             </View>
           </View>
         )}
