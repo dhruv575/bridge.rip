@@ -17,3 +17,12 @@ An additive authenticated `selfIds` field on `/api/me` resolves the account's Si
 No native dependencies, app version, native configuration or signing identity changed. Target runtime remains `0.1.2`, production iOS channel. Previous OTA group `06e00dc8-8fea-474c-b7f2-54fd3f688f09` is the compatible rollback reference.
 
 The user's request explicitly authorizes publishing this OTA and sending a readiness notice through Agent Comms.
+
+## Published release
+
+- Source commit: `815141af8ee9ca1c8413a1edb9cf0706fe39ba1c`, pushed to private GitHub `dhruv575/bridge.rip`.
+- Railway deployment: `5bb38d10-c76f-4fb1-84b8-1eeb7449352d`, SUCCESS in `us-west2`. Production health and authenticated `selfIds` response verified with a disposable unlinked session, then signed out. No real Signal messages sent.
+- iOS OTA group: `9425581d-e325-47a7-96ea-cfac6484f281`; update: `01a20cc8-ae74-75fc-8681-c09e77825393`; production runtime `0.1.2`.
+- Expo update endpoint returned HTTP 200 and the exact published update ID for production/iOS/0.1.2.
+- Final native tests: 14 passed. No new binary needed for build 13; older runtime 0.1.1/build 11 must upgrade to build 13 to receive this update.
+- Final iOS bundle export passed; physical iPhone gestures/keyboard and installation remain unverified from this Windows session.
