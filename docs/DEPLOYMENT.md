@@ -1,0 +1,64 @@
+# Deployment and release baseline
+
+Last checked: November 24, 2026. Historical release notes describe events at the time; this file is the current operational reference. Local source is not proof of what a device has installed.
+
+## Services
+
+| Component | Deployment |
+| --- | --- |
+| Web | React/Vite on Vercel project `dhruv575s-projects/bridge`, https://bridge.rip |
+| API and Signal workers | Railway `bridge`, https://bridge-production-66be6215.up.railway.app |
+| Native iOS | Expo project `dg16z/coslack`, EAS Build + EAS Update, Apple TestFlight |
+| Desktop | Electron HTTPS shell; manually dispatched `.github/workflows/desktop.yml` packages unsigned installers |
+| Private collection | Cloudflare Worker + R2; see `infra/collection/README.md` |
+
+Vercel's `vercel.json` proxies `/api/*` to Railway with no-store headers. Native uses the Railway URL directly, overridable by `EXPO_PUBLIC_BRIDGE_URL` at bundle time. Never put credentials in Expo public variables.
+
+Railway builds the root Dockerfile: Node 24, Java 25 and signal-cli 0.14.10. Keep one replica in `us-west2`, a persistent volume mounted at `/data`, `HOST=0.0.0.0`, `PORT=4310`, and exact browser origins configured. SQLite and per-account Signal worker ownership are not distributed. The entrypoint requires Linux tmpfs for transient Signal data. Never reset the volume as part of a release. `/api/health` reports application readiness, not Signal delivery.
+
+The legacy `coslack.co` domain exists for older clients/sessions. Browser cookies are host-specific; pairing transfers access without relinking Signal.
+
+## iOS identity and compatibility
+
+- Display name: `Bridge.rip`; bundle identifier: `co.cosign.coslack`.
+- Expo project ID: `18a23c91-2950-4b72-8c17-923baf189b35`; Apple app ID: `6834538685`.
+- Preserve bundle ID, Expo project, URL scheme, and secure storage keys across branding changes.
+- Run Expo/EAS commands from `mobile/`, not the repository root.
+- `mobile/app.json` owns the app version and uses `runtimeVersion.policy = appVersion`.
+- `mobile/eas.json` uses remote build numbers and production auto-increment. Production binaries request the `production` update channel; preview binaries request `preview`.
+- Native dependencies, plugins, permissions or native configuration changes require an app-version bump and new binary. An unchanged app version does not automatically prove native compatibility.
+- Compatible JavaScript/assets can ship through OTA. A backend or Vercel deployment does not publish an iOS update.
+
+## Verified release state
+
+Read-only EAS and App Store Connect checks on November 24:
+
+| Release | State |
+| --- | --- |
+| 0.1.2 build 13 | EAS `FINISHED`; Apple `VALID`, internal `IN_BETA_TESTING`, external `READY_FOR_BETA_SUBMISSION` |
+| 0.1.1 build 11 | OTA-enabled, but cannot receive runtime 0.1.2 updates |
+| Build 9 | External `BETA_APPROVED`; no OTA support |
+
+Build 13 EAS ID: `21589de1-9b9d-45e0-9628-d78496ee462f`; Apple build ID: `0a6d9695-50ab-49d6-b961-9644eafcc52f`. Minimum iOS version reported by Apple: 16.4.
+
+The active production channel points to the production branch. Latest iOS update group: `06e00dc8-8fea-474c-b7f2-54fd3f688f09`, runtime `0.1.2`, message “Inline media sharing and swipe-down dismissal,” published November 17 UTC. This is publication evidence, not proof that a particular phone downloaded it.
+
+Earlier releases were uploaded from a dirty working tree. Their recorded commit `1ede3d83ac997e4b4f9df33c8f9bdf4165612ffa` does not reproduce the complete release. The repository baseline preserves the current source; it is not asserted to be byte-identical to those artifacts.
+
+## Release procedure
+
+1. Review and commit the intended source. Record the commit, checks and any remaining device-validation limits. UI changes require the user's preview approval before shipping, per the established project workflow.
+2. Run `npm run build`, `npm test`, `npm run typecheck --prefix mobile`, `npm run export --prefix mobile`, `npm test --prefix mobile` (after root dependencies are installed) and relevant Playwright flows. Inspect native interaction changes on an iPhone; web previews and Hermes export do not establish device behavior.
+3. When new API behavior is required, deploy Railway first with `railway up --service bridge --detach`. Verify that exact deployment succeeds and check health/authenticated behavior.
+4. Deploy the web separately through the existing Vercel project; verify the production alias and same-origin API behavior.
+5. For compatible OTA changes, run `eas update --channel production --platform ios --message "<release summary>"` from `mobile/`. Verify the resulting group, runtime and channel mapping.
+6. For native changes, bump `expo.version`, then run `eas build --platform ios --profile production`. Submit the exact resulting build with `eas submit --platform ios --profile production --id <build-id>`. Verify Apple processing and the intended tester group's availability separately. External testing needs its own beta review state.
+7. Record deployment IDs, update/runtime or build numbers, verification and rollback target in a dated release note. Keep compatible prior artifacts available; do not assume old clients can consume new endpoints or runtimes.
+
+Useful read-only checks from `mobile/`: `eas build:list --platform ios`, `eas channel:view production`, and `eas update:list --branch production`. App Store Connect is authoritative for Apple processing and tester eligibility; EAS upload success alone is insufficient.
+
+## Repository hygiene
+
+Secrets, account data, history exports, signing files and generated bundles stay outside Git. `.env.example` contains placeholders only. `.tools/` contains local operational helpers and is intentionally excluded; a fresh clone must use authenticated EAS/App Store Connect tooling instead of assuming those helpers exist.
+
+There is no iOS auto-release workflow in this repository. Creating or pushing to GitHub does not itself publish a binary or OTA update. Do not connect automatic production deployments without a deliberate release decision.

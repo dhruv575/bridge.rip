@@ -1,3 +1,4 @@
+import { PrivateImage, PrivatePlayer, PrivateDownload } from "./PrivateMedia";
 import { easeOut, motionAllowed } from "./motion";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
@@ -18,7 +19,7 @@ export function GroupPicture({
   return (
     <span className={"group-icon " + (small ? "small" : "")}>
       {src && !failed ? (
-        <img
+        <PrivateImage
           src={src}
           alt="Group picture"
           loading="eager"
@@ -105,7 +106,7 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
             {failed.has(p.id) ? (
               <span>Photo unavailable</span>
             ) : (
-              <img
+              <PrivateImage
                 src={p.url}
                 alt="Photo shared in chat"
                 width={p.width || undefined}
@@ -115,13 +116,13 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
               />
             )}
           </Button>
-          <a className="media-download" href={files.find(f => f.photoId === p.id || f.id === p.id)?.url ?? p.url} download={files.find(f => f.photoId === p.id || f.id === p.id)?.name ?? "photo"} aria-label="Download photo" title="Download photo"><Icon name="download" /></a>
+          <PrivateDownload className="media-download" href={files.find(f => f.photoId === p.id || f.id === p.id)?.url ?? p.url} download={files.find(f => f.photoId === p.id || f.id === p.id)?.name ?? "photo"} aria-label="Download photo" title="Download photo"><Icon name="download" /></PrivateDownload>
           </div>
         ))}
         {files.filter(f => !f.photoId && /^(video|audio)\//.test(f.mime)).map(f => (
           <div className={"media-tile " + (f.mime.startsWith("audio/") ? "audio-tile" : "video-tile")} key={f.id}>
-            {f.mime.startsWith("video/") ? <video controls preload="metadata" src={f.url + "?inline=1"} aria-label={f.name} /> : <audio controls preload="metadata" src={f.url + "?inline=1"} aria-label={f.name} />}
-            <a className="media-download" href={f.url} download={f.name} aria-label={"Download " + f.name} title={"Download " + f.name}><Icon name="download" /></a>
+            {f.mime.startsWith("video/") ? <PrivatePlayer kind="video" url={f.url} /> : <PrivatePlayer kind="audio" url={f.url} />}
+            <PrivateDownload className="media-download" href={f.url} download={f.name} aria-label={"Download " + f.name} title={"Download " + f.name}><Icon name="download" /></PrivateDownload>
           </div>
         ))}
       </div>
@@ -141,7 +142,7 @@ export function Photos({ photos, files = [] }: { photos: NonNullable<Message["ph
         >
           Close photo
         </Button>
-        {photo && <img src={photo.url} alt="Full-size chat photo" onLoad={event => enter(event.currentTarget)} />}
+        {photo && <PrivateImage src={photo.url} alt="Full-size chat photo" onLoad={event => enter(event.currentTarget)} />}
       </dialog>
     </>
   );

@@ -19,7 +19,7 @@ export function recordReaction(
     .prepare(
       `INSERT INTO reactions VALUES(?,?,?,?,?) ON CONFLICT(message_id,reactor) DO UPDATE SET emoji=excluded.emoji,removed=excluded.removed,event_at=excluded.event_at WHERE excluded.event_at>=reactions.event_at`,
     )
-    .run(id, reactor, emoji, +removed, at);
+    .run(id, reactor, store.vault.text(String(store.db.prepare("SELECT user_id FROM messages WHERE id=?").get(id)?.user_id), `reaction:${id}:${reactor}`, emoji), +removed, at);
 }
 export function reactionSummary(store: Store, id: string, user: string) {
   const me = store.user(user)?.account;
@@ -77,7 +77,7 @@ export function quoteSummary(store: Store, id: string, user: string) {
               .get(user, q.author)?.name ?? "Signal member",
           ),
     body: original
-      ? String(original.body).slice(0, 300) || "Attachment"
+      ? String(original.body) || "Attachment"
       : "Original message unavailable",
     timestamp: q.timestamp,
   };

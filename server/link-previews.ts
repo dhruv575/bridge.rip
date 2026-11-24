@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import type { Store } from "./store.ts";
 import { safeUrl } from "./content.ts";
 import { normalizePhoto } from "./media.ts";
+import { z } from "zod";
 
 const blocked = new BlockList();
 for (const [address, prefix] of [["0.0.0.0",8],["10.0.0.0",8],["100.64.0.0",10],["127.0.0.0",8],["169.254.0.0",16],["172.16.0.0",12],["192.0.0.0",24],["192.0.2.0",24],["192.168.0.0",16],["192.88.99.0",24],["198.18.0.0",15],["198.51.100.0",24],["203.0.113.0",24],["224.0.0.0",4],["240.0.0.0",4]] as const) blocked.addSubnet(address,prefix,"ipv4");
@@ -88,6 +89,30 @@ export function previewRoutes(app: FastifyInstance, store: Store, reader=readPre
     try { return await work(); }
     finally { active--; waiting.shift()?.(); }
   }
+  const accessible = (owner: string, id: string) => {
+    const m = store.db.prepare("SELECT expires,group_id FROM messages WHERE id=? AND user_id=?").get(id, owner);
+    return m && (!m.expires || Number(m.expires) > Date.now()) && store.permitted(owner, String(m.group_id));
+  };
+  // The client supplies the decrypted URL in a POST body, not a logged query string.
+  // Only public destinations are fetched; all returned preview content is encrypted.
+  app.post("/api/link-preview", {config:{rateLimit:{max:90,timeWindow:"1 minute"}}}, async(req,reply) => {
+    const { messageId, url } = z.object({ messageId:z.string().min(1).max(100), url:z.string().max(4096) }).parse(req.body);
+    if (!accessible(req.user.id, messageId)) return reply.code(404).send({error:"Message unavailable"});
+    try { previewUrl(url); } catch { return reply.code(400).send({error:"Unsupported preview URL"}); }
+    const key = req.user.id + ":" + url;
+    let entry = cache.get(key);
+    if (!entry || entry.expires < Date.now()) {
+      entry = { expires:Date.now()+5*60*1000, value:withSlot(() => reader(url)).catch(():Preview => ({title:"",description:""})) };
+      cache.set(key, entry);
+      while (cache.size > 80) cache.delete(cache.keys().next().value!);
+    }
+    const result = await entry.value;
+    if (!accessible(req.user.id, messageId)) return reply.code(404).send({error:"Message unavailable"});
+    return reply.header("Cache-Control", "no-store").send({ payload:store.vault.text(req.user.id, `preview:${messageId}`, JSON.stringify({
+      title:result.title, description:result.description, width:result.width, height:result.height,
+      image:result.image ? "data:image/webp;base64," + result.image.toString("base64") : undefined,
+    })) });
+  });
   app.get("/api/messages/:id/link-preview", {config:{rateLimit:{max:90,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const {id}=req.params as {id:string}, {url:raw,image}=req.query as {url?:string;image?:string};
     const message=store.db.prepare("SELECT * FROM messages WHERE id=? AND user_id=?").get(id,req.user.id);

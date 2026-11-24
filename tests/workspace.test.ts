@@ -11,22 +11,8 @@ const PEER = "11111111-1111-4111-8111-111111111111";
 async function setup(t: any) {
   const dir = mkdtempSync(join(tmpdir(), "bridge-workspace-"));
   let last: any;
-  let aiCalls = 0;
-  const { app, store } = await createApp({
+  const { app, store } = await createApp({ allowLegacyStorageForTests: true,
     dir,
-    ai: async (_instructions, input: any) => {
-      aiCalls++;
-      return input.question && !input.messages
-        ? { terms: ["immigration recommendations", "legal referrals"] }
-        : {
-            items: [
-              {
-                text: "Maya recommended an immigration lawyer.",
-                sourceIds: [input.messages[0].id],
-              },
-            ],
-          };
-    },
     signal: {
       close() {},
       async call(_u, method, params) {
@@ -103,12 +89,9 @@ async function setup(t: any) {
     get last() {
       return last;
     },
-    get aiCalls() {
-      return aiCalls;
-    },
   };
 }
-test("full history search, saved reminders, library, people, MCP and AI respect ownership and source deletion", async (t) => {
+test("full history search, saved reminders, library, people, MCP respect ownership and source deletion", async (t) => {
   const f = await setup(t);
   assert.equal((await f.req("/api/search?q=immigr")).json().total, 1);
   assert.equal(
@@ -149,34 +132,6 @@ test("full history search, saved reminders, library, people, MCP and AI respect 
     (await f.req("/api/saved", "GET", undefined, f.otherToken)).json().length,
     0,
   );
-  assert.equal(
-    (
-      await f.req("/api/ai/answer", "POST", {
-        kind: "search",
-        q: "Who knows a lawyer?",
-      })
-    ).statusCode,
-    403,
-  );
-  await f.req("/api/ai/settings", "PUT", { enabled: true });
-  const answer = await f.req("/api/ai/answer", "POST", {
-    kind: "search",
-    q: "Who knows an immigration lawyer?",
-  });
-  assert.equal(answer.statusCode, 200, answer.body);
-  assert.equal(answer.json().sources[0].id, f.id);
-  assert.equal(f.aiCalls, 2);
-  assert.equal(
-    (
-      await f.req(
-        "/api/ai/results/" + answer.json().id,
-        "GET",
-        undefined,
-        f.otherToken,
-      )
-    ).statusCode,
-    404,
-  );
   const token = (
     await f.req("/api/mcp/tokens", "POST", { label: "Test" })
   ).json().token;
@@ -209,10 +164,6 @@ test("full history search, saved reminders, library, people, MCP and AI respect 
   assert.equal((await f.req("/api/search?q=lawyer")).json().total, 0);
   assert.equal((await f.req("/api/saved")).json().length, 0);
   assert.equal((await f.req("/api/library")).json().total, 0);
-  assert.equal(
-    (await f.req("/api/ai/results/" + answer.json().id)).statusCode,
-    404,
-  );
   const key = (await f.req("/api/mcp/tokens")).json()[0].id;
   await f.req("/api/mcp/tokens/" + key, "DELETE");
   assert.equal((await rpc("tools/list")).statusCode, 401);
@@ -349,4 +300,61 @@ test("backend-managed stable-ID images are shared only through authorized person
     (await f.req("/api/direct/avatar?recipient=" + PEER)).statusCode,
     404,
   );
+});
+
+
+test("unread positions are account scoped, monotonic, exclude sent/expired messages and retain later arrivals",async t=>{
+ const f=await setup(t);
+ const stamp=Date.now()-10000;
+ ingest(f.store,f.user,f.event("new incoming",stamp));
+ f.store.db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?,?,NULL)").run("own",f.user,"builders","self","sent",stamp+1,1);
+ f.store.db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)").run("expired",f.user,"builders",PEER,"expired",stamp+2,0,Date.now()-1);
+ const groups=()=>f.req("/api/groups").then(r=>r.json());
+ assert.equal((await groups()).find((g:any)=>g.id==="builders").unread,2);
+ assert.equal((await f.req("/api/read","POST",{group:"builders",through:stamp})).statusCode,200);
+ assert.equal((await groups()).find((g:any)=>g.id==="builders").unread,0);
+ await f.req("/api/read","POST",{group:"builders",through:stamp-1000});
+ ingest(f.store,f.user,f.event("later",stamp+5));
+ assert.equal((await groups()).find((g:any)=>g.id==="builders").unread,1);
+ assert.equal(f.store.db.prepare("SELECT last_read FROM read_state WHERE user_id=?").get(f.user)?.last_read,stamp);
+ assert.equal(f.store.db.prepare("SELECT last_read FROM read_state WHERE user_id=?").get(f.other),undefined);
+ const scoped=await f.req("/api/vault/search-page?groups="+encodeURIComponent(JSON.stringify(["nonexistent"])));
+ assert.equal(scoped.statusCode,200);assert.equal(scoped.json().messages.length,0);
+ const included=await f.req("/api/vault/search-page?groups="+encodeURIComponent(JSON.stringify(["builders"])));
+ assert.ok(included.json().messages.length>0);assert.ok(included.json().messages.every((m:any)=>m.groupId==="builders"));
+});
+
+
+test("Signal linked-device reads resolve sender/timestamp, survive out-of-order import and never echo peer receipts",async t=>{
+ const f=await setup(t),stamp=Date.now()-10000;
+ const incoming=ingest(f.store,f.user,f.event("incoming",stamp))!;
+ const sync=(timestamp:number,source="+1111")=>({account:"+1111",envelope:{sourceNumber:source,syncMessage:{readMessages:[{senderUuid:PEER,timestamp}]}}});
+ ingest(f.store,f.user,sync(stamp,"+9999"));
+ assert.equal(f.store.db.prepare("SELECT * FROM read_state WHERE user_id=?").get(f.user),undefined);
+ ingest(f.store,f.user,{account:"+1111",envelope:{sourceUuid:PEER,receiptMessage:{isRead:true,timestamps:[stamp]}}});
+ assert.equal(f.store.db.prepare("SELECT * FROM read_state WHERE user_id=?").get(f.user),undefined);
+ ingest(f.store,f.user,sync(stamp));
+ assert.equal(f.store.db.prepare("SELECT last_read FROM read_state WHERE user_id=? AND group_id='builders'").get(f.user)?.last_read,stamp);
+ assert.equal(f.store.db.prepare("SELECT state FROM signal_read_delivery WHERE message_id=?").get(incoming)?.state,"done");
+ ingest(f.store,f.user,sync(stamp+50));
+ const late=ingest(f.store,f.user,f.event("arrived after read sync",stamp+50))!;
+ assert.equal(f.store.db.prepare("SELECT last_read FROM read_state WHERE user_id=?").get(f.user)?.last_read,stamp+50);
+ assert.equal(f.store.db.prepare("SELECT state FROM signal_read_delivery WHERE message_id=?").get(late)?.state,"done");
+ assert.equal(f.store.db.prepare("SELECT * FROM read_state WHERE user_id=?").get(f.other),undefined);
+});
+
+test("Bridge reads queue bounded Signal receipts, retry failures and treat privacy-disabled empty results as success",async t=>{
+ const {ReadSync}=await import("../server/read-sync.ts"),f=await setup(t),stamp=Date.now()-1000;
+ const id=ingest(f.store,f.user,f.event("new",stamp))!;
+ const calls:any[]=[];let fail=true;
+ const worker=new ReadSync(f.store,{close(){},async call(user,method,params){calls.push({user,method,params});if(fail)throw Error("offline");return {results:[]};}});
+ await f.req("/api/read","POST",{group:"builders",through:stamp});
+ await worker.flush();assert.equal(calls.length,1);assert.equal(calls[0].method,"sendReceipt");assert.equal(calls[0].params.account,"+1111");assert.equal(calls[0].params.type,"read");assert.ok(calls[0].params.targetTimestamps.includes(stamp));
+ assert.equal(f.store.db.prepare("SELECT state FROM signal_read_delivery WHERE message_id=?").get(id)?.state,"pending");
+ await worker.flush();assert.equal(calls.length,1);
+ fail=false;f.store.db.prepare("UPDATE signal_read_delivery SET next_attempt=0").run();
+ await worker.flush();assert.equal(f.store.db.prepare("SELECT state FROM signal_read_delivery WHERE message_id=?").get(id)?.state,"done");
+ await f.req("/api/read","POST",{group:"builders",through:stamp});await worker.flush();assert.equal(calls.length,2);
+ const status=(await f.req("/api/read?group=builders")).json();assert.equal(status.signalPending,0);assert.equal(status.signalSyncedThrough,stamp);
+ await worker.close();
 });

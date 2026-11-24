@@ -25,7 +25,7 @@ test("photos are private, sanitized, deleted with messages, and unselected/view-
     .png()
     .toBuffer();
   let avatarReady = false;
-  const { app, store } = await createApp({
+  const { app, store } = await createApp({ allowLegacyStorageForTests: true,
     dir,
     signal: {
       close() {},

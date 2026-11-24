@@ -96,7 +96,7 @@ export async function receiveMedia(store: Store, user: string, event: any) {
           (row.expires && Number(row.expires) <= Date.now())
         )
           continue;
-        await saveFile(store, user, messageId, bytes, a.filename ?? a.id);
+        await saveFile(store, user, messageId, bytes, a.filename ?? a.id, a.id);
       } catch {
         /* Missing, oversized and unsupported images never expose source paths. */
       }
@@ -112,9 +112,7 @@ export async function receiveMedia(store: Store, user: string, event: any) {
             typeof preview?.image?.id === "string"
               ? attachmentPath(store.dir, user, preview.image.id)
               : null;
-        const index = meta.previews.findIndex(
-          (p: any) => p.url === safeUrl(preview.url),
-        );
+        const index = store.vault.key(user) ? i : meta.previews.findIndex((p: any) => p.url === safeUrl(preview.url));
         if (!file || index < 0) continue;
         try {
           const stat = await lstat(file);
@@ -139,7 +137,7 @@ export async function receiveMedia(store: Store, user: string, event: any) {
           const id = digest(messageId + ":preview:" + i);
           store.db
             .prepare("INSERT OR REPLACE INTO photos VALUES(?,?,?,?,?)")
-            .run(id, messageId, photo.data, photo.width, photo.height);
+            .run(id, messageId, store.vault.bytes(user, `photo:${id}`, photo.data), photo.width, photo.height);
           meta.previews[index].imageId = id;
         } catch {}
       }

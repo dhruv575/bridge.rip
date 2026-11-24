@@ -1,10 +1,14 @@
-# Coslack
+# Bridge
 
 A standalone, passwordless inbox for your selected Signal groups. React web app, Electron desktop shell, Expo/React Native iOS client, and a Node 24/Fastify backend. No dependency on the Cosign application, Convex, or Beeper.
 
+Deployment and current iOS release status: [deployment guide](docs/DEPLOYMENT.md). Historical release notes are point-in-time records.
+
 ## Status and boundaries
 
-This is a **text and photo pilot**, not a complete replacement Signal client. It implements QR linking, per-device isolated Signal workers, private chat selection, membership checks, text send/receive, outgoing sync, duplicate suppression, conservative disappearing-message expiry, and sender-scoped remote deletion. Browser and mobile clients poll while open. Group pictures and JPEG/PNG/WebP/GIF photos are supported (GIFs become still images). Photos over 12 MiB or 40 megapixels are rejected; supported photos are resized to at most 2048px, stripped of metadata and stored as WebP. Calls, file/video attachments, photo uploads, reactions, edit events, read receipts, message search and background push notifications are not supported. New messages start appearing after chat selection. Existing desktop history can be imported into selected chats; see below.
+Bridge supports multiple servers sharing Signal channels, eligible DMs, encrypted retained history, text/photos/files, reactions/replies, local search and Library, QR device pairing, and native media/gesture controls. Calls and background push notifications are not implemented. Bridge tracks read positions and synchronizes supported Signal read events. Browser and mobile clients synchronize while open. Automatic history jobs use a configured Windows Signal Desktop source; they cannot recover content missing from that installation, and historical attachment bytes are not restored.
+
+See [the system architecture and invariants](docs/SYSTEM_AND_INVARIANTS.md) for the current security boundaries, data flow, history jobs, synchronization, UI contracts and regression coverage.
 
 Automated tests use a fake Signal transport and do not prove delivery through Signal. `scripts/signal-smoke.ts` exercises the real executable and Signal provisioning service without linking an account or sending a message. A full round trip requires the account owner to scan a QR and explicitly choose a test group.
 
@@ -12,18 +16,18 @@ Automated tests use a fake Signal transport and do not prove delivery through Si
 
 The server is a linked Signal endpoint: it holds private keys and can decrypt account traffic. Group filtering is an application policy, **not a Signal-scoped permission**. Users explicitly consent before linking. Selected channel messages and existing DMs with members of those channels enter the application database, including supported attachments, links, and native mention ranges. Signal-cli downloads incoming attachments before emitting events; the bridge immediately removes referenced source files after processing, including unselected chats, ineligible DMs, and view-once content. A periodic sweep removes orphaned spool files older than ten minutes. This is transient server processing, not a Signal-scoped download permission. Signal itself maintains its own account/contact/group state. Do not claim the service is zero-knowledge or that its filtering prevents access to unrelated incoming messages.
 
-Every user has a separate signal-cli configuration directory. There are no usernames or passwords. Device session tokens are random, hashed in storage, and expire after 30 days. Losing or ending the session requires linking Signal again. Web sessions use HttpOnly, SameSite=Strict cookies; native tokens use iOS SecureStore. Cross-origin browser requests are rejected. Raw Signal output and private error logs are never logged. HTTPS is required for production clients.
+Every independently linked account has a separate signal-cli configuration directory. There are no usernames or passwords. Device session tokens are random, hashed in storage, and expire after 30 days. Phones can pair with an existing signed-in desktop session without linking Signal again. Paired devices share that connection and its selected chats. Web sessions use HttpOnly, SameSite=Strict cookies; native tokens use iOS SecureStore. Cross-origin browser requests are rejected. Raw Signal output and private error logs are never logged. HTTPS is required for production clients.
 
-Messages, original attachment bytes, and normalized photos are stored in plaintext on the restricted server volume; infrastructure operators can access them. SQLite secure-delete is enabled, but filesystem snapshots/backups can retain deleted content. No backup policy is provisioned by this project. Disappearing text expires from its original send timestamp, which is deliberately earlier than Signal’s read-based behavior. This pilot does not claim full Signal feature/protocol parity.
+Message bodies, files/photos, filenames, preview text/URLs, reactions, and private notes are encrypted before application storage, using a public key whose private key stays on clients. Existing accounts convert when a client sets up its history key; until then, their old data remains and new Signal processing is paused. Operational metadata and Signal credentials remain server-readable. The server still sees plaintext during Signal receive/send. Save the recovery key in Settings: losing every device and the recovery key makes encrypted history unrecoverable. Old filesystem snapshots/backups can retain pre-migration plaintext. See [the researched design and rollout requirements](docs/encrypted-history.md).
 
 ## Local setup
 
 1. Install Node 24+, Java 25+, and [signal-cli 0.14.10](https://github.com/AsamK/signal-cli/releases/tag/v0.14.10).
 2. `npm ci` and copy `.env.example` to `.env`.
-3. Set `SIGNAL_CLI_BIN` to the executable on Linux/macOS. On Windows use `JAVA_BIN` and `SIGNAL_CLI_CLASSPATH=C:/path/to/signal-cli-0.14.10/lib/*` (no shell wrapper is executed).
+3. Run the real backend on Linux with a verified tmpfs at `/dev/shm/coslack` (or `SIGNAL_VOLATILE_DIR`), and set `SIGNAL_CLI_BIN`. The container entrypoint places temporary data in memory and disables core dumps. Windows supports client development and fake-transport tests; real Signal workers fail closed there.
 4. `npm run build`, then `npm start`. Open http://localhost:4310.
-5. Click **Connect Signal**, then scan the QR from Signal Settings ? Linked devices.
-6. Choose the chats for this device. Selections are private; each device must link its own Signal account.
+5. Click **Connect Signal**, then scan the QR from Signal Settings > Linked devices.
+6. Choose the chats for this connection. Selections are private to the connection and shared with phones paired through Settings.
 
 For frontend development use `npm run dev:api` plus `npm run dev`, with `PUBLIC_ORIGIN=http://localhost:4311` in `.env`. Do not expose the development server publicly.
 
@@ -37,7 +41,7 @@ Run `railway up --service bridge --detach`, then verify that exact deployment re
 
 ## Clients
 
-- **Web:** Served by the backend after `npm run build`.
+- **Web:** Vercel serves `https://bridge.rip`; `/api` proxies to Railway. The backend also serves its bundled client.
 - **Windows:** `npm run desktop:win` creates an NSIS installer in `release/`. It is unsigned unless signing credentials are configured. The desktop shell only loads the configured HTTPS origin with sandboxing and Node integration disabled.
 - **macOS:** Run `npm ci && npm run desktop:mac` on a Mac. Distribution requires Apple signing/notarization credentials; a Windows build is not macOS validation.
 - **iOS:** `npm ci --prefix mobile`, then `npm start --prefix mobile`. The hosted backend is configured by default; override `EXPO_PUBLIC_BRIDGE_URL` at build time. Connect through Signal, with no separate login. `npm run export --prefix mobile` validates bundling, not installation. Run EAS build on an authorized Expo/Apple account to produce a signed IPA/TestFlight build. No Apple submission is made by these scripts.
@@ -78,12 +82,12 @@ The bridge uses signal-cli 0.14.10, which does not implement the official phone-
 
 The importer preserves available text, sender names, original timestamps, outgoing attribution, and conservative expiry. It excludes view-once, erased/deleted, expired content and system events. Historical attachment-only messages retain a label pointing to Signal Desktop; historical attachment bytes are not imported. It cannot recover content absent from that desktop. New photo handling is unchanged. Profiles use authenticated Signal avatar reads and Cosign?s person Avatar, with an anonymous fallback when Signal has no accessible picture.
 
-Web and iOS support older-message paging beyond 200 messages. Loaded history survives polling; expiry and deletion are rechecked. The import UI is on desktop web, while imported history is available to clients using that linked session. Native app sessions remain independently linked.
+Web and iOS support older-message paging beyond 200 messages. Loaded history survives polling; expiry and deletion are rechecked. The import UI is on desktop web, while imported history is available to clients using that linked connection, including paired native app sessions.
 
 
 ## Slack-style workspace and rich messages
 
-The web/Electron UI uses a workspace rail, channel and direct-message sidebar, compact author rows, member drawer, files tab, and attachment composer. It retains Cosign's actual shared controls and Geist fonts; the geometry follows Slack while colors and typography use Cosign tokens. Global search indexes the entire retained history.
+The clients use a server rail, compact channel guide, server-scoped DMs, Signal-style message bubbles and icon-based contextual menus. Search expands inline; encrypted history is indexed on the client. Shared low-level controls remain vendored, but Bridge has independent branding and no runtime dependency on the Cosign service.
 
 Attach, drop, or paste up to 10 files totaling 25 MB per send. Original bytes download through authenticated private routes; photos receive sanitized previews, and supported audio/video can play inline on web. Unknown or active formats are download-only. Pending uploads expire after one hour and are bound to the linked session and conversation. Links are clickable; received Signal preview cards and images render, and the link composer can send a native preview. Plain URL cards show the URL/hostname without fetching arbitrary websites. Type @ to choose a channel member; mention offsets use Signal's UTF-16 positions. Incoming bold, italic, monospace, strike, and spoiler ranges render on web. Native supports file picking/sharing, links, and mention selection; it requires a new signed build for the added Expo native modules.
 
@@ -94,18 +98,25 @@ To recover existing eligible DMs, the Windows export helper also accepts `{ "gro
 
 ## Search, catch-up and personal workspace
 
-Search indexes retained message text and attachment filenames with SQLite FTS5. Use `from:"Maya"`, `in:"Builders"`, `after:2026-10-01`, `before:2026-11-01`, `has:file`, or `has:link`. Search is scoped to the linked session and current selected conversations. Catch up shows incoming messages since the last explicit Mark caught up, within 1/7/30 days. People shows shared channels and retained context. Follow-ups supports private notes, due dates, waiting and done states; reminders currently surface inside the app, not push notifications. Library deduplicates links with original-message attribution and lists retained files. Web/Electron offers the full controls; native includes the workspace and message actions, with MCP configuration on web.
+Search indexes decrypted message text and filenames in client memory with MiniSearch; queries do not reach the server. Use `from:"Maya"`, `in:"Builders"`, `after:2026-10-01`, `before:2026-11-01`, `has:file`, or `has:link`. Access and history revision are checked before reusing a snapshot. Catch up shows incoming messages since the last explicit Mark caught up, within 1/7/30 days. People shows shared channels and retained context. Follow-ups supports encrypted notes, due dates, waiting and done states; reminders surface inside the app, not through push. Library deduplicates links locally and lists retained files.
 
-Optional Luna answers use server-only `OPENAI_API_KEY` and `OPENAI_MODEL=gpt-5.6-luna`. Each session must enable AI. Relevant excerpts are sent only when an answer is requested, using Responses API `store:false`. Answers cite messages and are bounded to 120 excerpts/60,000 characters. Cached answers expire within five minutes and are invalidated when source messages change, disappear or lose access. Keyword search, saved items and library need no OpenAI key.
 
-Settings can create a 30-day read-only MCP bearer token for `/api/mcp`. Tools are `search_messages`, `get_message_context`, and `list_people`; they cannot send messages. Tokens are hashed in storage, revocable, and deleted on logout. The endpoint supports stateless JSON Streamable HTTP.
+Server-side MCP access and token creation are disabled for encrypted accounts; old tokens are revoked during conversion. The legacy implementation remains only for pre-conversion compatibility and tests. Luna has been removed entirely.
 
 Shared pictures are explicitly curated images keyed by Signal UUID, not copied from another user's private Signal avatar. A backend administrator can PUT image bytes to `/api/admin/people/:uuid/image`, or run `DATA_DIR=/data npx tsx scripts/set-person-image.ts <uuid> <image-path>` on the backend. Reads still require membership eligibility. Shared pictures override Signal pictures; the existing fallback remains when neither exists.
 
 Reactions preserve each person's current emoji and synchronize add/remove events with Signal. Reply shows a quoted author and original-message preview, and clicking it opens the original. Deleted/expired originals show an unavailable label without retaining a copied body. The desktop exporter now preserves quote references and available reactions; `--context-only` exports only messages with that metadata for idempotent backfills. Only context actually retained by Signal Desktop can be recovered.
 
-## Public domain
+## Public domains
 
-The production web app is https://coslack.co. https://www.coslack.co serves the same deployment; canonical and social metadata point to the apex domain. Cloudflare DNS-only CNAME records route both names to Railway, which manages HTTPS. Railway remains in us-west2 with the existing persistent data volume.
+The primary web app is https://bridge.rip, hosted by Vercel with same-origin API requests proxied to Railway. The legacy https://coslack.co domain remains for existing clients. Native iOS calls Railway directly. See the [deployment guide](docs/DEPLOYMENT.md) for release paths and current iOS status.
 
-`PUBLIC_ORIGIN=https://coslack.co` is the primary browser origin. `ADDITIONAL_ORIGINS` is an exact comma-separated allowlist, currently the previous Railway URL and https://www.coslack.co, so existing clients remain usable. Do not broaden it to wildcard or arbitrary request-host matching. Sessions are host-only cookies: a different domain does not automatically inherit a browser session. Existing desktop/mobile installation identifiers and storage keys stay stable across the rename; their display names and default server URLs are Coslack.
+Browser origins must remain an exact allowlist; never use wildcard or arbitrary request-host matching. Sessions use host-only cookies, so changing domains does not transfer a browser session. Existing installation identifiers and storage keys remain stable across branding changes.
+
+## Pair an existing connection with your phone
+
+Link Signal in Coslack on your computer, then open **Settings → Connect your phone → Generate pairing code**. Copy the complete code. In the native app choose **Connect existing account** and paste it. The longer code contains a client-only transfer key; only its lookup portion goes to the server. Both devices use the same Signal connection, selected chats, history key, and workspace settings. Changing selected chats affects both devices.
+
+Codes expire after five minutes, work once, and are stored only as hashes. Generating another code invalidates the previous code from that session; Cancel code or signing out of the issuing session also invalidates it. Redemption requires explicit consent and is rate limited. Each phone receives its own 30-day session token in SecureStore. Signing out revokes only that session; the Signal worker and MCP tokens stay active while another unexpired session exists. Revoke the linked device in Signal to disconnect the shared Signal connection entirely.
+
+This flow requires the updated backend/web deployment and an updated native build. It uses no new native modules. Standalone QR linking remains available when Signal is on another device.

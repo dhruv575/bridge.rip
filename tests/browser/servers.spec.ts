@@ -1,0 +1,93 @@
+import { test, expect } from "@playwright/test";
+
+test("servers organize shared channels, persist, edit and delete without losing history", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect Signal", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Build your first server" })).toBeVisible({ timeout: 15000 });
+  await page.getByRole("checkbox", { name: "Cosign builders" }).check();
+  await page.getByRole("checkbox", { name: "San Francisco" }).check();
+  await page.getByRole("button", { name: "Open inbox" }).click();
+  await expect(page.getByRole("button", {name:"Open server channels",exact:true})).toBeVisible();
+  await expect(page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Home",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Settings",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"Import history",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"End session",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Messages",exact:true})).toHaveCount(0);
+  const sidebar = page.getByRole("complementary", { name: "Conversations" });
+  const create = async (name: string, channels: string[]) => {
+    await page.getByRole("button", { name: "Create server", exact: true }).click();
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog.getByText("YOUR SPACE", {exact:true})).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: "Server name" }).fill(name);
+    for (const channel of channels) {
+      await dialog.getByText(channel, {exact:true}).click();
+      await expect(dialog.getByRole("checkbox", {name:channel,exact:true})).toBeChecked();
+    }
+    if (name === "Friends") {
+      const chooserPromise = page.waitForEvent("filechooser");
+      await dialog.getByRole("button", {name:"Add icon",exact:true}).click();
+      const chooser = await chooserPromise;
+      await chooser.setFiles("public/icons/icon-512.png");
+      await expect(dialog.getByAltText("Server icon preview")).toBeVisible();
+
+      await dialog.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      await page.screenshot({path:".tools/server-review/create-server-desktop.png"});
+      await page.setViewportSize({width:390,height:844});
+      await expect(dialog.getByRole("button",{name:"Save server"})).toBeInViewport();
+      await page.screenshot({path:".tools/server-review/create-server-mobile.png"});
+      await page.setViewportSize({width:1280,height:720});
+    }
+    await dialog.getByRole("button", { name: "Save server" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  };
+  await expect(page.getByRole("navigation", {name:"Servers"}).getByRole("button", {name:"My server",exact:true})).toBeVisible();
+  await create("Friends", ["Cosign builders"]);
+  await sidebar.getByRole("button", { name: "Add channels", exact: true }).first().click();
+  await expect(page.getByRole("dialog", { name: "Edit server" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sidebar.getByRole("button", { name: "San Francisco", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Anyone around for the demo night on Thursday?", { exact: true })).toBeVisible();
+  await page.getByRole("button", {name:"Add to message",exact:true}).click();
+  await expect(page.getByRole("button", {name:"Attach files",exact:true})).toBeVisible();
+  await page.screenshot({path:".tools/server-review/composer-menu-desktop.png"});
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", {name:"Add to message",exact:true})).toBeFocused();
+  await expect(page.getByRole("button", {name:"Attach files",exact:true})).toHaveCount(0);
+  await create("Work", ["Cosign builders", "San Francisco", "Design & product"]);
+  await expect(sidebar.getByRole("button",{name:"Design & product",exact:true})).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "San Francisco", exact: true })).toBeVisible();
+  await page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Friends",exact:true}).click();
+  await expect(sidebar.getByRole("button", { name: "San Francisco", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: ".tools/server-review/servers-desktop.png" });
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Friends",exact:true})).toBeVisible();
+  await expect(page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Friends",exact:true}).locator("img")).toBeVisible();
+  await page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Friends",exact:true}).click();
+  await page.getByRole("button", {name:"Settings",exact:true}).click();
+  await page.screenshot({path:".tools/server-review/settings-desktop.png"});
+  await page.getByRole("button", { name: "Edit server", exact: true }).click();
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog.getByAltText("Server icon preview")).toBeVisible();
+  await dialog.getByRole("button", {name:"Remove icon",exact:true}).click();
+  await expect(dialog.getByAltText("Server icon preview")).toHaveCount(0);
+  await dialog.getByRole("textbox", { name: "Server name" }).fill("Close friends");
+  await dialog.getByText("Cosign builders", {exact:true}).click();
+  await expect(dialog.getByRole("checkbox", {name:"Cosign builders",exact:true})).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Save server" }).click();
+  await expect(sidebar.getByText("No channels yet.", { exact: false })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", {name:"Settings",exact:true}).click();
+  await page.getByRole("button", { name: "Edit server", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Save server" })).toBeInViewport();
+  await dialog.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  await page.screenshot({ path: ".tools/server-review/servers-mobile.png" });
+  page.once("dialog", d => d.accept());
+  await dialog.getByRole("button", { name: "Delete server", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Work",exact:true}).click();
+  await expect(sidebar.getByRole("button", { name: "Cosign builders", exact: true })).toBeVisible();
+  await sidebar.getByRole("button", { name: "Cosign builders", exact: true }).click();
+  await expect(page.getByText("Anyone around for the demo night on Thursday?", { exact: true })).toBeVisible();
+});

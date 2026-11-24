@@ -1,0 +1,8 @@
+mobile/
+.tools/
+.data/
+.env*
+test-results/
+.playwright-mcp/
+.playwright-cli/
+release/

@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { prepareSignalStorage } from "./signal-storage.ts";
 
 export interface SignalPort {
   call(
@@ -40,8 +41,10 @@ export class Signal implements SignalPort {
       throw new Error("Signal connection capacity reached");
     const dir = resolve(this.dir, "signal", user);
     mkdirSync(dir, { recursive: true });
+    const temp = prepareSignalStorage(dir,user);
     const args = [
       "--scrub-log",
+      "--disable-send-log",
       "--config",
       dir,
       "jsonRpc",
@@ -55,6 +58,7 @@ export class Signal implements SignalPort {
       ? ["-cp", process.env.SIGNAL_CLI_CLASSPATH, "org.asamk.signal.Main"]
       : [];
     const child = spawn(executable, [...prefix, ...args], {
+      env: {...process.env, JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS??""} -Djava.io.tmpdir=${temp} -XX:-HeapDumpOnOutOfMemoryError -XX:ErrorFile=/dev/null`},
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });

@@ -1,0 +1,19 @@
+{
+  "name": "bridge-private-collection",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "account_id": "289674003ce29cdea3d925f8392097b6",
+  "r2_buckets": [
+    {
+      "binding": "COLLECTION",
+      "bucket_name": "bridge-private-expressions"
+    }
+  ],
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "media.bridge.rip",
+      "custom_domain": true
+    }
+  ]
+}

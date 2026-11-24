@@ -16,18 +16,18 @@ export const lightColors = {
   "danger": "#b91c1c"
 } as const;
 export const darkColors = {
-  "background": "#16181b",
-  "foreground": "#f2f2f0",
+  "background": "#101012",
+  "foreground": "#f3f1eb",
   "muted": "#a3a3a3",
   "mutedStrong": "#d4d4d4",
   "line": "#2b2e33",
   "lineStrong": "#3a3e44",
   "profileBoxBackground": "#0f1216",
-  "surface": "#202328",
-  "surfaceSubtle": "#1b1e22",
-  "accent": "#60a5fa",
-  "accentSubtle": "#172554",
+  "surface": "#242427",
+  "surfaceSubtle": "#1a1a1e",
+  "accent": "#d5d1c7",
+  "accentSubtle": "#303034",
   "success": "#34d399",
   "danger": "#f87171"
 } as const;
-export const colors = adaptiveColors(lightColors, darkColors);
+export const colors = darkColors;

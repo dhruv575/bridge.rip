@@ -1,3 +1,4 @@
+import {ingestReadSync} from "./read-sync.ts";
 import type { Store } from "./store.ts";
 import { digest } from "./store.ts";
 import { recordReaction } from "./message-context.ts";
@@ -8,8 +9,10 @@ export function ingest(store: Store, user: string, event: any) {
   if (!owner?.account || event.account !== owner.account) return;
   const envelope = event.envelope;
   if (!envelope) return;
+  ingestReadSync(store,user,event);
   const sent = envelope.syncMessage?.sentMessage;
   const message = envelope.dataMessage ?? sent;
+  if(!message)return;
   let group = message?.groupInfo?.groupId;
   if (!group) {
     const address = sent
@@ -99,10 +102,10 @@ export function ingest(store: Store, user: string, event: any) {
       user,
       group,
       sender,
-      (typeof message.message === "string" ? message.message : "").slice(
+      store.vault.text(user, `body:${id}`, (typeof message.message === "string" ? message.message : "").slice(
         0,
         20000,
-      ),
+      )),
       timestamp,
       +!!sent,
       expires,
@@ -139,6 +142,6 @@ export function ingest(store: Store, user: string, event: any) {
     .prepare(
       "INSERT INTO message_meta VALUES(?,?) ON CONFLICT(message_id) DO UPDATE SET json=excluded.json",
     )
-    .run(id, JSON.stringify(meta));
+    .run(id, JSON.stringify(store.vault.metadata(user, id, meta)));
   return id;
 }

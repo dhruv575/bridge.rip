@@ -32,7 +32,7 @@ async function fixture(t: any) {
       return {};
     },
   };
-  const { app, store } = await createApp({ dir, signal });
+  const { app, store } = await createApp({ allowLegacyStorageForTests: true, dir, signal });
   t.after(async () => {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
@@ -323,7 +323,7 @@ test("Signal discovery tolerates null group titles and honors actual expiration 
 
 test("custom domain and legacy origin allowlist stays exact", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "coslack-domain-"));
-  const { app } = await createApp({dir,origin:"https://coslack.co",additionalOrigins:["https://bridge-production-66be6215.up.railway.app"],signal:{close(){},async call(){return {};}}});
+  const { app } = await createApp({ allowLegacyStorageForTests: true,dir,origin:"https://coslack.co",additionalOrigins:["https://bridge-production-66be6215.up.railway.app"],signal:{close(){},async call(){return {};}}});
   t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
   for (const origin of ["https://coslack.co","https://bridge-production-66be6215.up.railway.app"]) {
     assert.equal((await app.inject({url:"/api/health",headers:{origin}})).statusCode,200);

@@ -1,9 +1,10 @@
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
 import type { FastifyInstance } from "fastify";
 import type { Store, User } from "./store.ts";
 import { digest } from "./store.ts";
 import { normalizePhoto } from "./media.ts";
+import { encryptedBytes } from "./vault.ts";
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const cleanFilename = (value: unknown) =>
   typeof value === "string"
@@ -27,6 +28,7 @@ export async function saveFile(
   messageId: string,
   bytes: Buffer,
   name: unknown,
+  sourceId: string = randomUUID(),
 ) {
   const file = await inspectFile(bytes, name);
   let photo: Awaited<ReturnType<typeof normalizePhoto>> | undefined;
@@ -43,17 +45,16 @@ export async function saveFile(
     (message.expires && Number(message.expires) <= Date.now())
   )
     return;
-  const id = digest(
-    messageId + ":" + createHash("sha256").update(bytes).digest("hex"),
-  );
+  const id = digest(messageId + ":file:" + sourceId);
   const photoId = photo ? digest(id + ":preview") : null;
   if (photo)
     store.db
       .prepare("INSERT OR IGNORE INTO photos VALUES(?,?,?,?,?)")
-      .run(photoId, messageId, photo.data, photo.width, photo.height);
+      .run(photoId, messageId, store.vault.bytes(user, `photo:${photoId}`, photo.data), photo.width, photo.height);
   store.db
     .prepare("INSERT OR IGNORE INTO files VALUES(?,?,?,?,?,?)")
-    .run(id, messageId, file.name, file.mime, bytes, photoId);
+    .run(id, messageId, store.vault.text(user, `filename:${id}`, file.name), file.mime, store.vault.bytes(user, `file:${id}`, bytes), photoId);
+  store.db.prepare("INSERT OR IGNORE INTO file_lengths VALUES(?,?)").run(id,bytes.length);
   return id;
 }
 export function fileRoutes(
@@ -124,9 +125,9 @@ export function fileRoutes(
           id,
           req.user.id,
           group,
-          file.name,
+          store.vault.uploadName(file.name),
           file.mime,
-          file.data,
+          store.vault.upload(file.data),
           Date.now() + 3600000,
         );
       return { id, name: file.name, mime: file.mime, size: file.data.length };
@@ -150,6 +151,7 @@ export function fileRoutes(
       .get((req.params as any).id, req.user.id);
     if (!file || !store.permitted(req.user.id, String(file.group_id)))
       return reply.code(404).send({ error: "File unavailable" });
+    if (encryptedBytes(file.data as Uint8Array)) return { encrypted: Buffer.from(file.data as Uint8Array).toString(), context: `file:${file.id}`, mime: String(file.mime) };
     const bytes = Buffer.from(file.data as Uint8Array),
       inline =
         (req.query as any)?.inline === "1" &&

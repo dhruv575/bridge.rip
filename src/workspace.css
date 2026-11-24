@@ -432,7 +432,7 @@
 .slack-message-content {
   min-width: 0;
   flex: 1;
-  padding: 0 !important;
+  padding: 0;
 }
 .slack-message .message-meta {
   display: flex;
@@ -676,8 +676,8 @@
   color: var(--muted);
   min-width: 30px;
   min-height: 29px;
-  padding: 5px !important;
-  border-radius: 5px !important;
+  padding: 5px;
+  border-radius: 5px;
 }
 .composer-toolbar button:hover {
   background: var(--surface);

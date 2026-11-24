@@ -1,10 +1,11 @@
+import {PairExisting} from "./PairExisting";
 import { GroupPicture, Photos } from "./Media";
 import { Avatar } from "./PersonAvatar";
 import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
 import { Button } from "@cosign/ui/Button";
 import { CheckboxField, TextAreaField, TextField } from "@cosign/ui/Field";
 import { StatusMessage } from "@cosign/ui/StatusMessage";
-import { CosignLoader } from "@cosign/ui/CosignLoader";
+import { BrandMark } from "./BrandMark";
 import { useEffect, useRef, useState } from "react";
 import type { Group, Message } from "./api";
 import { Icon } from "./Icons";
@@ -18,12 +19,13 @@ export function ConnectView({
   onConnect: () => void;
 }) {
   const waiting = link?.status === "waiting";
+  const [pairing, setPairing] = useState(false);
   return (
-    <main className="connect-page">
+    <main className={`connect-page${pairing ? " connect-page-pairing" : ""}`}>
       <section className="connect-panel">
-        <CosignLoader size={48} settled />
-        <h1>{waiting ? "Link this device" : "Connect Signal"}</h1>
-        {waiting ? (
+        {pairing ? <Button variant="quietMuted" className="connect-back" onClick={() => setPairing(false)}><span aria-hidden="true">&#8592;</span> Back</Button> : <BrandMark size={44} />}
+        <h1>{waiting ? "Link Signal" : pairing ? "Enter your code" : "Bridge"}</h1>
+        {pairing ? <PairExisting onCancel={() => setPairing(false)} /> : waiting ? (
           <>
             <div className="qr-frame">
               <img
@@ -51,7 +53,7 @@ export function ConnectView({
           <>
             {busy && <div role="status" aria-label="Preparing Signal QR code" className="qr-frame"><SkeletonBlock className="qr-skeleton" corners="lg" /></div>}
             <p className="connect-description">
-              Bring the Signal chats you choose into Coslack.
+              A home for your Signal conversations.
             </p>
             <Button
               size="comfortableRounded"
@@ -64,18 +66,18 @@ export function ConnectView({
                 ? "Generate a new QR code"
                 : "Connect Signal"}
             </Button>
-            <p className="connect-note">No separate account or password.</p>
+            <Button variant="quietMuted" className="connect-secondary" onClick={() => setPairing(true)}>Connect existing account</Button>
           </>
         )}
         {link?.error && (
           <StatusMessage tone="danger">{link.error}</StatusMessage>
         )}
-        <details className="privacy-note">
-          <summary>How your messages are handled</summary>
+        {!pairing && <details className="privacy-note">
+          <summary>Privacy</summary>
           <p>
             Connecting lets this server act as a linked Signal device and
             decrypt incoming messages. Messages and files from your selected
-            channels and eligible direct conversations are saved. Signal
+            channels and eligible direct conversations are saved encrypted for your devices. Signal
             temporarily downloads attachments before filtering; other
             attachments are deleted after processing. Signal account metadata
             remains on the server.
@@ -83,8 +85,9 @@ export function ConnectView({
           <p>
             Each device keeps a private session. You can revoke the bridge in
             Signal’s Linked devices settings.
+            Save your history recovery key in Settings; we cannot recover it if you lose your devices.
           </p>
-        </details>
+        </details>}
       </section>
     </main>
   );
@@ -108,7 +111,7 @@ export function ChooseChats({
     <main className="choose-page">
       <section className="choose-panel">
         <div className="section-heading">
-          <h1>Choose your chats</h1>
+          <h1>Build your first server</h1>
           {onBack && (
             <Button variant="quietMuted" size="compact" onClick={onBack}>
               Cancel
@@ -116,8 +119,8 @@ export function ChooseChats({
           )}
         </div>
         <p className="selection-help">
-          Your selected channels and direct conversations with their members
-          will appear in your workspace.
+          Start with any of your Signal channels. You can add more channels,
+          rename this server, and create other servers whenever you like.
         </p>
         <TextField
           label="Search Signal chats"

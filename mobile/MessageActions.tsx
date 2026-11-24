@@ -1,72 +1,163 @@
-import React, { useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, ZoomIn, ZoomOut } from "react-native-reanimated";
+import {ReactionEmoji} from "./ReactionEmoji";
+import {ReactionOverlay} from "./ReactionOverlay";
+import { MenuItem } from "./GlassMenu";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
-import * as Haptics from "expo-haptics";
-import Svg, { Circle, Path } from "react-native-svg";
-import { Body, Button, IconButton, TextField } from "../vendor/cosign-ui/src/native";
+import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
+
+import { selectionFeedback, successFeedback, reactionOpenFeedback, errorFeedback } from "./haptics";
 import type { Message } from "../src/api";
-
-function ActionIcon({ name }: { name: "more" | "react" | "reply" | "save" }) {
-  const path = name === "react" ? "M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01M21 12a9 9 0 1 1-9-9c1.7 0 3.3.47 4.66 1.28L21 3l-1.28 4.34A8.96 8.96 0 0 1 21 12Z"
-    : name === "reply" ? "m9 17-5-5 5-5m-5 5h9a7 7 0 0 1 7 7"
-    : name === "save" ? "M6 3h12v18l-6-4-6 4V3Z"
-    : "";
-  return <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.foreground} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" accessible={false}>
-    {name === "more" ? <><Circle cx={5} cy={12} r={1} fill={colors.foreground}/><Circle cx={12} cy={12} r={1} fill={colors.foreground}/><Circle cx={19} cy={12} r={1} fill={colors.foreground}/></> : <Path d={path}/>}
-  </Svg>;
-}
-
-export function NativeMessageActions({ message: m, request, onReply, onRefresh }: {
+export function NativeMessageActions({
+  message: m,
+  bubbleAnchor,
+  request,
+  onReply,
+  onRefresh,
+  active,
+  onClose,
+}: {
   message: Message;
+  bubbleAnchor: React.RefObject<React.ComponentRef<typeof View>|null>;
   request: (path: string, data?: unknown, method?: string) => Promise<any>;
   onReply: () => void;
   onRefresh: () => Promise<void>;
+  active?: boolean;
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false), [picker, setPicker] = useState(false), [emoji, setEmoji] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const pending = useRef<{ key: string; id: string } | null>(null);
+  const [closing,setClosing]=useState(false);
+  const [selected,setSelected] = useState<string|null>(null);
+  const [open, setOpen] = useState(false),
+    [custom, setCustom] = useState(false),
+    [emoji, setEmoji] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const anchor = useRef<React.ComponentRef<typeof View>>(null);
+  const running = useRef(false),
+    pending = useRef<{ key: string; id: string } | null>(null);
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+  const close = () => {
+    setClosing(true);
+    setOpen(false);
+    setCustom(false);
+    onClose?.();
+  };
   async function react(value: string, remove = false) {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    selectionFeedback();
+    setError("");
     const key = value + remove;
-    pending.current = pending.current?.key === key ? pending.current : { key, id: Crypto.randomUUID() };
-    setBusy(true); setError("");
+    pending.current =
+      pending.current?.key === key
+        ? pending.current
+        : { key, id: Crypto.randomUUID() };
     try {
-      await request("/messages/" + m.id + "/reactions", { emoji: value, remove, requestId: pending.current.id });
-      pending.current = null; setOpen(false); setPicker(false);
-      await Haptics.selectionAsync();
-      await onRefresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      await request("/messages/" + m.id + "/reactions", {
+        emoji: value,
+        remove,
+        requestId: pending.current.id,
+      });
+      pending.current = null;
+      close();
+      // The reaction was acknowledged; a refresh failure must not report a failed reaction.
+      await onRefresh().catch(() => {});
+    } catch (e) {
+      errorFeedback();
+      setError((e as Error).message);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
   }
-  return <Animated.View layout={LinearTransition.duration(160).reduceMotion(ReduceMotion.System)} style={styles.root}>
-    <View style={styles.reactionRow}>
-      {m.reactions?.map((r) => <Button key={r.emoji} small pill quiet selected={r.mine} disabled={busy} title={`${r.emoji} ${r.count}`} onPress={() => void react(r.emoji, r.mine)} style={[styles.reaction, r.mine && styles.mine]} />)}
-      <IconButton label="Message actions" expanded={open} onPress={() => { void Haptics.selectionAsync(); setOpen(!open); setPicker(false); }} style={styles.more}><ActionIcon name="more"/></IconButton>
-    </View>
-    {open && <Animated.View entering={FadeIn.duration(150).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(100).reduceMotion(ReduceMotion.System)} style={styles.toolbar}>
-      <IconButton label="React" selected={picker} onPress={() => setPicker(!picker)} style={styles.action}><ActionIcon name="react"/></IconButton>
-      <IconButton label="Reply" onPress={() => { void Haptics.selectionAsync(); onReply(); setOpen(false); }} style={styles.action}><ActionIcon name="reply"/></IconButton>
-      <IconButton label={m.saved ? "Saved" : "Save for later"} selected={m.saved} onPress={() => void request("/saved/" + m.id, { state: "saved" }, "PUT").then(() => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); return onRefresh(); }).catch((e) => setError(e.message))} style={styles.action}><ActionIcon name="save"/></IconButton>
-    </Animated.View>}
-    {picker && <Animated.View entering={ZoomIn.duration(180).reduceMotion(ReduceMotion.System)} exiting={ZoomOut.duration(100).reduceMotion(ReduceMotion.System)} style={styles.picker}>
-      <View style={styles.emojiRow}>{["👍","❤️","😂","🎉","🙏","👀"].map((value) => <Button key={value} small quiet title={value} disabled={busy} onPress={() => void react(value)} style={styles.emoji}/>)}</View>
-      <View style={styles.custom}><TextField label="Custom emoji" labelHidden value={emoji} onChangeText={setEmoji} placeholder="Paste emoji"/><Button small title="Add" disabled={!emoji || busy} onPress={() => void react(emoji)}/></View>
-    </Animated.View>}
-    {!!error && <Body accessibilityRole="alert" style={styles.error}>{error}</Body>}
-  </Animated.View>;
-}
+  return (
+    <View ref={anchor} collapsable={false}>
+      <View
+        style={{
+          opacity:open||closing?0:1,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 4,
+        }}
+      >
+        {m.reactions?.flatMap(r=>Array.from({length:Math.min(r.count,3)},(_,copy)=>({...r,copy}))).slice(0,5).map((r,i) => (
+          <Pressable key={r.emoji+r.copy} accessibilityRole="button" accessibilityLabel={`${r.emoji}, ${r.count} reactions. View people`} disabled={busy} onPress={()=>{reactionOpenFeedback();setSelected(r.emoji);setOpen(true);}} style={{width:32,height:32,borderRadius:16,marginLeft:i?-8:0,backgroundColor:r.mine&&r.copy===0?"#1689f8":"#303034",borderWidth:2,borderColor:"#101012",alignItems:"center",justifyContent:"center",zIndex:5-i}}>
+            <ReactionEmoji value={r.emoji} size={20}/>
+          </Pressable>
+        ))}
+      </View>
+      <ReactionOverlay visible={open} onClose={close} onDismiss={()=>setClosing(false)} anchor={bubbleAnchor} reactions={m.reactions??[]} selected={selected} onSelect={setSelected} busy={busy} error={error} onReact={(value,remove)=>void react(value,remove)}>
 
-const styles = StyleSheet.create({
-  root: { alignItems: "flex-start", gap: 6, marginTop: 3 },
-  reactionRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4 },
-  reaction: { minHeight: 27, paddingHorizontal: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceSubtle },
-  mine: { borderColor: colors.accent, backgroundColor: colors.accentSubtle },
-  more: { width: 30, minWidth: 30, minHeight: 30, height: 30, borderRadius: 8 },
-  toolbar: { flexDirection: "row", padding: 3, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.background, shadowColor: "#000", shadowOpacity: .08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  action: { width: 38, minWidth: 38, minHeight: 36, height: 36, borderRadius: 8 },
-  picker: { gap: 8, padding: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.background },
-  emojiRow: { flexDirection: "row", gap: 2 },
-  emoji: { minWidth: 36, minHeight: 36, paddingHorizontal: 4 },
-  custom: { flexDirection: "row", alignItems: "center", gap: 8, width: 220 },
-  error: { color: colors.danger, fontSize: 12 },
-});
+        {active && <>
+        <MenuItem
+          icon="reply" label="Reply"
+          onPress={() => {
+            selectionFeedback();
+            onReply();
+            close();
+          }}
+        />
+        <MenuItem
+          icon="copy" label="Copy text"
+          disabled={!m.body}
+          onPress={() =>
+            void Clipboard.setStringAsync(m.body)
+              .then(close)
+              .catch((e) => setError(e.message))
+          }
+        />
+        <MenuItem
+          icon="bookmark" label={m.saved ? "Saved for later" : "Save for later"}
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            void request("/saved/" + m.id, { state: "saved" }, "PUT")
+              .then(async () => {
+                successFeedback();
+                close();
+                await onRefresh();
+              })
+              .catch((e) => setError(e.message))
+              .finally(() => setBusy(false));
+          }}
+        />
+        </>}
+        <MenuItem icon="smile" label="More reactions" onPress={() => setCustom(!custom)} />
+        {custom && (
+          <View style={{ gap: 8 }}>
+            <TextField
+              label="Emoji"
+              value={emoji}
+              onChangeText={setEmoji}
+              placeholder="Choose an emoji"
+            />
+            <Button
+              title="React"
+              disabled={!emoji || busy}
+              onPress={() => void react(emoji)}
+            />
+          </View>
+        )}
+        {!!error && (
+          <Body accessibilityRole="alert" style={{ color: colors.danger }}>
+            {error}
+          </Body>
+        )}
+      </ReactionOverlay>
+      {!!error && !open && (
+        <Body
+          accessibilityRole="alert"
+          style={{ color: colors.danger, fontSize: 12 }}
+        >
+          {error}
+        </Body>
+      )}
+    </View>
+  );
+}

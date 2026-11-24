@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -9,13 +10,8 @@ import { convertDesktopMessage } from "./desktop-history.ts";
 // Run explicitly on the computer holding Signal Desktop. Never log keys or bodies.
 // The helper uses --ignorewal ONLY to retrieve the key. Actual history is read
 // through SQLCipher in a query-only transaction, including the live WAL.
-async function main() {
-  const [selectionFile, outputFile] = process.argv.slice(2);
-  if (!selectionFile || !outputFile || process.platform !== "win32")
-    throw Error();
-  const selection = JSON.parse(
-    fs.readFileSync(selectionFile, "utf8").replace(/^\uFEFF/, ""),
-  );
+export async function exportDesktopHistory(selection:any) {
+  if(process.platform !== "win32")throw Error("Signal Desktop history source requires Windows");
   const selected = Array.isArray(selection) ? selection : selection.groups;
   const members: { id: string; number?: string }[] = Array.isArray(
     selection.members,
@@ -24,7 +20,6 @@ async function main() {
     : [];
   if (
     !Array.isArray(selected) ||
-    !selected.length ||
     selected.some((g) => typeof g.id !== "string")
   )
     throw Error();
@@ -190,35 +185,10 @@ async function main() {
       }
     }
     db.exec("ROLLBACK");
-    fs.writeFileSync(
-      outputFile,
-      JSON.stringify({
-        account,
-        contacts,
-        messages: process.argv.includes("--context-only")
-          ? messages.filter((m) => m.quote || m.reactions?.length)
-          : messages,
-      }),
-      {
-        mode: 0o600,
-      },
-    );
-    console.log(
-      JSON.stringify({
-        selected: selected.length,
-        found,
-        exported: messages.length,
-        skipped,
-        named: messages.filter((m) => m.senderName).length,
-      }),
-    );
+    return {account, contacts, messages, summary:{selected:selected.length,found,exported:messages.length,skipped}};
   } finally {
     db.close();
   }
 }
-main().catch(() => {
-  console.error(
-    "History export failed. No keys or private message contents were logged.",
-  );
-  process.exitCode = 1;
-});
+async function main(){const [selectionFile,outputFile]=process.argv.slice(2);if(!selectionFile||!outputFile)throw Error();const selection=JSON.parse(fs.readFileSync(selectionFile,"utf8").replace(/^\uFEFF/,""));const result=await exportDesktopHistory(selection);const messages=process.argv.includes("--context-only")?result.messages.filter((m:any)=>m.quote||m.reactions?.length):result.messages;fs.writeFileSync(outputFile,JSON.stringify({...result,messages}),{mode:0o600});console.log(JSON.stringify(result.summary));}
+if(process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)main().catch(()=>{console.error("History export failed. No keys or private contents were logged.");process.exitCode=1;});

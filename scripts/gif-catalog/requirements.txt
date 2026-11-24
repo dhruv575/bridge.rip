@@ -1,0 +1,4 @@
+transformers==5.5.0
+sentencepiece==0.2.3
+Pillow>=12.0
+# Install a platform-appropriate PyTorch build separately. CUDA is recommended.

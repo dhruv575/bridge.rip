@@ -177,7 +177,7 @@ export function MessageActions({
       data-actions-open={open || touchOpen || undefined}
     >
       {!!message.reactions?.length && (
-        <div className="reaction-bar">
+        <div className="reaction-bar" role="group" aria-label="Message reactions">
           {message.reactions?.map((r) => (
             <Button
               key={r.emoji}
@@ -193,12 +193,12 @@ export function MessageActions({
                 " reactions" +
                 (r.mine ? ", including you" : "")
               }
-              title={r.people.join(", ")}
+              title={r.people.length ? r.people.join(", ") : `${r.count} ${r.count===1?"person":"people"}${r.mine?" · Click to remove your reaction":" · Click to react"}`}
               disabled={busy || !onReact}
               onClick={() => void react(r.emoji, r.mine)}
             >
               <Emoji>{r.emoji}</Emoji>
-              <span>{r.count}</span>
+              <span className="reaction-count">{r.count.toLocaleString()}</span>
             </Button>
           ))}
         </div>

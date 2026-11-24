@@ -1,5 +1,8 @@
 import { LoadingRows } from "./LoadingRows";
-import { useEffect, useState } from "react";
+import { PairPhone } from "./PairPhone";
+import { VaultRecovery } from "./VaultControls";
+import { PrivateDownload, PrivateImage } from "./PrivateMedia";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@cosign/ui/Button";
 import { TextField, TextAreaField } from "@cosign/ui/Field";
 import { Avatar } from "./PersonAvatar";
@@ -39,7 +42,6 @@ function Evidence({
         size={32}
         shape="rounded"
         fallback="person"
-        priority
       />
       <div>
         <header>
@@ -56,7 +58,12 @@ function Evidence({
         </header>
         <QuotedMessage message={m} onJump={onJump} />
         <RichText message={m} highlight={highlight} />
-        <MessageMedia message={m} />
+        {searchResult ? (!!m.photos?.length || !!m.files?.length) && (
+          <div className="search-attachments">
+            {!!m.photos?.length && <span><Icon name="image" />{m.photos.length} {m.photos.length === 1 ? "photo" : "photos"}</span>}
+            {!!m.files?.length && <span><Icon name="file" />{m.files.length} {m.files.length === 1 ? "file" : "files"}</span>}
+          </div>
+        ) : <MessageMedia message={m} />}
         <footer>
           <Button
             variant="quietMuted"
@@ -79,6 +86,8 @@ function Evidence({
   );
 }
 export function WorkspaceTools({
+  accountActions,
+  onEditServer,
   view,
   query,
   onQuery,
@@ -89,6 +98,8 @@ export function WorkspaceTools({
   onPerson,
   groups,
 }: {
+  accountActions?: ReactNode;
+  onEditServer?: () => void;
   view: WorkspaceView;
   query: string;
   onQuery: (q: string) => void;
@@ -105,30 +116,15 @@ export function WorkspaceTools({
     [revision, setRevision] = useState(0),
     [offset, setOffset] = useState(0),
     [kind, setKind] = useState("all"),
-    [days, setDays] = useState(1),
-    [answer, setAnswer] = useState<any>(null),
-    [thinking, setThinking] = useState(false),
-    [aiSettings, setAI] = useState<any>(null),
-    [token, setToken] = useState("");
+    [days, setDays] = useState(1);
   const refresh = () => setRevision((n) => n + 1);
-  useEffect(() => {
-    let active = true;
-    void api("/ai/settings")
-      .then((x) => active && setAI(x))
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [view]);
   useEffect(() => {
     setOffset(0);
     setData(null);
-    setAnswer(null);
     setError("");
-    setToken("");
   }, [view, query, kind, days, personId]);
   useEffect(() => {
-    if (view === "chats") return;
+    if (view === "chats" || view === "settings") { setLoading(false); return; }
     let active = true;
     setLoading(true);
     setError("");
@@ -179,27 +175,10 @@ export function WorkspaceTools({
     personId,
   ]);
   useEffect(() => {
-    const t = setInterval(refresh, 15000);
+    if (loading || view === "settings" || view === "chats") return;
+    const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
     return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (!answer?.id) return;
-    let active = true;
-    const t = setInterval(() => {
-      void api("/ai/results/" + answer.id).catch(() => {
-        if (active) {
-          setAnswer(null);
-          setError(
-            "That answer expired or its sources changed. Generate it again.",
-          );
-        }
-      });
-    }, 5000);
-    return () => {
-      active = false;
-      clearInterval(t);
-    };
-  }, [answer?.id]);
+  }, [loading, view]);
   async function act(fn: () => Promise<void>) {
     setError("");
     try {
@@ -208,25 +187,6 @@ export function WorkspaceTools({
     } catch (e) {
       setError((e as Error).message);
     }
-  }
-  async function ask() {
-    setThinking(true);
-    setAnswer(null);
-    await act(async () => {
-      const result = await api("/ai/answer", {
-        kind:
-          view === "people"
-            ? "person"
-            : view === "catch-up"
-              ? "catch-up"
-              : "search",
-        q: query,
-        person: personId || undefined,
-        days,
-      });
-      setAnswer(result);
-    });
-    setThinking(false);
   }
   function save(m: ResultMessage) {
     void act(async () => {
@@ -241,48 +201,6 @@ export function WorkspaceTools({
     library: "Library",
     settings: "Settings",
   };
-  const aiControl = (
-    <div className="ai-control" data-enabled={Boolean(aiSettings?.enabled)}>
-      {aiSettings?.enabled ? (
-        <Button
-          variant="quietMuted"
-          size="compact"
-          disabled={
-            thinking ||
-            !aiSettings?.configured ||
-            (view === "search" && !query.trim())
-          }
-          onClick={() => void ask()}
-        >
-          {thinking
-            ? "Luna is reading..."
-            : view === "catch-up"
-              ? "Summarize with Luna"
-              : view === "people"
-                ? "Summarize context"
-                : "Ask Luna"}
-        </Button>
-      ) : (
-        <Button
-          variant="secondary"
-          size="compact"
-          onClick={() =>
-            void act(async () => {
-              const x = await api("/ai/settings", { enabled: true }, "PUT");
-              setAI({ ...aiSettings, ...x });
-            })
-          }
-        >
-          Enable Luna
-        </Button>
-      )}
-      <span>
-        {aiSettings?.enabled
-          ? "Answers cite your retained messages."
-          : "Enabling sends relevant message excerpts to OpenAI when you ask."}
-      </span>
-    </div>
-  );
   return (
     <div className={"tools-page tools-" + view}>
       {view !== "search" && <header className="tools-header">
@@ -300,7 +218,7 @@ export function WorkspaceTools({
       </header>}
       <div className="tools-controls">
         {["search", "library", "people"].includes(view) && !personId && (
-          <div className="tools-search-field"><Icon name="search" /><TextField
+          <div className="tools-search-field"><Icon name="search" /><TextField appearance="plainSearch"
             label={
               view === "search"
                 ? "Search all messages"
@@ -311,14 +229,14 @@ export function WorkspaceTools({
             labelHidden
             placeholder={
               view === "search"
-                ? "Search messages or ask a question"
+                ? "Search messages"
                 : view === "library"
                   ? "Find a link, file, or image"
                   : "Search names or shared channels"
             }
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-          /></div>
+          />{query && <button className="search-clear" aria-label="Clear search" onClick={() => onQuery("")}>×</button>}</div>
         )}{" "}
         {view === "catch-up" && (
           <>
@@ -341,14 +259,12 @@ export function WorkspaceTools({
                 onClick={() =>
                   void act(async () => {
                     await api("/read", { through: data.through });
-                    setAnswer(null);
                   })
                 }
               >
                 Mark caught up
               </Button>
             </div>
-            {aiControl}
             {data?.due > 0 && (
               <StatusMessage tone="warning">
                 {data.due} follow-up{data.due === 1 ? " is" : "s are"} due.
@@ -373,43 +289,11 @@ export function WorkspaceTools({
         )}
       </div>
       {error && <StatusMessage tone="danger">{error}</StatusMessage>}
-      {((loading && !data) || (view === "settings" && !aiSettings)) && (
-        <LoadingRows label={"Loading " + titles[view].toLowerCase()} kind={view} />
-      )}
-      {thinking && <LoadingRows label="Luna is reading" count={2} />}
-      {answer && (
-        <section className="ai-answer">
-          <header>
-            <h3>Luna</h3>
-            <Button
-              variant="quietMuted"
-              size="compact"
-              onClick={() => setAnswer(null)}
-            >
-              Dismiss
-            </Button>
-          </header>
-          {answer.items.map((item: any, i: number) => (
-            <div key={i}>
-              <p>{item.text}</p>
-              <div className="answer-sources">
-                {item.sourceIds.map((id: string, j: number) => (
-                  <Button
-                    key={id}
-                    variant="quietMuted"
-                    size="compact"
-                    onClick={() => onJump(id)}
-                  >
-                    {answer.sources.find((s: any) => s.id === id)?.senderName ??
-                      "Source"}{" "}
-                    - {j + 1}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <small>{answer.notice}</small>
-        </section>
+      {(loading && !data) && (
+        <>
+        {(view === "search" || view === "library") && <p className="sidebar-empty">Preparing encrypted history on this device. The first load can take a moment.</p>}
+        <LoadingRows label={view === "search" || view === "library" ? "Preparing encrypted history on this device. The first load can take a moment." : "Loading " + titles[view].toLowerCase()} kind={view} />
+        </>
       )}
       <div className="tools-results">
         {view === "search" && data && (
@@ -477,8 +361,7 @@ export function WorkspaceTools({
                   </Button>
                 </div>
               </div>
-              {aiControl}
-              <h3 className="context-section">Shared context</h3>
+                <h3 className="context-section">Shared context</h3>
               {data.messages?.map((m: ResultMessage) => (
                 <Evidence
                   key={m.id}
@@ -489,7 +372,7 @@ export function WorkspaceTools({
               ))}
             </>
           ) : (
-            <><p className="results-count">{Array.isArray(data) ? data.length : 0} people in your selected conversations</p><div className="people-grid">
+            <><p className="results-count">{Array.isArray(data) ? data.length : 0} people across your servers</p><div className="people-grid">
               {Array.isArray(data) && !data.length && <div className="tools-empty"><Icon name="group" /><h3>No people found</h3><p>Try another name or channel.</p></div>}
               {Array.isArray(data) &&
                 data.map((p: any) => (
@@ -545,17 +428,17 @@ export function WorkspaceTools({
             </p>
             {!data.items.length && !loading && <div className="tools-empty"><Icon name="file" /><h3>Nothing here yet</h3><p>Links and files from your conversations appear here.</p></div>}
             {data.items.map((r: any) => (
-              <article className="resource-row" key={r.id}>
-                <span className="resource-type" aria-label={r.kind}><Icon name={r.kind === "links" ? "link" : r.kind === "images" ? "image" : "file"} /></span>
+              <article className={"resource-row resource-" + r.kind} key={r.id}>
+                {r.kind === "images" ? <PrivateDownload href={r.url} download={r.title} className="resource-thumbnail"><PrivateImage src={r.url} alt={r.title} loading="lazy" /></PrivateDownload> : <span className="resource-type" aria-label={r.kind}><Icon name={r.kind === "links" ? "link" : "file"} /></span>}
                 <div>
-                  {r.kind === "links" ? <LinkCard messageId={r.sources[0]?.id ?? ""} preview={{ url: r.url, title: r.title === r.url ? undefined : r.title, description: r.description }} /> : <><a
+                  {r.kind === "links" ? <LinkCard messageId={r.sources[0]?.id ?? ""} preview={{ url: r.url, title: r.title === r.url ? undefined : r.title, description: r.description, image: r.image }} /> : <><PrivateDownload
                     href={r.url}
                     target={r.kind === "links" ? "_blank" : undefined}
                     rel="noopener noreferrer"
                     download={r.kind !== "links" ? r.title : undefined}
                   >
                     {r.title}
-                  </a>
+                  </PrivateDownload>
                   <p>
                     {r.description ||
                       (r.kind === "links"
@@ -580,126 +463,19 @@ export function WorkspaceTools({
             ))}
           </>
         )}
-        {view === "settings" && data && aiSettings && (
+        {view === "settings" && (
           <>
-            <section className="settings-section">
-              <h3>Luna</h3>
-              <p>
-                Relevant message excerpts are sent to OpenAI only when you
-                request an answer or summary. Search, saved messages, and the
-                library work without AI.
-              </p>
-              <Button
-                variant="secondary"
-                size="compact"
-                onClick={() =>
-                  void act(async () => {
-                    const x = await api(
-                      "/ai/settings",
-                      { enabled: !aiSettings?.enabled },
-                      "PUT",
-                    );
-                    setAI({ ...aiSettings, ...x });
-                    setAnswer(null);
-                  })
-                }
-              >
-                {aiSettings?.enabled ? "Disable Luna" : "Enable Luna"}
-              </Button>
-              <p className="settings-note">
-                Model: {aiSettings?.model ?? "gpt-5.6-luna"}
-              </p>
-            </section>
-            <section className="settings-section">
-              <h3>Connect your assistant</h3>
-              <p>
-                The read-only MCP can search your selected conversations and
-                read context. Tokens expire after 30 days and can be revoked
-                here.
-              </p>
-              <Button
-                size="compact"
-                onClick={() =>
-                  void act(async () => {
-                    const x = await api("/mcp/tokens", {
-                      label: "My assistant",
-                    });
-                    setToken(x.token);
-                  })
-                }
-              >
-                Create MCP token
-              </Button>
-              {token && (
-                <div className="mcp-config">
-                  <TextAreaField
-                    label="MCP connection"
-                    rows={6}
-                    readOnly
-                    value={JSON.stringify(
-                      {
-                        url: location.origin + "/api/mcp",
-                        headers: { Authorization: "Bearer " + token },
-                      },
-                      null,
-                      2,
-                    )}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    onClick={() =>
-                      void navigator.clipboard
-                        .writeText(
-                          JSON.stringify(
-                            {
-                              url: location.origin + "/api/mcp",
-                              headers: { Authorization: "Bearer " + token },
-                            },
-                            null,
-                            2,
-                          ),
-                        )
-                        .catch(() =>
-                          setError("Select the connection text to copy it."),
-                        )
-                    }
-                  >
-                    Copy connection
-                  </Button>
-                  <p>Copy this now. The token is only shown once.</p>
-                </div>
-              )}
-              {Array.isArray(data) &&
-                data.map((t: any) => (
-                  <div className="token-row" key={t.id}>
-                    <span>
-                      {t.label} - expires{" "}
-                      {new Date(t.expires).toLocaleDateString()}
-                    </span>
-                    <Button
-                      variant="quietMuted"
-                      size="compact"
-                      onClick={() =>
-                        void act(async () => {
-                          await api("/mcp/tokens/" + t.id, undefined, "DELETE");
-                          setToken("");
-                        })
-                      }
-                    >
-                      Revoke
-                    </Button>
-                  </div>
-                ))}
-            </section>
-            <section className="settings-section">
-              <h3>Shared profile pictures</h3>
-              <p>
-                Backend-managed pictures follow each person's stable Signal ID
-                across Coslack sessions. Signal pictures are used when no shared
-                picture is set.
-              </p>
-            </section>
+            <div className="settings-layout">
+              <section className="settings-group"><h3>Your server</h3>
+                {onEditServer && <button className="settings-action-row" aria-label="Edit server" onClick={onEditServer}><span className="settings-row-icon"><Icon name="group" /></span><span><strong>Edit server</strong><small>Name, icon and channels</small></span><Icon name="chevron" /></button>}
+              </section>
+              <section className="settings-group"><h3>Devices and security</h3>
+                <details className="settings-disclosure"><summary><span className="settings-row-icon"><Icon name="link" /></span><span><strong>Connect your phone</strong><small>Pair with your existing account</small></span></summary><PairPhone /></details>
+                <details className="settings-disclosure"><summary><span className="settings-row-icon"><Icon name="lock" /></span><span><strong>Recovery key</strong><small>Keep a backup of your encrypted history</small></span></summary><VaultRecovery /></details>
+              </section>
+              {accountActions && <section className="settings-group"><h3>This device</h3><div className="settings-device-actions">{accountActions}</div></section>}
+              <p className="settings-privacy-note"><Icon name="lock" /> History is encrypted. Search stays on this device.</p>
+            </div>
           </>
         )}
       </div>

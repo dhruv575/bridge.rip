@@ -17,7 +17,7 @@ test("history is account-scoped, idempotent, paginated without timestamp gaps, a
       .toBuffer()
   ).toString("base64");
   let profileReady = false;
-  const { app, store } = await createApp({
+  const { app, store } = await createApp({ allowLegacyStorageForTests: true,
     dir,
     signal: {
       close() {},

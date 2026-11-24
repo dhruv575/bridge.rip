@@ -1,0 +1,44 @@
+/* Bridge owns its product palette independently of the vendored controls. */
+:root, :root[data-theme] { color-scheme: dark; --background:#101012; --foreground:#f3f1eb; --surface:#242427; --surface-subtle:#1a1a1e; --muted:#a1a1a8; --muted-strong:#c7c7cd; --line:#2c2c32; --line-strong:#414148; --line-subtle:#222226; --accent:#e3dfd5; --accent-hover:#ffffff; --accent-subtle:#303034; --accent-line:#55555d; --success:#9fd6b6; --success-subtle:#193329; --danger:#f69a9a; --danger-subtle:#3c2226; --warning:#e6c38c; --warning-subtle:#352d20; --profile-box-background:#1a1a1e; }
+.server-brand { background:var(--foreground); color:var(--background); border-radius:14px; }
+.server-channel-choice:has(input:checked) .channel-choice-check { color:var(--background); }
+.qr-frame { background:#fff; }
+.server-dialog::backdrop { background:#0009; }
+.shared-media img, .resource-thumbnail img { outline-color:#ffffff18; }
+
+.pair-existing { display:grid;gap:16px;width:100%;text-align:left;margin:12px 0; }
+.pair-existing p { font-size:13px;line-height:1.6;color:var(--muted-strong); }
+
+/* A minimal entrance: one identity, two actions, optional privacy details. */
+.connect-page { display:flex; min-height:100%; padding:40px 32px; background:var(--background); }
+.connect-panel { max-width:340px; margin:auto; padding:24px 0; }
+.connect-panel h1 { text-align:center; font-size:30px; line-height:36px; letter-spacing:-.8px; font-weight:500; margin:20px 0 12px; }
+.connect-description { font-size:15px; line-height:24px; margin:0; color:var(--muted); }
+.connect-action { width:100%; min-height:50px; margin-top:42px; border-radius:14px; font-size:15px; }
+.connect-secondary { width:100%; min-height:48px; margin-top:10px; border-radius:14px; }
+.connect-back { align-self:flex-start; margin-left:-12px; margin-bottom:24px; }
+.connect-panel .privacy-note { border:0; margin-top:36px; padding:0; color:var(--muted); }
+.connect-panel .privacy-note summary { font-size:12px; color:var(--muted); padding:10px; }
+.connect-panel .qr-frame { margin-top:16px; border-radius:20px; padding:16px; }
+.connect-panel .pair-existing { margin:8px 0 0; gap:24px; }
+.connect-panel .pair-existing > p { text-align:left; margin:0; font-size:14px; line-height:23px; color:var(--muted); }
+.connect-panel .pair-existing button { min-height:50px; border-radius:14px; }
+
+.connect-panel .connect-secondary { background:var(--surface); border:1px solid var(--line); color:var(--foreground); }
+.connect-panel .connect-secondary:hover { background:#2d2d31; }
+.connect-page-pairing .connect-panel { margin:0 auto; padding-top:12px; align-items:stretch; }
+.connect-page-pairing .connect-back { margin-bottom:48px; min-height:44px; gap:8px; }
+.connect-page-pairing h1 { text-align:left; font-size:28px; line-height:34px; margin:0 0 12px; }
+.connect-page-pairing .pair-existing { gap:20px; }
+.connect-page-pairing .pair-existing > p { margin:0; }
+.pairing-location { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--foreground); margin-top:-10px; margin-bottom:16px; }
+.pairing-location span { color:var(--muted); }
+@media(min-width:650px) { .connect-page-pairing .connect-panel { padding-top:72px; } }
+
+.pairing-qr { background:#fff; padding:8px; border-radius:20px; width:fit-content; max-width:100%; }
+.pairing-qr img { display:block; width:240px; max-width:100%; height:auto; border-radius:12px; }
+
+.pairing-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.pairing-fallback { margin-top:16px; color:var(--muted); font-size:12px; }
+.pairing-fallback summary { cursor:pointer; padding:8px 0; }
+.pairing-fallback code { display:block; overflow-wrap:anywhere; padding:12px; background:var(--background); border-radius:10px; }

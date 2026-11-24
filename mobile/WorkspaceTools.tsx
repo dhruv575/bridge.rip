@@ -1,19 +1,29 @@
+import { GlassMenu, MenuItem } from "./GlassMenu";
+import { MediaGallery } from "./MediaGallery";
+import { MediaPlayer } from "./MediaPlayer";
+import { PrivateImage } from "./PrivateImage";
+import { LoadingRows, EmptyState, AppSheet, ActionButton } from "./Ui";
 import React, { useEffect, useState } from "react";
 import { Modal, ScrollView, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
-import { CosignLoader } from "../vendor/cosign-ui/src/native/CosignLoader";
+import { ActivityIndicator } from "react-native";
 import { MessageContent } from "./MessageContent";
+import { nativeSecret } from "./vault";
 export function NativeWorkspace({
   request,
+  initialView = "Library",
+  onSignOut,
   token,
   server,
   onClose,
   onDM,
   onJump,
 }: {
+  initialView?: string;
+  onSignOut: () => void;
   request: (path: string, data?: unknown, method?: string) => Promise<any>;
   token: string;
   server: string;
@@ -21,7 +31,9 @@ export function NativeWorkspace({
   onDM: (id: string) => void;
   onJump: (message: { id: string; groupId: string; timestamp: number }) => void;
 }) {
-  const [view, setView] = useState("Search"),
+  const [more, setMore] = useState(false);
+  const [view, setView] = useState(initialView),
+    [recovery, setRecovery] = useState(""),
     [query, setQuery] = useState(""),
     [person, setPerson] = useState(""),
     [offset, setOffset] = useState(0),
@@ -29,8 +41,6 @@ export function NativeWorkspace({
     [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0),
-    [answer, setAnswer] = useState<any>(null),
-    [settings, setSettings] = useState<any>(null),
     [busy, setBusy] = useState(false),
     [source, setSource] = useState<any>(null);
   async function act(fn: () => Promise<void>) {
@@ -47,11 +57,15 @@ export function NativeWorkspace({
   }
   useEffect(() => {
     setData(null);
-    setAnswer(null);
     setOffset(0);
   }, [view, query, person, days]);
   useEffect(() => {
     let active = true;
+    setError("");
+    if (view === "Search" && !query.trim()) {
+      setData({ messages: [] });
+      return;
+    }
     const timer = setTimeout(() => {
       const route =
         view === "Search"
@@ -69,31 +83,16 @@ export function NativeWorkspace({
                     encodeURIComponent(query) +
                     "&offset=" +
                     offset
-                  : "/ai/settings";
+                  : "/me";
       void request(route)
         .then((x) => active && setData(x))
         .catch((e) => active && setError(e.message));
-      void request("/ai/settings")
-        .then((x) => active && setSettings(x))
-        .catch(() => {});
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
     };
   }, [view, query, person, days, offset, revision]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setRevision((n) => n + 1);
-      if (answer?.id)
-        void request("/ai/results/" + answer.id).catch(() => setAnswer(null));
-      if (source)
-        void request("/message/" + source.id)
-          .then(setSource)
-          .catch(() => setSource(null));
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [answer?.id, source?.id]);
   const open = (id: string) =>
     void act(async () => setSource(await request("/message/" + id)));
   const messages =
@@ -103,16 +102,53 @@ export function NativeWorkspace({
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <Button quiet back title="Chats" onPress={onClose} />
-        {view !== "Search" && <Body accessibilityRole="header" style={styles.title}>{view}</Body>}
-        <View style={{ flex: 1 }} />
+        <ActionButton label="Back to chat" icon="back" onPress={onClose} />
+        {view !== "Search" && (
+          <Body accessibilityRole="header" style={styles.title}>
+            {view}
+          </Body>
+        )}
+        <View style={{ flex: 1 }} /><ActionButton label="More tools" icon="more" onPress={()=>setMore(true)}/>
       </View>
       {["Search", "Library", "People"].includes(view) && !person && (
-        <View style={styles.search}><TextField label="Search" labelHidden appearance="search" placeholder={view === "Search" ? "Search messages" : `Search ${view.toLowerCase()}`} value={query} onChangeText={setQuery}/></View>
+        <View style={styles.search}>
+          <TextField
+            label="Search"
+            labelHidden
+            appearance="search"
+            placeholder={
+              view === "Search"
+                ? "Search messages"
+                : `Search ${view.toLowerCase()}`
+            }
+            value={query}
+            onChangeText={setQuery}
+          />
+        </View>
       )}
-      {!!error && <Body accessibilityRole="alert" style={styles.error}>{error}</Body>}
-      <ScrollView contentContainerStyle={styles.content} keyboardDismissMode="interactive">
-        {data === null && !error && <View style={styles.loading}><CosignLoader size={28}/></View>}
+      {!!error && (
+        <Body accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Body>
+      )}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="interactive"
+      >
+        {data === null && !error && <LoadingRows />}
+        {view === "Search" && !query.trim() && (
+          <EmptyState
+            title="Find a message"
+            detail="Search across your conversations."
+          />
+        )}
+        {!!error && (
+          <Button
+            secondary
+            title="Try again"
+            onPress={() => setRevision((n) => n + 1)}
+          />
+        )}
         {view === "Catch up" && (
           <>
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -135,62 +171,11 @@ export function NativeWorkspace({
               onPress={() =>
                 void act(async () => {
                   await request("/read", { through: data.through });
-                  setAnswer(null);
                 })
               }
             />
           </>
         )}
-        {(view === "Search" ||
-          view === "Catch up" ||
-          (view === "People" && person)) && (
-          <>
-            <Button
-              small
-              title={settings?.enabled ? "Ask Luna" : "Enable Luna"}
-              disabled={busy}
-              onPress={() =>
-                void act(async () => {
-                  if (!settings?.enabled) {
-                    await request("/ai/settings", { enabled: true }, "PUT");
-                    return;
-                  }
-                  setAnswer(
-                    await request("/ai/answer", {
-                      kind:
-                        view === "People"
-                          ? "person"
-                          : view === "Catch up"
-                            ? "catch-up"
-                            : "search",
-                      q: query,
-                      person: person || undefined,
-                      days,
-                    }),
-                  );
-                })
-              }
-            />
-            <Body style={{ fontSize: 12, color: colors.muted }}>
-              When enabled, asking Luna sends relevant message excerpts to
-              OpenAI.
-            </Body>
-          </>
-        )}
-        {answer?.items?.map((item: any, i: number) => (
-          <View key={i} style={{ gap: 6 }}>
-            <Body>{item.text}</Body>
-            {item.sourceIds.map((id: string, j: number) => (
-              <Button
-                key={id}
-                quiet
-                small
-                title={"Source " + (j + 1)}
-                onPress={() => open(id)}
-              />
-            ))}
-          </View>
-        ))}
         {view === "People" &&
           (person ? (
             <>
@@ -309,7 +294,39 @@ export function NativeWorkspace({
         ))}
         {view === "Library" &&
           data?.items?.map((r: any) => (
-            <View key={r.id} style={{ gap: 6 }}>
+            <View
+              key={r.id}
+              style={{
+                gap: 8,
+                padding: 14,
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: 16,
+              }}
+            >
+              {r.kind === "images" && (
+                <MediaGallery
+                  server={server}
+                  token={token}
+                  photos={[{ id: r.id, url: r.url, width: 1, height: 1 }]}
+                />
+              )}
+              {(r.kind === "video" || r.kind === "audio") && (
+                <MediaPlayer
+                  file={{ ...r, name: r.title }}
+                  server={server}
+                  token={token}
+                />
+              )}
+              {r.image && (
+                <PrivateImage
+                  source={{
+                    uri: server + r.image,
+                    headers: { Authorization: "Bearer " + token },
+                  }}
+                  style={{ height: 180, width: "100%", borderRadius: 12 }}
+                  resizeMode="cover"
+                />
+              )}
               <Body style={{ fontFamily: "GeistSemibold" }}>{r.title}</Body>
               <Body>{r.description || r.kind}</Body>
               {r.sources.slice(0, 3).map((s: any) => (
@@ -325,65 +342,88 @@ export function NativeWorkspace({
           ))}
         {view === "Settings" && (
           <>
-            <Body>Luna: {settings?.model}</Body>
-            <Button
-              title={settings?.enabled ? "Disable Luna" : "Enable Luna"}
-              onPress={() =>
-                void act(async () => {
-                  await request(
-                    "/ai/settings",
-                    { enabled: !settings?.enabled },
-                    "PUT",
-                  );
-                  setAnswer(null);
-                })
-              }
-            />
-            <Body>
-              Shared profile pictures are managed in the backend by stable
-              Signal ID. Configure read-only MCP connections in Bridge on web or
-              desktop.
+            <View
+              style={{
+                backgroundColor: colors.surfaceSubtle,
+                padding: 20,
+                borderRadius: 20,
+                gap: 12,
+              }}
+            >
+              <Body style={{ fontFamily: "GeistSemibold", fontSize: 18 }}>
+                Encrypted history
+              </Body>
+              <Body style={{ color: colors.muted, lineHeight: 21 }}>
+                Save a recovery key so you can unlock your history on another
+                device.
+              </Body>
+              <Button
+                secondary
+                title={recovery ? "Hide recovery key" : "Show recovery key"}
+                onPress={() => setRecovery(recovery ? "" : nativeSecret())}
+              />
+              {!!recovery && <Body selectable>{recovery}</Body>}
+            </View>
+            <View
+              style={{
+                backgroundColor: colors.surfaceSubtle,
+                padding: 20,
+                borderRadius: 20,
+                gap: 12,
+              }}
+            >
+              <Body style={{ fontFamily: "GeistSemibold", fontSize: 18 }}>
+                This device
+              </Body>
+              <Button quiet title="End session" onPress={onSignOut} />
+            </View>
+            <Body style={{ color: colors.muted, fontSize: 12 }}>
+              Your history is encrypted. Search stays on this device.
             </Body>
           </>
         )}
-        {["Search", "Library"].includes(view) && (
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <Button
-              small
-              title="Previous"
-              disabled={!offset}
-              onPress={() => setOffset(Math.max(0, offset - 50))}
-            />
-            <Button
-              small
-              title="Next"
-              disabled={!data?.hasMore}
-              onPress={() => setOffset(offset + 50)}
-            />
-          </View>
-        )}
+        {["Search", "Library"].includes(view) &&
+          data &&
+          (offset > 0 || data.hasMore) && (
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Button
+                small
+                title="Previous"
+                disabled={!offset}
+                onPress={() => setOffset(Math.max(0, offset - 50))}
+              />
+              <Button
+                small
+                title="Next"
+                disabled={!data?.hasMore}
+                onPress={() => setOffset(offset + 50)}
+              />
+            </View>
+          )}
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.nav} contentContainerStyle={styles.navContent}>
-        {["Search", "Catch up", "People", "Follow-ups", "Library", "Settings"].map((v) => (
-          <Button small pill quiet selected={view === v} key={v} title={v} style={[styles.navItem, view === v && styles.navSelected]} onPress={() => {
-            void Haptics.selectionAsync();
-            setView(v); setPerson(""); setQuery("");
-          }}/>
+      <GlassMenu visible={more} onClose={() => setMore(false)} label="Explore">
+        {["Library", "People", "Catch up", "Follow-ups", "Settings"].map((v) => (
+          <MenuItem
+            key={v}
+            icon={({Library:"photo",People:"people","Catch up":"clock","Follow-ups":"bookmark",Settings:"settings"} as const)[v as "Library"]}
+            label={v}
+            onPress={() => {
+              setView(v);
+              setPerson("");
+              setQuery("");
+              setMore(false);
+            }}
+          />
         ))}
-      </ScrollView>
-      <Modal
-        visible={!!source}
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSource(null)}
-      >
-        <SafeAreaView style={{ flex: 1, padding: 20, gap: 12 }}>
-          <Button quiet title="Close message" onPress={() => setSource(null)} />
+      </GlassMenu>
+      <AppSheet visible={!!source} title="Message" onClose={()=>setSource(null)}>
           {source && (
             <ScrollView>
               <Body>
                 {source.senderName} -{" "}
                 {new Date(source.timestamp).toLocaleString()}
               </Body>
+              {!!source.photos?.length&&<MediaGallery photos={source.photos} token={token} server={server}/>}
               <MessageContent
                 message={source}
                 token={token}
@@ -397,22 +437,52 @@ export function NativeWorkspace({
               />
             </ScrollView>
           )}
-        </SafeAreaView>
-      </Modal>
+      </AppSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  header: { minHeight: 52, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderColor: colors.line },
+  header: {
+    minHeight: 52,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
   title: { fontFamily: "GeistSemibold", fontSize: 15 },
   search: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  error: { marginHorizontal: 16, padding: 10, color: colors.danger, backgroundColor: colors.surfaceSubtle, borderRadius: 8 },
-  content: { gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 },
+  error: {
+    marginHorizontal: 16,
+    padding: 10,
+    color: colors.danger,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 8,
+  },
+  content: {
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 24,
+  },
   loading: { alignItems: "center", paddingVertical: 48 },
-  result: { gap: 7, borderWidth: 1, borderColor: colors.line, borderRadius: 11, padding: 13, backgroundColor: colors.background },
-  nav: { flexGrow: 0, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
+  result: {
+    gap: 7,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 11,
+    padding: 13,
+    backgroundColor: colors.background,
+  },
+  nav: {
+    flexGrow: 0,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.background,
+  },
   navContent: { gap: 4, paddingHorizontal: 12, paddingVertical: 9 },
   navItem: { minHeight: 34, paddingHorizontal: 12 },
   navSelected: { backgroundColor: colors.surface },

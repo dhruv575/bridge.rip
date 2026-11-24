@@ -1,3 +1,14 @@
+import {PrivateCollection} from "./PrivateCollection";
+import { mentionAt } from "./mentionRanges";
+import {conversationSuggestions} from "./conversationSuggestions";
+import {useReadReceipt} from "./useReadReceipt";
+import {api} from "./api";
+import {ChatMessageContent} from "./ChatMessageContent";
+import { InlineSearch } from "./InlineSearch";
+import { IconMenu } from "./IconMenu";
+import { historyLabel } from "./historyStatus";
+import type { HistoryStatus } from "./useServers";
+import { belongsToServer, type ServerScope } from "./serverScope";
 import { LoadingRows } from "./LoadingRows";
 import type { ReactNode } from "react";
 import { MessageActions, QuotedMessage } from "./MessageActions";
@@ -39,12 +50,21 @@ const day = (n: number) =>
     day: "numeric",
   });
 export function InboxView({
+  serverPanel,
+  serverScope,
+  history,
+  serverName,
+  serverSummary,
+  serverId,
+  onManageChannels,
+  channelIds,
   panel,
   toolView = "chats",
   onToolView,
   onReact,
   onSave,
   onJump,
+  onLatest,
   focusId,
   groups,
   selected,
@@ -62,7 +82,19 @@ export function InboxView({
   onRemoveUpload,
   search = "",
   onSearch,
+  onRead=()=>{},
+  session="",
 }: {
+  session?:string;
+  onRead?:(group:string,through:number)=>void;
+  serverPanel?: ReactNode;
+  serverScope?: ServerScope;
+  history?:HistoryStatus;
+  serverName?: string;
+  serverSummary?: string;
+  serverId?: string;
+  onManageChannels?: () => void;
+  channelIds?: string[];
   panel?: ReactNode;
   toolView?: WorkspaceView;
   onToolView?: (v: WorkspaceView) => void;
@@ -74,6 +106,7 @@ export function InboxView({
   ) => Promise<void>;
   onSave?: (m: Message) => Promise<void>;
   onJump?: (id: string) => void;
+  onLatest?:()=>void;
   focusId?: string;
   groups: Group[];
   selected: string;
@@ -96,6 +129,12 @@ export function InboxView({
   search?: string;
   onSearch?: (value: string) => void;
 }) {
+  const [collectionOpen,setCollectionOpen]=useState(false);
+  const [searchOpen,setSearchOpen]=useState(false),[inlineQuery,setInlineQuery]=useState(""),[searchScope,setSearchScope]=useState<string|undefined>();
+  const searchOrigin=useRef({detail:false,view:toolView});
+  const closeInlineSearch=(restore=true)=>{setSearchOpen(false);setInlineQuery("");if(restore){setMobileDetail(searchOrigin.current.detail);onToolView?.(searchOrigin.current.view=== "search"?"chats":searchOrigin.current.view);}};
+  const openInlineSearch=(scope?:string)=>{if(!searchOpen)searchOrigin.current={detail:mobileDetail,view:toolView};setSearchScope(scope);setInlineQuery("");setSearchOpen(true);setMobileDetail(true);onToolView?.("chats");};
+  useEffect(()=>{if(toolView==="search")openInlineSearch();},[toolView]);
   const [sentIn, setSentIn] = useState("");
   useEffect(() => {
     if (!sentIn) return;
@@ -122,6 +161,17 @@ export function InboxView({
     [linkTitle, setLinkTitle] = useState("");
   const [showLatest, setShowLatest] = useState(false),
     [newMessages, setNewMessages] = useState(0);
+  const [composerMenu, setComposerMenu] = useState(false);
+  const composerMenuRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!composerMenu) return;
+    const outside = (e: PointerEvent) => { if (!composerMenuRoot.current?.contains(e.target as Node)) setComposerMenu(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { setComposerMenu(false); composerMenuRoot.current?.querySelector<HTMLButtonElement>("button")?.focus(); } };
+    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [composerMenu]);
+  useEffect(() => setComposerMenu(false), [selected, toolView]);
+  useEffect(() => { setMode("home"); setMobileDetail(false); setSearchOpen(false); setInlineQuery(""); }, [serverId]);
   const lastTail = useRef<{ group: string; timestamp: number } | null>(null);
   const content = useRef<HTMLDivElement>(null);
   const [membersLoading, setMembersLoading] = useState(false);
@@ -130,8 +180,10 @@ export function InboxView({
     lastGroup = useRef(""),
     textarea = useRef<HTMLTextAreaElement>(null),
     fileInput = useRef<HTMLInputElement>(null),
+    photoInput = useRef<HTMLInputElement>(null),
     cursor = useRef(0),
     pending = useRef<{ key: string; id: string } | null>(null);
+  useReadReceipt({session,group:selected,messages,request:api,onRead,visible:()=>!!session&&document.visibilityState==="visible"&&toolView==="chats"&&!searchOpen&&!loading&&!focusId&&nearBottom.current&&!!scroll.current&&scroll.current.scrollHeight-scroll.current.scrollTop-scroll.current.clientHeight<8&&(window.innerWidth>700||mobileDetail)});
   const group = groups.find((g) => g.id === selected),
     draft = drafts[selected] ?? empty,
     query = search;
@@ -156,31 +208,53 @@ export function InboxView({
       alive = false;
     };
   }, [selected, onMembers]);
+  useEffect(()=>{
+    if(!selected||!onMembers||(!people&&mentionQuery===null))return;
+    // Contact enrichment is deliberately off the initial chat read. Refresh
+    // once when opening people/mentions so early placeholder names don't stick.
+    let alive=true;setMembersLoading(true);
+    void onMembers(selected).then(rows=>{if(alive)setMembers(rows);}).catch(()=>{}).finally(()=>{if(alive)setMembersLoading(false);});
+    return()=>{alive=false;};
+  },[selected,onMembers,people,mentionQuery!==null]);
+  const readingAnchor=useRef<{id:string;offset:number}|null>(null);
+  function rememberAnchor(){
+    const el=scroll.current;if(!el||nearBottom.current)return;
+    const top=el.getBoundingClientRect().top;
+    const row=[...el.querySelectorAll<HTMLElement>("article.message")].find(row=>row.getBoundingClientRect().bottom>top+1);
+    readingAnchor.current=row?{id:row.id,offset:row.getBoundingClientRect().top-top}:null;
+  }
+  function restoreViewport(){
+    const el=scroll.current;if(!el)return;
+    if(nearBottom.current){el.scrollTop=el.scrollHeight;return;}
+    const anchor=readingAnchor.current,row=anchor?document.getElementById(anchor.id):null;
+    if(anchor&&row&&el.contains(row)){
+      const shift=row.getBoundingClientRect().top-el.getBoundingClientRect().top-anchor.offset;
+      if(Math.abs(shift)>.5)el.scrollTop+=shift;
+    }
+  }
+  function startReading(){nearBottom.current=false;rememberAnchor();}
   useEffect(() => {
-    const element = content.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      if (nearBottom.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [selected, toolView]);
+    const element=content.current,viewport=scroll.current;if(!element||!viewport)return;
+    const observer=new ResizeObserver(restoreViewport);
+    observer.observe(element);observer.observe(viewport);
+    return()=>observer.disconnect();
+  },[selected,toolView]);
   function jumpToLatest() {
+    readingAnchor.current=null;
+    onLatest?.();
     const el = scroll.current;
     if (el) el.scrollTop = el.scrollHeight;
     nearBottom.current = true;
     setShowLatest(false);
     setNewMessages(0);
   }
-  const lastMessageId = useRef<string | undefined>(undefined);
-  const loadingFinished = useRef(false);
   useLayoutEffect(() => {
     const el = scroll.current,
       tail = messages.at(-1),
       previous = lastTail.current;
-    if (el && (lastGroup.current !== selected || (nearBottom.current && (tail?.id !== lastMessageId.current || loadingFinished.current)))) {
-      el.scrollTop = el.scrollHeight;
-      nearBottom.current = true;
+    if(lastGroup.current!==selected){readingAnchor.current=null;nearBottom.current=!focusId;}
+    if (el && nearBottom.current) {
+      restoreViewport();
       setShowLatest(false);
       setNewMessages(0);
     } else if (
@@ -193,8 +267,7 @@ export function InboxView({
           n + messages.filter((m) => m.timestamp > previous.timestamp).length,
       );
     }
-    lastMessageId.current = tail?.id;
-    loadingFinished.current = loading;
+    if(!nearBottom.current)restoreViewport();
     lastGroup.current = selected;
     if (tail) lastTail.current = { group: selected, timestamp: tail.timestamp };
   }, [selected, messages, loading]);
@@ -217,6 +290,7 @@ export function InboxView({
         .forEach((n) => n.classList.remove("message-focused"));
       el.scrollIntoView({ block: "center" });
       el.classList.add("message-focused");
+      rememberAnchor();
     }
   }, [focusId, messages]);
   const matching = members
@@ -252,7 +326,7 @@ export function InboxView({
       );
     }, 0);
   }
-  async function addFiles(files: FileList | File[]) {
+  async function addFiles(files: FileList | File[], propagate = false) {
     if (!onUpload || !group) return;
     const id = selected;
     setError("");
@@ -264,6 +338,7 @@ export function InboxView({
         25 * 1024 * 1024
     ) {
       setError("Attach up to 10 files, totaling 25 MB.");
+      if(propagate) throw Error("Attach up to 10 files, totaling 25 MB.");
       return;
     }
     setUploading((n) => n + 1);
@@ -280,6 +355,7 @@ export function InboxView({
       }
     } catch (e) {
       setError((e as Error).message);
+      if(propagate) throw e;
     } finally {
       setUploading((n) => n - 1);
       if (fileInput.current) fileInput.current.value = "";
@@ -328,10 +404,11 @@ export function InboxView({
         key={g.id}
         variant="quietPlain"
         size="media"
-        className={"channel-row " + (g.id === selected ? "is-selected" : "")}
+        className={"channel-row " + (g.unread?"has-unread ":"") + (g.id === selected ? "is-selected" : "")}
         aria-label={g.name}
         aria-current={g.id === selected ? "page" : undefined}
         onClick={() => {
+          closeInlineSearch(false);
           onSelect(g.id);
           setMobileDetail(true);
           if (onSearch) onSearch("");
@@ -348,9 +425,9 @@ export function InboxView({
             priority
           />
         ) : (
-          <Icon name="hash" />
+          <Icon name="chat" />
         )}
-        <span>{g.name}</span>
+        <span>{g.name}</span>{!!g.unread&&<span className="unread-dot" aria-label={`${g.unread} unread messages`}/>}
         {!!(
           drafts[g.id]?.body ||
           drafts[g.id]?.files.length ||
@@ -361,91 +438,28 @@ export function InboxView({
   }
   return (
     <main className={"slack-workspace " + (mobileDetail ? "show-detail" : "")}>
-      <nav className="workspace-rail" aria-label="Workspace navigation">
-        <span className="workspace-mark">C</span>
-        <Button
-          variant="quietPlain"
-          size="media"
-          className={
-            "rail-item " +
-            (mode === "home" && toolView === "chats" ? "active" : "")
-          }
-          onClick={() => {
-            onToolView?.("chats");
-            setMode("home");
-            setMobileDetail(false);
-          }}
-        >
-          <Icon name="home" />
-          <span>Home</span>
-        </Button>
-        <Button
-          variant="quietPlain"
-          size="media"
-          className={
-            "rail-item " +
-            (mode === "dm" && toolView === "chats" ? "active" : "")
-          }
-          onClick={() => {
-            onToolView?.("chats");
-            setMode("dm");
-            setMobileDetail(false);
-          }}
-        >
-          <Icon name="chat" />
-          <span>DMs</span>
-        </Button>
-        {onToolView &&
-          (
-            [
-              ["catch-up", "home", "Catch up"],
-              ["search", "search", "Search"],
-              ["people", "group", "People"],
-              ["saved", "bookmark", "Later"],
-              ["library", "file", "Library"],
-              ["settings", "settings", "Settings"],
-            ] as const
-          ).map(([v, icon, label]) => (
-            <Button
-              key={v}
-              variant="quietPlain"
-              size="media"
-              className={"rail-item " + (toolView === v ? "active" : "")}
-              onClick={() => onToolView(v)}
-            >
-              <Icon name={icon} />
-              <span>{label}</span>
-            </Button>
-          ))}
-        <div className="rail-spacer" />
-        <Button
-          variant="quietPlain"
-          size="media"
-          className="rail-item"
-          aria-label="Signal channel settings"
-          onClick={onManage}
-        >
-          <Icon name="phone" />
-          <span>Signal</span>
-        </Button>
-      </nav>
-      <aside className="slack-sidebar" aria-label="Conversations">
-        <div className="workspace-heading">
-          <h1>Coslack</h1>
-          <Button
-            variant="quietPlain"
-            size="compactIcon"
-            aria-label="Choose chats"
-            onClick={onManage}
-          >
-            <Icon name="settings" />
-          </Button>
+      {collectionOpen&&<PrivateCollection key={session+":"+selected} onClose={()=>setCollectionOpen(false)} onPick={async(file,credit)=>{await addFiles([file],true);if(credit)setDrafts(d=>({...d,[selected]:{...(d[selected]??empty),body:[d[selected]?.body,credit].filter(Boolean).join("\n\n")}}));}}/>}
+      {serverPanel}
+      <header className={"server-header" + (searchOpen ? " is-searching" : "")}>
+        <div className="server-identity">
+          <h1 aria-label={serverName ?? "Your servers"}><button className="server-title" aria-label="Open server channels" onClick={() => { setSearchOpen(false); onToolView?.("chats"); setMode("home"); setMobileDetail(false); setSearchOpen(false); setInlineQuery(""); }}>{serverName ?? "Your servers"}</button></h1>
+          <Button variant="quietPlain" size="compactIcon" aria-label="Settings" aria-pressed={toolView === "settings"} title="Settings" onClick={() => onToolView?.("settings")}><Icon name="settings" /></Button>
         </div>
+      <nav className="workspace-tools" aria-label="Workspace navigation">
+        <Button variant="quietPlain" size="compactIcon" aria-label="Search" onClick={()=>openInlineSearch()}><Icon name="search"/></Button>
+        <Button variant="quietPlain" size="compactIcon" aria-label="Library" onClick={()=>{setSearchOpen(false);onToolView?.("library");}}><Icon name="image"/></Button>
+        <IconMenu label="More tools" items={[{label:"People",icon:"group",onClick:()=>onToolView?.("people")},{label:"Saved messages",icon:"bookmark",onClick:()=>onToolView?.("saved")},{label:"Catch up",icon:"check",onClick:()=>onToolView?.("catch-up")},{label:"Settings",icon:"settings",onClick:()=>onToolView?.("settings")}].map(item=>({...item,icon:item.icon as "group",onClick:()=>{setSearchOpen(false);item.onClick();}}))}/>
+      </nav>
+      {searchOpen&&<div className="conversation-inline-search liquid-glass"><Icon name="search"/><input autoFocus type="search" aria-label="Search messages" placeholder={searchScope?"Search this conversation":`Search ${serverName ?? "this server"}`} value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")closeInlineSearch();}}/><button className="icon-control" aria-label="Close search" onClick={()=>closeInlineSearch()}><Icon name="close"/></button></div>}
+      </header>
+      <aside className="slack-sidebar" aria-label="Conversations">
         <div className="workspace-status">
           <span />
-          Connected to Signal
+          {history ? historyLabel(history) : serverSummary ?? "Connected to Signal"}
         </div>
-        <div className="sidebar-search">
+
+
+        <div className="sidebar-search"><Icon name="search" />
           <TextField
             label="Search chats"
             labelHidden
@@ -472,7 +486,7 @@ export function InboxView({
                   variant="quietPlain"
                   size="compactIcon"
                   aria-label="Add channels"
-                  onClick={onManage}
+                  onClick={onManageChannels ?? onManage}
                 >
                   <Icon name="plus" />
                 </Button>
@@ -482,14 +496,16 @@ export function InboxView({
                   .filter(
                     (g) =>
                       g.kind !== "direct" &&
+                      (!channelIds || channelIds.includes(g.id)) &&
                       g.name.toLowerCase().includes(localSearch.toLowerCase()),
                   )
                   .map(conversation)}
+              {channelIds?.length === 0 && <p className="sidebar-empty">No channels yet. Add any Signal channel you belong to.</p>}
               <Button
                 variant="quietPlain"
                 size="media"
                 className="channel-row add-channel"
-                onClick={onManage}
+                onClick={onManageChannels ?? onManage}
               >
                 <Icon name="plus" />
                 <span>Add channels</span>
@@ -512,6 +528,7 @@ export function InboxView({
               .filter(
                 (g) =>
                   g.kind === "direct" &&
+                  (mode === "dm" || belongsToServer(g.id, serverScope)) &&
                   g.name.toLowerCase().includes(localSearch.toLowerCase()),
               )
               .map(conversation)}
@@ -523,18 +540,20 @@ export function InboxView({
         </div>
         <div className="sidebar-footer">
           <Icon name="lock" />
-          Your selected Signal conversations
+          Private conversations · Signal
         </div>
       </aside>
       <section
         className={
-          "slack-conversation " + (panel ? "conversation-covered" : "")
+          "slack-conversation " + (panel && toolView!=="search" ? "conversation-covered" : "")
         }
         aria-label={group?.name ?? "Conversation"}
       >
-        {group ? (
-          <>
+
+        {searchOpen&&<InlineSearch query={inlineQuery} group={searchScope} groups={searchScope?undefined:groups.filter(g=>belongsToServer(g.id,serverScope)).map(g=>g.id)} onSelect={id=>{closeInlineSearch(false);onJump?.(id);}}/>}
+        {(group || searchOpen) && (
             <header className="conversation-header">
+              {group && <>
               <Button
                 className="mobile-back"
                 variant="quietPlain"
@@ -554,52 +573,20 @@ export function InboxView({
                   priority
                 />
               ) : (
-                <Icon name="hash" width={25} height={25} />
+                <Icon name="chat" width={25} height={25} />
               )}
               <h2>{group.name}</h2>
               <div className="conversation-header-actions">
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => setPeople(!people)}
-                  aria-expanded={people}
-                >
-                  <Icon name="group" />
-                  <span>{members.length || "Members"}</span>
-                </Button>
-                <Button
-                  variant="quietPlain"
-                  size="compactIcon"
-                  aria-label="Conversation Signal settings"
-                  onClick={onManage}
-                >
-                  <Icon name="settings" />
-                </Button>
+                <Button variant="quietPlain" size="compactIcon" aria-label="Search conversation" onClick={()=>openInlineSearch(selected)}><Icon name="search"/></Button>
+                <IconMenu label="Conversation options" items={[{label:"People",icon:"group",onClick:()=>setPeople(!people)},{label:tab==="files"?"Messages":"Shared files",icon:tab==="files"?"chat":"file",onClick:()=>setTab(tab==="files"?"messages":"files")},{label:"Signal settings",icon:"settings",onClick:onManage}]}/>
               </div>
+              </>}
+
             </header>
-            <nav className="conversation-tabs" aria-label="Conversation views">
-              <Button
-                variant="quietPlain"
-                size="media"
-                className={tab === "messages" ? "active" : ""}
-                onClick={() => setTab("messages")}
-              >
-                <Icon name="chat" />
-                Messages
-              </Button>
-              <Button
-                variant="quietPlain"
-                size="media"
-                className={tab === "files" ? "active" : ""}
-                onClick={() => setTab("files")}
-              >
-                <Icon name="file" />
-                Files
-              </Button>
-              <span>
-                Signal {group.kind === "direct" ? "direct message" : "group"}
-              </span>
-            </nav>
+        )}
+        {group ? (
+          <>
+
             <div className="conversation-body">
               <div className="conversation-main">
                 <div
@@ -608,14 +595,15 @@ export function InboxView({
                   aria-label="Messages"
                   aria-live="polite"
                   ref={scroll}
-                  onWheel={event => { if (event.deltaY < 0) nearBottom.current = false; }}
-                  onTouchMove={() => { nearBottom.current = false; }}
+                  onWheel={event => { if (event.deltaY !== 0) startReading(); }}
+                  onTouchMove={startReading}
+                  onPointerDown={e=>{if(e.clientX>=e.currentTarget.getBoundingClientRect().right-16)startReading();}}
+                  onKeyDown={e=>{if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(e.key))startReading();}}
                   onScroll={() => {
                     const el = scroll.current!;
-                    nearBottom.current =
-                      el.scrollHeight - el.scrollTop - el.clientHeight < 4;
-                    setShowLatest(!nearBottom.current);
-                    if (nearBottom.current) setNewMessages(0);
+                    if(el.scrollHeight - el.scrollTop - el.clientHeight < 8) nearBottom.current=true;
+                    setShowLatest(el.scrollHeight - el.scrollTop - el.clientHeight > Math.max(160,el.clientHeight*.6));
+                    if (nearBottom.current) {setNewMessages(0);readingAnchor.current=null;} else rememberAnchor();
                   }}
 
                 >
@@ -627,17 +615,8 @@ export function InboxView({
                         size="compact"
                         disabled={busy}
                         onClick={() => {
-                          const el = scroll.current!,
-                            height = el.scrollHeight,
-                            top = el.scrollTop;
-                          nearBottom.current = false;
-                          void onOlder()
-                            .then(() =>
-                              requestAnimationFrame(() => {
-                                el.scrollTop = top + el.scrollHeight - height;
-                              }),
-                            )
-                            .catch(() => {});
+                          startReading();
+                          void onOlder().catch(() => {});
                         }}
                       >
                         Load older messages
@@ -649,7 +628,7 @@ export function InboxView({
                     <div className="conversation-intro">
                       <span className="intro-symbol">
                         <Icon
-                          name={group.kind === "direct" ? "chat" : "hash"}
+                          name={"chat"}
                           width={38}
                           height={38}
                         />
@@ -668,7 +647,7 @@ export function InboxView({
                             ? "Shared files appear here. Load older messages to see more."
                             : group.kind === "direct"
                               ? "Your Signal conversation with this channel member."
-                              : "This is the beginning of your selected Signal conversation."}
+                              : "This is the beginning of this Signal conversation."}
                       </p>
                     </div>
                   )}
@@ -726,7 +705,7 @@ export function InboxView({
                           id={"message-" + m.id}
                           className={
                             "slack-message message " +
-                            (compact ? "compact" : "")
+                            (compact ? "compact " : "") + (m.outgoing ? "outgoing" : "incoming") + (group.kind === "direct" ? " direct" : "")
                           }
                         >
                           <div className="message-avatar">
@@ -749,7 +728,7 @@ export function InboxView({
                             )}
                           </div>
                           <div className="slack-message-content">
-                            {!compact && (
+                            {!compact && !m.outgoing && group.kind !== "direct" && (
                               <div className="message-meta">
                                 <Button
                                   variant="quietPlain"
@@ -762,36 +741,9 @@ export function InboxView({
                                     ? "You"
                                     : (m.senderName ?? "Signal member")}
                                 </Button>
-                                <time>
-                                  {new Date(m.timestamp).toLocaleTimeString(
-                                    [],
-                                    { hour: "numeric", minute: "2-digit" },
-                                  )}
-                                </time>
-                                {m.expires && (
-                                  <span className="expiry-note">
-                                    Disappearing
-                                  </span>
-                                )}
                               </div>
                             )}
-                            <QuotedMessage message={m} onJump={onJump} />
-                            {m.body &&
-                              !(
-                                m.files?.length &&
-                                m.body === "[Attachment in Signal Desktop]"
-                              ) && <RichText message={m} onPerson={onPerson} />}
-                            <LinkPreviews message={m} />
-                            <MessageMedia message={m} />
-                            <MessageActions
-                              message={m}
-                              onReact={onReact}
-                              onSave={onSave}
-                              onReply={(m) => {
-                                update({ reply: m });
-                                textarea.current?.focus();
-                              }}
-                            />
+                            <ChatMessageContent message={m} onJump={onJump} onPerson={onPerson} onReact={onReact} onSave={onSave} onReply={reply=>{update({reply});textarea.current?.focus();}} />
                           </div>
                         </article>
                       </div>
@@ -859,7 +811,7 @@ export function InboxView({
                           aria-label="Cancel reply"
                           onClick={() => update({ reply: undefined })}
                         >
-                          Cancel
+                          <Icon name="close"/>
                         </Button>
                       </div>
                     )}
@@ -937,8 +889,18 @@ export function InboxView({
                       }}
                       onSelect={(e) => {
                         cursor.current = e.currentTarget.selectionStart;
+                        const active=mentionAt(draft.body,e.currentTarget.selectionStart,e.currentTarget.selectionEnd);
+                        setMentionQuery(group.kind!=="direct" ? active?.query ?? null : null);
                       }}
                       onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (mentionQuery !== null && e.key === "Escape") {
+                          e.preventDefault(); e.stopPropagation(); setMentionQuery(null); return;
+                        }
+                        if (mentionQuery !== null && (e.key === "Enter" || e.key === "Tab") && !matching.length) {
+                          if(e.key === "Enter")e.preventDefault();
+                          return;
+                        }
                         if (mentionQuery !== null && matching.length) {
                           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                             e.preventDefault();
@@ -952,7 +914,7 @@ export function InboxView({
                             );
                             return;
                           }
-                          if (e.key === "Enter") {
+                          if (e.key === "Enter" || e.key === "Tab") {
                             e.preventDefault();
                             insertMention(
                               matching[mentionIndex % matching.length],
@@ -994,6 +956,7 @@ export function InboxView({
                               variant="quietPlain"
                               size="media"
                               className={i === mentionIndex ? "selected" : ""}
+                              onMouseDown={e=>e.preventDefault()}
                               onClick={() => insertMention(m)}
                             >
                               <Avatar
@@ -1074,40 +1037,30 @@ export function InboxView({
                     )}
                     <div className="composer-toolbar">
                       <div>
+                        <div className="composer-add-menu" ref={composerMenuRoot}>
+                        <Button variant="quietPlain" size="compactIcon" aria-label="Add to message" aria-expanded={composerMenu} onClick={() => setComposerMenu(!composerMenu)}><Icon name="plus" /></Button>
+                        {composerMenu && <div className="composer-menu-panel" aria-label="Message attachments">
+                        <Button variant="quietPlain" size="compactIcon" aria-label="Your collection" disabled={busy||!!uploading} onClick={()=>{setComposerMenu(false);setCollectionOpen(true);}}><Icon name="image"/><span>Your collection</span></Button>
+                        <Button variant="quietPlain" size="compactIcon" aria-label="Choose photos" disabled={busy || !!uploading || !onUpload} onClick={()=>{setComposerMenu(false);photoInput.current?.click();}}><Icon name="image"/><span>Photos</span></Button>
                         <Button
                           variant="quietPlain"
                           size="compactIcon"
                           aria-label="Attach files"
                           disabled={busy || !!uploading || !onUpload}
-                          onClick={() => fileInput.current?.click()}
+                          onClick={() => { setComposerMenu(false); fileInput.current?.click(); }}
                         >
-                          <Icon name="plus" />
-                        </Button>
-                        <span className="toolbar-divider" />
-                        <Button
-                          variant="quietPlain"
-                          size="compactIcon"
-                          aria-label="Mention someone"
-                          disabled={group.kind === "direct"}
-                          onClick={() => {
-                            textarea.current?.focus();
-                            cursor.current =
-                              textarea.current?.selectionStart ??
-                              draft.body.length;
-                            setMentionQuery("");
-                            setMentionIndex(0);
-                          }}
-                        >
-                          <Icon name="at" />
+                          <Icon name="file" /><span>Attach files</span>
                         </Button>
                         <Button
                           variant="quietPlain"
                           size="compactIcon"
                           aria-label="Add a link"
-                          onClick={() => setLinkOpen(!linkOpen)}
+                          onClick={() => { setComposerMenu(false); setLinkOpen(!linkOpen); }}
                         >
-                          <Icon name="link" />
+                          <Icon name="link" /><span>Add a link</span>
                         </Button>
+                        </div>}
+                        </div>
                         <span className="send-confirmation" role="status">{sentIn === selected ? "Sent to Signal" : ""}</span>
                         {uploading > 0 && <small>Uploading…</small>}
                       </div>
@@ -1126,6 +1079,7 @@ export function InboxView({
                         <span className="send-glyph"><Icon name="send" /></span><span className="sent-glyph"><Icon name="check" /></span>
                       </Button>
                     </div>
+                    <input ref={photoInput} hidden type="file" accept="image/*,video/*" multiple aria-label="Photos to attach" onChange={e=>{if(e.target.files)void addFiles(e.target.files);e.target.value="";}}/>
                     <TextField
                       ref={fileInput}
                       className="file-input"
@@ -1168,7 +1122,7 @@ export function InboxView({
                     </Button>
                   </header>
                   <p>
-                    Members of your selected Signal channels can appear in
+                    Members of your Signal channels can appear in
                     Direct messages.
                   </p>
                   {membersLoading && <LoadingRows label="Loading members" kind="people" count={4} />}
@@ -1198,15 +1152,15 @@ export function InboxView({
             </div>
           </>
         ) : (
-          <div className="conversation-intro">
-            <Icon name="chat" width={48} height={48} />
-            <h2>Your Signal workspace</h2>
-            <p>Choose the channels you want to keep here.</p>
-            <Button onClick={onManage}>Choose chats</Button>
+          <div className="inbox-landing">
+            <h2>Pick up where you left off</h2>
+            <p>{groups.some(g=>g.unread)?"Unread conversations first. Everything else is right here.":"Your recent conversations, all together."}</p>
+            <div className="suggested-conversations">{conversationSuggestions(groups.filter(g=>belongsToServer(g.id,serverScope))).map(g=><button key={g.id} className={g.unread?"has-unread":""} onClick={()=>{onSelect(g.id);setMobileDetail(true);}}><Avatar identity={g.id} name={g.name} src={g.avatar} size={40}/><span><strong>{g.name}</strong><small>{g.preview||(g.kind==="direct"?"Direct message":"Channel")}</small></span>{!!g.unread&&<span className="unread-dot" aria-label="Unread messages"/>}<Icon name="chevron"/></button>)}</div>
+            {!groups.some(g=>belongsToServer(g.id,serverScope))&&<Button onClick={onManageChannels??onManage}><Icon name="plus"/>Add channels</Button>}
           </div>
         )}
       </section>
-      {panel && <section className="workspace-panel">{panel}</section>}
+      {panel && toolView!=="search" && <section className="workspace-panel">{panel}</section>}
     </main>
   );
 }

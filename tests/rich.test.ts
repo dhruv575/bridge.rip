@@ -17,7 +17,7 @@ import { ingest } from "../server/ingest.ts";
 test("eligible DMs, native mentions, private file delivery and channel revocation", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "bridge-rich-"));
   let sent: any;
-  const { app, store } = await createApp({
+  const { app, store } = await createApp({ allowLegacyStorageForTests: true,
     dir,
     signal: {
       close() {},

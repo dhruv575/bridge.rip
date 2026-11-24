@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Coslack",
+    "name": "Bridge.rip",
     "slug": "coslack",
-    "version": "0.1.0",
+    "version": "0.1.2",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "scheme": "coslack",
     "icon": "./assets/icon.png",
     "ios": {
@@ -12,14 +12,44 @@
       "bundleIdentifier": "co.cosign.coslack",
       "icon": "./assets/icon.png",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleName": "BridgeRip",
+        "CFBundleDisplayName": "Bridge.rip",
+        "NSCameraUsageDescription": "Scan a QR code to connect your Bridge account."
       }
     },
     "plugins": [
       "expo-secure-store",
       "expo-font",
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos and videos to share in Bridge or use as a server icon.",
+          "cameraPermission": "Scan a QR code to connect your Bridge account.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan a QR code to connect your Bridge account.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "tsconfigPaths": false
@@ -29,6 +59,17 @@
         "projectId": "18a23c91-2950-4b72-8c17-923baf189b35"
       }
     },
-    "owner": "dg16z"
+    "owner": "dg16z",
+    "backgroundColor": "#101012",
+    "updates": {
+      "url": "https://u.expo.dev/18a23c91-2950-4b72-8c17-923baf189b35"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "platforms": [
+      "ios",
+      "android"
+    ]
   }
 }

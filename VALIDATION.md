@@ -1,5 +1,7 @@
 # Validation ‚Äî 2026-11-12 redesign
 
+> Historical record. See [current deployment status](docs/DEPLOYMENT.md) for the verified release baseline. Later entries supersede earlier pending states.
+
 - `npm run build`: TypeScript and production web build passed.
 - `npm test`: all five backend tests passed: passwordless sessions and origin checks; private group selection; rejection of unrelated messages; deletion, expiry and membership revocation; idempotent sending.
 - `npm run test:browser`: passwordless QR flow, private selection, fixture messaging, draft preservation, mobile back navigation and logout passed. Screenshots inspected at 1280px and 390px; no horizontal overflow or page errors.
@@ -48,7 +50,7 @@ Post-migration checks through the existing Playwright extension session returned
 
 ## History recovery and sender identity
 
-- Recovered 4,879 messages into the 10 already-selected chats from the local Signal Desktop database. The oldest retained timestamp is 2026-09-01T06:16:52.590Z. The initial export contained 4,881 eligible records; two became ineligible before import. A live read verified all 10 chats contain history and every returned message has a sender name or outgoing ìYouî attribution.
+- Recovered 4,879 messages into the 10 already-selected chats from the local Signal Desktop database. The oldest retained timestamp is 2026-09-01T06:16:52.590Z. The initial export contained 4,881 eligible records; two became ineligible before import. A live read verified all 10 chats contain history and every returned message has a sender name or outgoing ‚ÄúYou‚Äù attribution.
 - SQLCipher reads used a query-only transaction with the live WAL. The pinned helper was used only to unwrap the local key. No key, entire decrypted database, unrelated chat, or profile-key material was uploaded. Temporary history/account/selection exports and the attempted upload staging file were removed.
 - The Chrome extension rejects automated file attachment (`DOM.setFileInputFiles: Not allowed`). The actual import instead used the existing authenticated session to POST bounded batches to the same validated history endpoint. The local browser test separately exercised the file picker/import UI successfully.
 - All nine backend tests passed, including wrong-account and unselected-group rejection, replay deduplication, timestamp-tied pagination, deletion tombstones, sender-avatar isolation, and refreshing avatars skipped during initial linking. A schema-aware converter rejects expired/deleted/erased/view-once records and excludes system events.
@@ -56,7 +58,7 @@ Post-migration checks through the existing Playwright extension session returned
 - Live authenticated profile reads returned seven WebP sender pictures across 31 incoming senders. A scoped desktop-cache inspection found the same seven incoming sender pictures. Others use the anonymous person fallback. Both names and photos remain private to the linked session and currently selected membership.
 - History is bounded by what exists on Signal Desktop, not a new phone history transfer. Historical attachment-only messages retain a label; their attachment bytes remain in Signal Desktop. Existing photo receive behavior is unchanged. Native app sessions are independently linked; native device behavior/distribution is not claimed.
 
-Final deployment `1d65582f-2626-4584-9e12-e70fb3c9d76b` reached SUCCESS in `us-west2`. On the unmodified deployed page, Playwright MCP Extension verified 200 initial rows, 400 after ìLoad older messagesî, and 400 after the next polling interval. All 400 rows had names; 110 rendered decoded profile images and 290 rendered anonymous fallbacks. Small avatars load eagerly, avoiding Chrome's deferred background lazy-image loading. Final native typecheck and iOS Hermes export passed; no signed native release was published.
+Final deployment `1d65582f-2626-4584-9e12-e70fb3c9d76b` reached SUCCESS in `us-west2`. On the unmodified deployed page, Playwright MCP Extension verified 200 initial rows, 400 after ‚ÄúLoad older messages‚Äù, and 400 after the next polling interval. All 400 rows had names; 110 rendered decoded profile images and 290 rendered anonymous fallbacks. Small avatars load eagerly, avoiding Chrome's deferred background lazy-image loading. Final native typecheck and iOS Hermes export passed; no signed native release was published.
 
 ## Slack-style workspace, rich content, and eligible DMs (2026-11-12)
 
@@ -94,7 +96,7 @@ Final deployment `1d65582f-2626-4584-9e12-e70fb3c9d76b` reached SUCCESS in `us-w
 
 - Adapted Cosign ProductContentSections/PostImages media-track geometry for private Signal attachments: one horizontal snap-scrolling row, 4px gaps, rounded previews, 720px maximum rail width and 360px maximum tiles. Photos, video and audio expose corner downloads; images no longer also render a file card. Non-media documents retain named download cards. Search evidence uses the same renderer. Original private URLs remain private; no public-media CDN rewriting.
 - Fixed persistent pointer-click focus keeping message action toolbars visible, and moved the overlay inside its row to avoid overlapping the previous row's hover target. Keyboard focus and open pickers still reveal controls.
-- Applied Emil design-eng and animate recipes: press compression, playful emoji tilts, save/copy icon transitions, download-arrow feedback, and photo/reply/latest entry transitions. Transform/opacity motion uses a strong ease-out curve at 160ñ200ms; keyboard and reduced-motion paths remain immediate.
+- Applied Emil design-eng and animate recipes: press compression, playful emoji tilts, save/copy icon transitions, download-arrow feedback, and photo/reply/latest entry transitions. Transform/opacity motion uses a strong ease-out curve at 160‚Äì200ms; keyboard and reduced-motion paths remain immediate.
 - Production build and Storybook build passed; three browser tests passed in 33.1s including hover dismissal, touch picker, media preview/download visibility and the full inbox flow. Actual Photos/Phone/MixedMedia stories rendered; 720px and 300px rails scrolled horizontally by keyboard and rendered no duplicate image cards. Desktop/phone screenshots were inspected after image decoding. MixedMedia uses unavailable playback fixtures for layout only; real playback was not exercised in that story.
 - Final deduplication change passed the production build and focused inbox test (26.8s). Motion check observed the 160ms emoji transform and confirmed reduced motion computes `transform: none` / `transition-duration: 0s`.
 - Deployment `dacdbb6e-008a-4b5e-8a69-789120a681d5` succeeded in `us-west2`. Live Chrome extension confirmed the expected production bundle, 200 loaded rows, four media previews with four corner downloads, motion tokens, and no horizontal page overflow. No real message or reaction was sent.

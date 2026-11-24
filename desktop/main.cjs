@@ -13,7 +13,7 @@ function readJson(file, fallback = {}) {
 function safeTarget() {
   const config = readJson(path.join(app.getPath("userData"), "server.json"));
   const url = new URL(process.env.BRIDGE_URL || config.url || DEFAULT_URL);
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) throw new Error("Coslack URL must use HTTPS");
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) throw new Error("Bridge URL must use HTTPS");
   return url;
 }
 function createWindow() {

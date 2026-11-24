@@ -1,5 +1,7 @@
+import { PrivateImage, PrivatePlayer, PrivateDownload } from "./PrivateMedia";
+import { decodeVaultResponse } from "./webVault";
 import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { Button } from "@cosign/ui/Button";
 import type { Message, SharedFile } from "./api";
 import { Icon } from "./Icons";
@@ -129,11 +131,11 @@ export function SharedFiles({ files }: { files: SharedFile[] }) {
       {files.map((f) => (
         <div key={f.id} className="file-attachment">
           {!f.photoId && f.mime.startsWith("video/") ? (
-            <video controls preload="metadata" src={f.url + "?inline=1"} />
+            <PrivatePlayer kind="video" url={f.url} />
           ) : !f.photoId && f.mime.startsWith("audio/") ? (
-            <audio controls preload="metadata" src={f.url + "?inline=1"} />
+            <PrivatePlayer kind="audio" url={f.url} />
           ) : null}
-          <a href={f.url} download={f.name} className="file-card" aria-label={`Download ${f.name}`}>
+          <PrivateDownload href={f.url} download={f.name} className="file-card" aria-label={`Download ${f.name}`}>
             <span className="file-symbol" aria-hidden="true">
               <Icon name="file" />
               <span>{fileTypeLabel(f).slice(0, 4)}</span>
@@ -143,7 +145,7 @@ export function SharedFiles({ files }: { files: SharedFile[] }) {
               <small>{fileTypeLabel(f)} · {fileSize(f.size)}</small>
             </span>
             <span className="file-download" aria-hidden="true"><Icon name="download" /></span>
-          </a>
+          </PrivateDownload>
         </div>
       ))}
     </div>
@@ -152,12 +154,12 @@ export function SharedFiles({ files }: { files: SharedFile[] }) {
 type LinkMetadata = { url: string; title?: string; description?: string; image?: string };
 let activePreviewReads = 0;
 const previewReadQueue: Array<() => void> = [];
-function previewRead(url: string, signal: AbortSignal) {
+function previewRead(url: string, signal: AbortSignal, body?: unknown) {
   return new Promise<Response>((resolve, reject) => {
     const start = () => {
       if (signal.aborted) { drain(); reject(signal.reason); return; }
       activePreviewReads++;
-      fetch(url, { signal }).then(resolve, reject).finally(() => {
+      fetch(url, { signal, ...(body ? { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) } : {}) }).then(resolve, reject).finally(() => {
         activePreviewReads--;
         drain();
       });
@@ -175,29 +177,38 @@ function previewRead(url: string, signal: AbortSignal) {
   });
 }
 export function LinkCard({ preview, messageId }: { preview: LinkMetadata; messageId: string }) {
+  const card = useRef<HTMLAnchorElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin:"200px" });
+    if (card.current) observer.observe(card.current);
+    return () => observer.disconnect();
+  }, []);
   const [metadata, setMetadata] = useState<LinkMetadata>(preview);
   const [loading, setLoading] = useState(!preview.image);
   const [failedImage, setFailedImage] = useState(false);
   const [imageReady, setImageReady] = useState(false);
   useEffect(() => {
     setMetadata(preview); setFailedImage(false); setImageReady(false);
-    if (preview.image) { setLoading(false); return; }
+    if (preview.image || !messageId || !visible) { setLoading(false); return; }
     setLoading(true);
     const abort = new AbortController();
-    void previewRead(`/api/messages/${encodeURIComponent(messageId)}/link-preview?url=${encodeURIComponent(preview.url)}`, abort.signal)
-      .then(async response => { if (!response.ok) return; const data = await response.json(); if (!abort.signal.aborted) setMetadata({ ...preview, title: data.title || preview.title, description: data.description || preview.description, image: data.image }); })
+    void previewRead("/api/link-preview", abort.signal, {messageId, url:preview.url})
+      .then(async response => { if (!response.ok) return; const envelope = decodeVaultResponse(await response.json()); const data = JSON.parse(envelope.payload); if (!abort.signal.aborted) setMetadata({ ...preview, title: data.title || preview.title, description: data.description || preview.description, image: data.image }); })
       .catch(() => {})
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [messageId, preview.url, preview.title, preview.description, preview.image]);
-  return <a className="link-preview" href={safeLink(preview.url) ?? undefined} target="_blank" rel="noopener noreferrer" aria-busy={loading || undefined}>
+  }, [messageId, preview.url, preview.title, preview.description, preview.image, visible]);
+  return <a ref={card} className="link-preview" href={safeLink(preview.url) ?? undefined} target="_blank" rel="noopener noreferrer" aria-busy={loading || undefined}>
     <span className="link-copy"><span className="link-host">{new URL(preview.url).hostname.replace(/^www\./, "")}</span>
       <strong>{metadata.title || new URL(preview.url).hostname}</strong>
       {metadata.description ? <span className="link-description">{metadata.description}</span> : loading ? <SkeletonBlock className="link-text-skeleton" corners="sm" /> : <span className="link-description">{new URL(preview.url).pathname === "/" ? "Open website" : new URL(preview.url).pathname}</span>}
     </span>
     {loading ? <SkeletonBlock className="link-image-skeleton" corners="lg" /> : metadata.image && !failedImage ? <span className="link-media">
       {!imageReady && <SkeletonBlock className="link-image-skeleton" corners="lg" />}
-      <img className={imageReady ? "is-ready" : ""} src={metadata.image} alt="" loading="eager" decoding="async" onLoad={() => setImageReady(true)} onError={() => setFailedImage(true)} />
+      <PrivateImage className={imageReady ? "is-ready" : ""} src={metadata.image} alt="" loading="eager" decoding="async" onLoad={() => setImageReady(true)} onError={() => setFailedImage(true)} />
     </span> : null}
   </a>;
 }

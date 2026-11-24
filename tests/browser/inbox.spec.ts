@@ -7,7 +7,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Connect Signal" }),
+    page.getByRole("button", { name: "Connect Signal", exact:true }),
   ).toBeVisible();
   await expect(page.locator("input[type=password]")).toHaveCount(0);
   await page.screenshot({ path: "test-results/connect-desktop.png" });
@@ -17,7 +17,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(page.getByAltText("Signal linking QR code")).toBeVisible();
   await page.screenshot({ path: "test-results/qr-desktop.png" });
   await expect(
-    page.getByRole("heading", { name: "Choose your chats" }),
+    page.getByRole("heading", { name: "Build your first server" }),
   ).toBeVisible({ timeout: 15000 });
   await page.getByRole("checkbox", { name: "Cosign builders" }).check();
   await page.getByRole("checkbox", { name: "San Francisco" }).check();
@@ -46,15 +46,13 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     page.getByRole("heading", { name: "Cosign builders" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Family/ })).toHaveCount(0);
-  await page
-    .getByRole("banner")
-    .getByRole("textbox", { name: "Search all messages", exact: true })
-    .fill("demo night");
+  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
+  await page.getByRole("searchbox", { name: "Search messages" }).fill("demo night");
   await expect(page.getByRole("heading", { name: "Search", exact: true })).toHaveCount(0);
-  await expect(page.locator(".tools-search").getByRole("textbox", { name: "Search all messages", exact: true })).toHaveCount(1);
-  await expect(page.locator(".evidence-row")).toHaveCount(1);
+  await expect(page.getByRole("searchbox", { name: "Search messages", exact: true })).toHaveCount(1);
+  await expect(page.locator(".inline-result")).toHaveCount(1);
   await expect(page.locator("mark.search-match")).toContainText("demo night");
-  await page.getByRole("button", { name: "Jump to message", exact: true }).click();
+  await page.locator(".inline-result").first().click();
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("I’ll bring the updated designs.");
@@ -142,7 +140,8 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(first).toHaveClass(/message-focused/);
   await first.hover();
   await first.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await page.getByRole("button", { name: "More tools", exact:true }).click();
+  await page.getByRole("button", { name: "Saved messages", exact:true }).click();
   await expect(page.locator(".saved-item")).toHaveCount(1);
   await page
     .getByRole("button", { name: "Waiting for reply", exact: true })
@@ -156,14 +155,14 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   ).toBeVisible();
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page
-    .locator(".tools-page")
-    .getByRole("textbox", { name: "Search all messages", exact: true })
+    .getByRole("searchbox", { name: "Search messages", exact: true })
     .fill("demo");
-  await expect(page.locator(".search-result")).not.toHaveCount(0);
+  await expect(page.locator(".inline-result")).not.toHaveCount(0);
   await expect(page.locator("mark.search-match").first()).toContainText("demo");
   await page.screenshot({ path: "test-results/workspace-search.png" });
-  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Open server channels", exact: true }).click();
 
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await page
     .getByRole("button", { name: "Import history", exact: true })
     .click();
@@ -189,12 +188,14 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     page
       .getByRole("status")
       .getByText("History imported. Your chats are ready."),
-  ).toBeVisible();
+  ).toBeVisible({timeout:15000});
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button",{name:"Open server channels",exact:true}).click();
   await expect(
     page.getByRole("button", { name: "Load older messages" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Load older messages" }).click();
+  if(await page.getByRole("button", { name: "Load older messages" }).count())await page.getByRole("button", { name: "Load older messages" }).click();
   await expect(
     page.getByText("Historical message 0", { exact: true }),
   ).toBeVisible();
@@ -214,7 +215,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Back to chats" }).click();
   await expect(
-    page.getByRole("heading", { name: "Coslack", exact: true }),
+    page.getByRole("heading", { name: "My server", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-mobile-list.png" });
   await page.getByRole("button", { name: /Cosign builders/ }).click();
@@ -228,9 +229,18 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   ).toBe(true);
   await page.screenshot({ path: "test-results/inbox-mobile.png" });
   page.on("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await page.getByRole("button", { name: "End session" }).click();
   await expect(
-    page.getByRole("heading", { name: "Connect Signal" }),
+    page.getByRole("button", { name: "Connect Signal", exact:true }),
   ).toBeVisible();
+  // Starting with an empty server must remain valid after a reload.
+  await page.getByRole("button", {name:"Connect Signal",exact:true}).click();
+  await expect(page.getByRole("heading", {name:"Build your first server"})).toBeVisible({timeout:15000});
+  await page.getByRole("button", {name:"Open inbox",exact:true}).click();
+  await expect(page.getByRole("heading", {name:"My server",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", {name:"My server",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading", {name:"Build your first server"})).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,3 +1,7 @@
+import { MediaPlayer } from "./MediaPlayer";
+import { MediaGallery } from "./MediaGallery";
+import { PrivateImage } from "./PrivateImage";
+import { nativeMedia } from "./vault";
 import React from "react";
 import { Image, Linking, View, StyleSheet } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
@@ -18,10 +22,20 @@ const safe = (v: string) => {
 const fileType = (name: string, mime: string) => {
   const ext = name.split(".").pop()?.toUpperCase();
   if (mime === "application/pdf" || ext === "PDF") return "PDF";
-  if (/word|document/.test(mime) || ["DOC", "DOCX", "RTF"].includes(ext ?? "")) return "Document";
-  if (/sheet|excel|csv/.test(mime) || ["XLS", "XLSX", "CSV"].includes(ext ?? "")) return "Spreadsheet";
-  if (/zip|archive|compressed/.test(mime) || ["ZIP", "RAR", "7Z"].includes(ext ?? "")) return "Archive";
-  if (mime.startsWith("text/") || ["TXT", "MD", "JSON"].includes(ext ?? "")) return "Text";
+  if (/word|document/.test(mime) || ["DOC", "DOCX", "RTF"].includes(ext ?? ""))
+    return "Document";
+  if (
+    /sheet|excel|csv/.test(mime) ||
+    ["XLS", "XLSX", "CSV"].includes(ext ?? "")
+  )
+    return "Spreadsheet";
+  if (
+    /zip|archive|compressed/.test(mime) ||
+    ["ZIP", "RAR", "7Z"].includes(ext ?? "")
+  )
+    return "Archive";
+  if (mime.startsWith("text/") || ["TXT", "MD", "JSON"].includes(ext ?? ""))
+    return "Text";
   return ext && ext.length < 6 ? ext : "File";
 };
 export function MessageContent({
@@ -90,72 +104,123 @@ export function MessageContent({
         ?.filter((p) => safe(p.url))
         .map((p, i) => (
           <View key={i} style={s.preview}>
+            {p.image ? (
+              <PrivateImage
+                source={{
+                  uri: server + p.image,
+                  headers: { Authorization: "Bearer " + token },
+                }}
+                style={s.previewImage}
+                resizeMode="contain"
+                accessibilityLabel="Link preview"
+              />
+            ) : null}
             <Body style={s.note}>{new URL(p.url).hostname}</Body>
-            <Body style={s.link} onPress={() => void Linking.openURL(p.url)}>
+            <Body
+              style={{fontSize:16,lineHeight:22,fontFamily:"GeistSemibold"}}
+              onPress={() =>
+                void Linking.openURL(p.url).catch(() =>
+                  onError("Could not open link"),
+                )
+              }
+            >
               {p.title || p.url}
             </Body>
-            {p.description ? <Body style={s.note}>{p.description}</Body> : null}
-            {p.image ? <Image source={{ uri: server + p.image, headers: { Authorization: "Bearer " + token } }} style={s.previewImage} resizeMode="contain" accessibilityLabel="Link preview"/> : null}
+            {p.description ? (
+              <Body numberOfLines={3} style={s.note}>
+                {p.description}
+              </Body>
+            ) : null}
+
           </View>
         ))}
-      {message.files?.filter((f) => !f.mime.startsWith("image/")).map((f) => (
-        <Button
-          key={f.id}
-          row
-          title={"Download " + f.name}
-          style={s.file}
-          onPress={() =>
-            void (async () => {
-              const root = FileSystem.cacheDirectory;
-              if (!root) throw Error("File storage unavailable");
-              const dest =
-                root + f.id + "-" + f.name.replace(/[\\/:\x00-\x1f]/g, "_");
-              try {
-                const result = await FileSystem.downloadAsync(
-                  server + f.url,
-                  dest,
-                  { headers: { Authorization: "Bearer " + token } },
-                );
-                if (result.status !== 200) throw Error("File unavailable");
-                if (!(await Sharing.isAvailableAsync()))
-                  throw Error("File sharing unavailable");
-                await Sharing.shareAsync(dest, {
-                  mimeType: f.mime,
-                  dialogTitle: f.name,
-                });
-              } finally {
-                await FileSystem.deleteAsync(dest, { idempotent: true });
-              }
-            })().catch((e) => onError(e.message))
-          }
-        >
-          <View style={s.fileRow}>
-            <View style={s.fileBadge}><Body style={s.fileBadgeText}>{fileType(f.name, f.mime).slice(0, 4)}</Body></View>
-            <View style={s.fileCopy}>
-            <Body style={s.filename}>{f.name}</Body>
-            <Body style={s.note}>
-              {fileType(f.name, f.mime)} · {Math.max(1, Math.round(f.size / 1024))} KB
-            </Body>
+      {!!message.files?.some(
+        (f) => f.mime.startsWith("image/") && !f.photoId,
+      ) && (
+        <MediaGallery
+          server={server}
+          token={token}
+          context={{sender:message.outgoing?"You":message.senderName||message.sender,timestamp:message.timestamp,caption:message.body}}
+          photos={message.files
+            .filter((f) => f.mime.startsWith("image/") && !f.photoId)
+            .map((f) => ({ id: f.id, url: f.url, width: 1, height: 1 }))}
+        />
+      )}
+      {message.files
+        ?.filter((f) => /^(video|audio)\//.test(f.mime))
+        .map((f) => (
+          <MediaPlayer key={f.id} file={f} server={server} token={token} context={{sender:message.outgoing?"You":message.senderName||message.sender,timestamp:message.timestamp,caption:message.body}} />
+        ))}
+      {message.files
+        ?.filter((f) => !/^(image|video|audio)\//.test(f.mime))
+        .map((f) => (
+          <Button
+            key={f.id}
+            row
+            title={"Download " + f.name}
+            style={s.file}
+            onPress={() =>
+              void (async () => {
+                const root = FileSystem.cacheDirectory;
+                if (!root) throw Error("File storage unavailable");
+                const dest =
+                  root + f.id + "-" + f.name.replace(/[\\/:\x00-\x1f]/g, "_");
+                try {
+                  const file = await nativeMedia(server, f.url, token);
+                  await FileSystem.writeAsStringAsync(dest, file.base64, {
+                    encoding: FileSystem.EncodingType.Base64,
+                  });
+                  if (!(await Sharing.isAvailableAsync()))
+                    throw Error("File sharing unavailable");
+                  await Sharing.shareAsync(dest, {
+                    mimeType: f.mime,
+                    dialogTitle: f.name,
+                  });
+                } finally {
+                  await FileSystem.deleteAsync(dest, { idempotent: true });
+                }
+              })().catch((e) => onError(e.message))
+            }
+          >
+            <View style={s.fileRow}>
+              <View style={s.fileBadge}>
+                <Body style={s.fileBadgeText}>
+                  {fileType(f.name, f.mime).slice(0, 4)}
+                </Body>
+              </View>
+              <View style={s.fileCopy}>
+                <Body style={s.filename}>{f.name}</Body>
+                <Body style={s.note}>
+                  {fileType(f.name, f.mime)} ·{" "}
+                  {Math.max(1, Math.round(f.size / 1024))} KB
+                </Body>
+              </View>
             </View>
-          </View>
-        </Button>
-      ))}
+          </Button>
+        ))}
     </View>
   );
 }
 const s = StyleSheet.create({
   content: { gap: 6 },
-  text: { fontSize: 15, lineHeight: 23 },
+  text: { fontSize: 16, lineHeight: 22 },
   link: { color: colors.accent },
   mention: { color: colors.accent, backgroundColor: colors.accentSubtle },
   preview: {
-    borderLeftWidth: 3,
-    borderLeftColor: colors.lineStrong,
-    paddingLeft: 12,
-    gap: 4,
+
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#444446",
+    gap: 6,
     marginVertical: 6,
   },
-  previewImage: { width: "100%", height: 170, marginTop: 5, borderRadius: 8, backgroundColor: colors.surfaceSubtle },
+  previewImage: {
+    width: "100%",
+    height: 170,
+    marginTop: 0,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceSubtle,
+  },
   note: { fontSize: 11, color: colors.muted },
   file: {
     padding: 12,
@@ -167,7 +232,19 @@ const s = StyleSheet.create({
   },
   fileRow: { flexDirection: "row", alignItems: "center", flex: 1, gap: 10 },
   fileCopy: { flex: 1, gap: 2 },
-  fileBadge: { width: 36, height: 40, borderRadius: 6, alignItems: "center", justifyContent: "flex-end", paddingBottom: 5, backgroundColor: colors.surfaceSubtle },
-  fileBadgeText: { color: colors.accent, fontSize: 8, fontFamily: "GeistSemibold" },
+  fileBadge: {
+    width: 36,
+    height: 40,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingBottom: 5,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  fileBadgeText: {
+    color: colors.accent,
+    fontSize: 8,
+    fontFamily: "GeistSemibold",
+  },
   filename: { fontSize: 13, fontFamily: "GeistMedium" },
 });

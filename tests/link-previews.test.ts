@@ -8,6 +8,30 @@ import { Store } from '../server/store.ts';
 import { parseOG, publicAddress, previewUrl, previewRoutes } from '../server/link-previews.ts';
 import { reconcileMessages } from '../src/messageState.ts';
 import type { Message } from '../src/api.ts';
+import { makeSecret, publicKey, open } from '../src/vaultCrypto.ts';
+
+test('encrypted preview fetches preserve authorization and return encrypted image and metadata', async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'coslack-private-og-')),store=new Store(dir),app=Fastify();
+  const owner=store.addDevice(), stranger=store.addDevice(), secret=makeSecret();
+  let user=owner, revoke=false, reads=0;
+  store.vault.migrate(owner,publicKey(secret));
+  store.db.prepare('INSERT INTO memberships VALUES(?,?,?)').run(owner,'group','Group');
+  store.db.prepare('INSERT INTO selected_groups VALUES(?,?,?)').run(owner,'group','Group');
+  store.db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?,?,NULL)').run('message',owner,'group','person',store.vault.text(owner,'body:message','https://example.com/post'),Date.now(),0);
+  app.decorateRequest('user');app.addHook('onRequest',async req=>{req.user=store.user(user)!});
+  previewRoutes(app,store,async()=>{reads++;if(revoke)store.db.prepare("DELETE FROM messages WHERE id='message'").run();return {title:'Private title',description:'Private description',image:Buffer.from('private-image')};});
+  const request=(url='https://example.com/post')=>app.inject({method:'POST',url:'/api/link-preview',payload:{messageId:'message',url}});
+  try {
+    const response=await request();assert.equal(response.statusCode,200);
+    assert.ok(!response.body.includes('Private title'));
+    const payload=JSON.parse(open(response.json().payload,secret,'preview:message'));
+    assert.equal(payload.title,'Private title');assert.equal(payload.image,'data:image/webp;base64,'+Buffer.from('private-image').toString('base64'));
+    assert.equal(response.headers['cache-control'],'no-store');
+    user=stranger;assert.equal((await request()).statusCode,404);user=owner;
+    assert.equal((await request('http://127.0.0.1')).statusCode,400);assert.equal(reads,1);
+    revoke=true;assert.equal((await request('https://example.com/other')).statusCode,404);
+  } finally {await app.close();store.db.close();rmSync(dir,{recursive:true,force:true});}
+});
 test('metadata supports OG, relative images, entities and title fallback',()=>{
   assert.deepEqual(parseOG(`<head><meta content="A &amp; B" property="og:title"><meta name='description' content='Read &#39;this&#39;'><meta property='og:image' content='/cover.png'></head>`,'https://example.com/post'),{title:'A & B',description:"Read 'this'",image:'https://example.com/cover.png'});
   assert.equal(parseOG('<title>Fallback</title><meta property="og:image" content="http://127.0.0.1/x">','https://example.com').image,undefined);
@@ -25,7 +49,7 @@ test('unchanged polling preserves identities; edits and expiry remain observable
   assert.equal(reconcileMessages(old,[old[0]]).length,1);
 });
 test('preview and image access remain tied to permitted, retained message',async()=>{
-  const dir=mkdtempSync(join(tmpdir(),'coslack-og-')),store=new Store(dir),app=Fastify();
+  const dir=mkdtempSync(join(tmpdir(),'coslack-og-')),store=new Store(dir,true),app=Fastify();
   const user=store.addDevice();let reads=0;
   store.db.prepare('INSERT INTO memberships VALUES(?,?,?)').run(user,'group','Group');
   store.db.prepare('INSERT INTO selected_groups VALUES(?,?,?)').run(user,'group','Group');
@@ -43,7 +67,7 @@ test('preview and image access remain tied to permitted, retained message',async
 });
 
 test('preview bursts queue instead of dropping work beyond the concurrency limit', async()=>{
-  const dir=mkdtempSync(join(tmpdir(),'coslack-og-queue-')),store=new Store(dir),app=Fastify();
+  const dir=mkdtempSync(join(tmpdir(),'coslack-og-queue-')),store=new Store(dir,true),app=Fastify();
   const user=store.addDevice();let active=0,maxActive=0,reads=0;
   store.db.prepare('INSERT INTO memberships VALUES(?,?,?)').run(user,'group','Group');
   store.db.prepare('INSERT INTO selected_groups VALUES(?,?,?)').run(user,'group','Group');

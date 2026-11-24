@@ -1,7 +1,8 @@
 node_modules/
 dist/
 release/
-.env
+.env*
+!.env.example
 .data/
 .tools/
 test-results/
@@ -9,9 +10,18 @@ playwright-report/
 mobile/node_modules/
 mobile/.expo/
 mobile/dist/
+mobile/preview-dist/
+*.ipa
+*.p8
+*.p12
+*.mobileprovision
 *.log
 
 storybook-static/
 
 .playwright-cli/
 .playwright-mcp/
+
+.vercel/
+.vercel
+.env*

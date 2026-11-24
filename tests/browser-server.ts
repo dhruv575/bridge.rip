@@ -12,17 +12,6 @@ import { createApp } from "../server/app.ts";
 const dir = mkdtempSync(join(tmpdir(), "bridge-browser-"));
 const { app, store } = await createApp({
   dir,
-  ai: async (_instructions, input: any) =>
-    input.question && !input.messages
-      ? { terms: ["demo"] }
-      : {
-          items: [
-            {
-              text: "Demo night is on Thursday.",
-              sourceIds: [input.messages[0].id],
-            },
-          ],
-        },
   origin: "http://localhost:4312",
   signal: {
     close() {},
@@ -61,7 +50,7 @@ const { app, store } = await createApp({
                 user,
                 "builders",
                 samples[i][0],
-                samples[i][1],
+                store.vault.text(user, `body:${digest(user + "-sample-" + i)}`, String(samples[i][1])),
                 Date.now() - 3600000 + i * 60000,
                 samples[i][2],
               );
@@ -76,7 +65,7 @@ const { app, store } = await createApp({
             .run(
               digest(user + "-photo"),
               digest(user + "-sample-0"),
-              fixturePhoto,
+              store.vault.bytes(user, `photo:${digest(user + "-photo")}`, fixturePhoto),
               600,
               400,
             );
@@ -98,6 +87,9 @@ const { app, store } = await createApp({
     },
   },
 });
+// Independent browser contexts represent different visitors, but share localhost.
+// Isolate only anonymous signup quotas in this fixture; production limits remain intact.
+app.addHook("onRequest",async req=>{if(req.url==="/api/session")Object.defineProperty(req,"ip",{value:crypto.randomUUID()});});
 await app.listen({ port: 4312, host: "127.0.0.1" });
 process.on(
   "SIGTERM",

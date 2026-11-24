@@ -29,9 +29,11 @@ export function Icon({
     | "link"
     | "attach"
     | "at"
-    | "lock";
+    | "lock"
+    | "clock";
 }) {
   const paths = {
+    clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
     smile:
       "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 14s1.5 3 4 3 4-3 4-3M8 9h.01M16 9h.01",
     reply: "m9 5-6 6 6 6M3 11h10a8 8 0 0 1 8 8",

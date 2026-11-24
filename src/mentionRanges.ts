@@ -29,3 +29,10 @@ export function editMentions(
         : [],
   );
 }
+
+/** UTF-16 offsets match both text inputs and Signal mention ranges. */
+export function mentionAt(text: string, start: number, end = start) {
+  if (start !== end) return null;
+  const match = /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, start));
+  return match ? { start: start - match[1].length - 1, end: start, query: match[1] } : null;
+}

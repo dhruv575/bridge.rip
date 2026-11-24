@@ -1,0 +1,2 @@
+const fs=require("node:fs"),path=require("node:path");
+for(const file of ["src/views/Drawer.native.tsx","lib/module/views/Drawer.native.js"]){const target=path.join(__dirname,"../node_modules/react-native-drawer-layout",file);const source=fs.readFileSync(target,"utf8");if(!source.includes("ReduceMotion.Never")&&!source.includes("ReduceMotion.System"))throw Error("Drawer reduced motion patch needs review");fs.writeFileSync(target,source.replaceAll("ReduceMotion.Never","ReduceMotion.System"));}

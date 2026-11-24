@@ -32,8 +32,8 @@ export function HistoryImport({ onImported }: { onImported: () => void }) {
       >
         <h2>Import Signal history</h2>
         <p>
-          Choose a history file exported from Signal Desktop. Only chats you
-          selected here can be imported. Existing messages won’t be duplicated.
+          Choose a history file exported from Signal Desktop. Only channels you
+          have added to Bridge are imported. Existing messages won’t be duplicated.
         </p>
         <TextField
           label="History file"

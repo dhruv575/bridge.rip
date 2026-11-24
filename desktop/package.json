@@ -4,6 +4,6 @@
   "private": true,
   "main": "main.cjs",
   "description": "A focused inbox for your community’s Signal groups",
-  "author": "Cosign",
+  "author": "Bridge",
   "license": "UNLICENSED"
 }

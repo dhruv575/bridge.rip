@@ -1,0 +1,13 @@
+import {performance} from "node:perf_hooks";
+import {makeSecret,publicKey,seal,unlockTree} from "../src/vaultCrypto.ts";
+import {createVaultDecoder} from "../src/vaultDecoder.ts";
+import {mergeMessageDelta} from "../src/messageDelta.ts";
+const secret=makeSecret(),recipient=publicKey(secret);
+const messages=Array.from({length:200},(_,i)=>({id:String(i),body:seal("A representative message with enough text to exercise decryption and rendering.",recipient,`body:${i}`),timestamp:i,sender:"sender"}));
+const measure=(fn:()=>void)=>{const start=performance.now();fn();return Math.round((performance.now()-start)*100)/100;};
+const decoder=createVaultDecoder(()=>secret);
+const cold=measure(()=>decoder.decode(messages));
+const oldRepeated=measure(()=>{for(let i=0;i<10;i++)unlockTree(messages,secret);});
+const cached=measure(()=>{for(let i=0;i<10;i++)decoder.decode(messages);});
+const previous:any[]=decoder.decode(messages),delta={reset:false,cursor:1,messages:[],removed:[],hasMore:false};
+console.log(JSON.stringify({platform:"Node/V8, not iPhone",messages:200,coldDecryptMs:cold,tenRepeatedDecryptsBeforeMs:oldRepeated,tenRepeatedDecryptsAfterMs:cached,improvement:Math.round(oldRepeated/cached),quietPollPreservesArray:mergeMessageDelta(previous,delta)===previous},null,2));

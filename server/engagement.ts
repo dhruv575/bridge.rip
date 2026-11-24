@@ -46,7 +46,7 @@ export function engagementRoutes(
       .get((req.params as any).id, req.user.id);
     if (!m || !store.permitted(req.user.id, String(m.group_id)))
       return unavailable();
-    const hash = digest(JSON.stringify(["reaction", m.id, emoji, remove])),
+    const hash = store.vault.fingerprint(JSON.stringify(["reaction", m.id, emoji, remove])),
       old = store.db
         .prepare("SELECT * FROM sends WHERE user_id=? AND request_id=?")
         .get(req.user.id, requestId);

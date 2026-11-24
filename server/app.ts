@@ -1,4 +1,11 @@
+import {catalogRoutes} from "./catalog.ts";
+import {collectionRoutes} from "./collection.ts";
+import {ReadSync,ingestReadSync} from "./read-sync.ts";
+import { historySyncRoutes } from "./history-sync.ts";
 import { previewRoutes } from "./link-previews.ts";
+import { pairingRoutes } from "./pairing.ts";
+import { encryptedBytes } from "./vault.ts";
+import { nacl, decodeBase64 } from "../src/vaultCrypto.ts";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
@@ -21,7 +28,7 @@ import { safeUrl } from "./content.ts";
 import { parseGroups } from "./groups.ts";
 import { mcpRoutes } from "./mcp.ts";
 import { workspaceRoutes } from "./workspace.ts";
-import { AiError, type AiGenerator } from "./ai.ts";
+import { serverRoutes } from "./servers.ts";
 import { engagementRoutes } from "./engagement.ts";
 import { reactionSummary, quoteSummary } from "./message-context.ts";
 import { historyBatch, importHistory } from "./history.ts";
@@ -37,12 +44,14 @@ export async function createApp(options: {
   signal?: SignalPort;
   origin?: string;
   additionalOrigins?: string[];
-  ai?: AiGenerator;
+  allowLegacyStorageForTests?: boolean;
 }) {
-  const store = new Store(options.dir);
+  if (options.allowLegacyStorageForTests && process.env.NODE_ENV === "production") throw Error("Plaintext test mode is forbidden in production");
+  const store = new Store(options.dir, options.allowLegacyStorageForTests);
   let closing = false;
   const mediaTasks = new Map<string, Promise<void>>();
   const receive = (user: string, event: any) => {
+    if(event?.envelope?.syncMessage?.readMessages){ingestReadSync(store,user,event);if(!event.envelope.dataMessage&&!event.envelope.syncMessage.sentMessage)return;}
     const task = (mediaTasks.get(user) ?? Promise.resolve())
       .then(() => receiveMedia(store, user, event))
       .catch(() => {});
@@ -52,12 +61,21 @@ export async function createApp(options: {
     });
   };
   const signal = options.signal ?? new Signal(options.dir, receive);
+  const readSync=new ReadSync(store,signal,user=>{const owner=store.user(user);return owner?refresh(owner):Promise.reject(Error("Account unavailable"));});
+  const readTimer=setInterval(()=>void readSync.flush().catch(()=>{}),2000);readTimer.unref();
   const app = Fastify({ logger: false, bodyLimit: 32000, trustProxy: false });
   const origin =
     options.origin ?? process.env.PUBLIC_ORIGIN ?? "http://localhost:4310";
   const allowedOrigins = new Set([origin, ...(options.additionalOrigins ?? (process.env.ADDITIONAL_ORIGINS ?? "").split(",").filter(Boolean))]);
   await app.register(cookie);
-  await app.register(rateLimit, { max: 180, timeWindow: "1 minute" });
+  // Media bursts must not exhaust the allowance for messaging and navigation.
+  const isMediaRead = (req: { method: string; routeOptions: { url?: string } }) =>
+    req.method === "GET" && /^\/api\/(photos\/|files\/|collection\/.*\/media$|catalog\/.*\/(media|thumbnail)$|.*\/avatar$)/.test(req.routeOptions.url ?? "");
+  await app.register(rateLimit, {
+    max: req => isMediaRead(req) ? 600 : 180,
+    timeWindow: "1 minute", hook: "preHandler",
+    keyGenerator: req => `${req.user?.id ?? req.ip}:${isMediaRead(req) ? "media" : "api"}`,
+  });
   app.decorateRequest("user");
   app.addHook("onRequest", async (req, reply) => {
     reply
@@ -74,13 +92,16 @@ export async function createApp(options: {
     if (
       !route.startsWith("/api/") ||
       route === "/api/health" ||
-      route === "/api/session"
+      route === "/api/session" ||
+      route === "/api/pairing/redeem"
     )
       return;
     const bearer = req.headers.authorization?.startsWith("Bearer ")
       ? req.headers.authorization.slice(7)
       : undefined;
-    const user =
+    const sourceRoute=route==="/api/history-source/job"||route==="/api/history-source/batch";
+    const sourceUser=sourceRoute && bearer ? store.db.prepare("SELECT u.* FROM users u JOIN history_sources s ON s.user_id=u.id WHERE s.hash=? AND s.expires>?").get(digest(bearer),Date.now()) as User|undefined : undefined;
+    const user = sourceRoute ? sourceUser :
       store.session(bearer ?? req.cookies.session ?? "") ??
       (route === "/api/mcp" && bearer
         ? (store.db
@@ -92,10 +113,10 @@ export async function createApp(options: {
     if (!user)
       return reply.code(401).send({ error: "Connect Signal to continue" });
     req.user = user;
+    if (store.vault.key(user.id) && (route === "/api/search" || route === "/api/library" || route === "/api/mcp" || (route === "/api/mcp/tokens" && req.method === "POST")))
+      return reply.code(409).send({ error: "Encrypted history is searched on your device. Server-side assistant access is unavailable." });
   });
   app.setErrorHandler((error, _req, reply) => {
-    if (error instanceof AiError)
-      return reply.code(error.statusCode).send({ error: error.message });
     if (error instanceof z.ZodError)
       return reply.code(400).send({ error: "Invalid input" });
     const e = error as Error & { statusCode?: number };
@@ -109,15 +130,28 @@ export async function createApp(options: {
   const fail = (statusCode: number, message: string): never => {
     throw Object.assign(new Error(message), { statusCode });
   };
-  async function refresh(user: User) {
+  const refreshing = new Map<string,Promise<ReturnType<typeof parseGroups>>>();
+  const membershipSnapshots=new Map<string,string>();
+  function refresh(user:User) {
+    const pending=refreshing.get(user.id);if(pending)return pending;
+    const task=refreshNow(user).finally(()=>{if(refreshing.get(user.id)===task)refreshing.delete(user.id);});
+    refreshing.set(user.id,task);return task;
+  }
+  async function refreshNow(user: User) {
     if (!user.account) return [];
+    if (!store.vault.key(user.id) && !store.vault.allowLegacy) throw Object.assign(Error("Unlock encrypted history first"), { statusCode: 428 });
     const groups = parseGroups(
-      await signal.call(user.id, "listGroups", { account: user.account }),
+      await signal.call(user.id, "listGroups", { account: user.account }, 10000),
     );
     if (closing) return [];
     const joined = groups.filter(
       (g) => g.isMember && !g.isBlocked && !g.isTerminated,
     );
+    const selected=new Set(store.db.prepare("SELECT group_id FROM selected_groups WHERE user_id=? ORDER BY group_id").all(user.id).map(r=>String(r.group_id)));
+    const membershipSignature=JSON.stringify([user.account,[...selected],joined]);
+    // Still query Signal on every authorization check. Only skip identical
+    // SQLite rewrites; never cache a positive authorization across requests.
+    if(membershipSnapshots.get(user.id)===membershipSignature)return joined;
     store.db.exec("BEGIN");
     try {
       store.db.prepare("DELETE FROM memberships WHERE user_id=?").run(user.id);
@@ -125,14 +159,7 @@ export async function createApp(options: {
         .prepare("DELETE FROM group_members WHERE user_id=?")
         .run(user.id);
       for (const g of joined) {
-        if (
-          !store.db
-            .prepare(
-              "SELECT 1 FROM selected_groups WHERE user_id=? AND group_id=?",
-            )
-            .get(user.id, g.id)
-        )
-          continue;
+        if (!selected.has(g.id)) continue;
         store.db
           .prepare("INSERT INTO memberships VALUES(?,?,?)")
           .run(user.id, g.id, g.name);
@@ -145,7 +172,9 @@ export async function createApp(options: {
         }
       }
       store.pruneAccess(user.id);
+      store.db.prepare("DELETE FROM server_channels WHERE user_id=? AND group_id NOT IN (SELECT group_id FROM memberships WHERE user_id=?)").run(user.id, user.id);
       store.db.exec("COMMIT");
+      membershipSnapshots.set(user.id,membershipSignature);
     } catch (e) {
       store.db.exec("ROLLBACK");
       throw e;
@@ -161,15 +190,20 @@ export async function createApp(options: {
     );
   }
   fileRoutes(app, store, refresh);
+  collectionRoutes(app, store);
+  catalogRoutes(app, store);
+  pairingRoutes(app, store);
   engagementRoutes(app, store, signal, refresh, presentMessage);
-  workspaceRoutes(app, store, refresh, presentMessage, options.ai);
+  workspaceRoutes(app, store, refresh, presentMessage);
+  serverRoutes(app, store, refresh);
+  historySyncRoutes(app, store, refresh);
   mcpRoutes(app, store, refresh, presentMessage);
   app.get("/api/members", async (req) => {
     const group = z
       .object({ group: groupId.optional() })
       .parse(req.query).group;
     await refresh(req.user);
-    await refreshNames(req.user).catch(() => {});
+    void refreshNames(req.user).catch(() => {});
     if (group && !store.permitted(req.user.id, group))
       return fail(403, "Conversation unavailable");
     const rows = group?.startsWith("dm:")
@@ -252,8 +286,12 @@ export async function createApp(options: {
     const token =
       req.headers.authorization?.slice(7) ?? req.cookies.session ?? "";
     store.db.prepare("DELETE FROM sessions WHERE hash=?").run(digest(token));
-    store.db.prepare("DELETE FROM mcp_tokens WHERE user_id=?").run(req.user.id);
-    signal.stop?.(req.user.id);
+    const remaining = store.db.prepare("SELECT 1 FROM sessions WHERE user_id=? AND expires>? LIMIT 1").get(req.user.id, Date.now());
+    if (!remaining) {
+      store.db.prepare("DELETE FROM mcp_tokens WHERE user_id=?").run(req.user.id);
+      store.db.prepare("DELETE FROM history_sources WHERE user_id=?").run(req.user.id);
+      signal.stop?.(req.user.id);
+    }
     reply.clearCookie("session", { path: "/" });
     return { ok: true };
   });
@@ -262,15 +300,82 @@ export async function createApp(options: {
     { status: string; qr?: string; error?: string }
   >();
   app.get("/api/me", async (req) => ({
+    id: req.user.id,
+    vaultKey: store.vault.key(req.user.id) ?? null,
     name: "Signal",
     linked: !!req.user.account,
     link: links.get(req.user.id) ?? null,
   }));
+  app.post("/api/vault", async (req) => {
+    const { publicKey } = z.object({ publicKey: z.string().length(44) }).parse(req.body);
+    const bytes = decodeBase64(publicKey);
+    if (bytes.length !== 32 || nacl.scalarMult(nacl.randomBytes(32), bytes).every(b => b === 0)) return fail(400, "Invalid history public key");
+    store.vault.migrate(req.user.id, publicKey);
+    return { ok: true };
+  });
+  app.get("/api/vault/messages", async (req) => {
+    await refresh(req.user);
+    store.prune();
+    const { after } = z.object({ after: z.string().max(100).default("") }).parse(req.query);
+    const rows = store.db.prepare("SELECT * FROM messages WHERE user_id=? AND id>? ORDER BY id LIMIT 1001").all(req.user.id, after);
+    return { messages: rows.slice(0,1000).filter(m => store.permitted(req.user.id,String(m.group_id))).map(m => ({ ...presentMessage(req.user.id,m), groupName: store.db.prepare("SELECT name FROM memberships WHERE user_id=? AND group_id=?").get(req.user.id,m.group_id)?.name ?? "Direct message" })), next: rows.length > 1000 ? rows[999].id : null };
+  });
+  // Search pages contain only encrypted text/file names and routing metadata.
+  // Search terms remain on the client. Recent pages can render immediately.
+  app.get("/api/vault/search-page",async req=>{
+    const {group,groups:scopeJson,before,beforeId,limit}=z.object({groups:z.string().max(50000).optional(),group:z.string().max(256).optional(),before:z.coerce.number().optional(),beforeId:z.string().max(128).default(""),limit:z.coerce.number().int().min(1).max(500).default(100)}).parse(req.query);
+    await refresh(req.user);store.prune();
+    if(group&&!store.permitted(req.user.id,group))return fail(403,"Conversation unavailable");
+    const scopeIds=scopeJson===undefined?undefined:z.array(z.string().max(256)).max(1000).parse(JSON.parse(scopeJson));
+    const params:any[]=[req.user.id];let where="user_id=?";
+    if(scopeIds){where+=" AND group_id IN ("+scopeIds.map(()=>"?").join(",")+")";params.push(...scopeIds);}
+    if(group){where+=" AND group_id=?";params.push(group);}
+    if(before!==undefined){where+=" AND (timestamp<? OR (timestamp=? AND id<?))";params.push(before,before,beforeId);}
+    const rows=store.db.prepare(`SELECT * FROM messages WHERE ${where} ORDER BY timestamp DESC,id DESC LIMIT ${limit+1}`).all(...params);
+    const page=rows.slice(0,limit),allowed=page.filter(m=>store.permitted(req.user.id,String(m.group_id)));
+    const names=Object.fromEntries(store.db.prepare("SELECT sender,name FROM sender_names WHERE user_id=?").all(req.user.id).map(r=>[String(r.sender),r.name]));
+    const groups=Object.fromEntries(store.db.prepare("SELECT group_id,name FROM memberships WHERE user_id=?").all(req.user.id).map(r=>[String(r.group_id),r.name]));
+    const files=new Map<string,any[]>();
+    if(allowed.length)for(const f of store.db.prepare(`SELECT id,message_id,name,mime FROM files WHERE message_id IN (${allowed.map(()=>"?").join(",")})`).all(...allowed.map(m=>m.id))){const list=files.get(String(f.message_id))??[];list.push({id:f.id,name:f.name,mime:f.mime,url:"/api/files/"+f.id});files.set(String(f.message_id),list);}
+    const messages=allowed.map(m=>({id:m.id,groupId:m.group_id,groupName:groups[String(m.group_id)]??"Direct message",sender:m.sender,senderName:names[String(m.sender)]??m.sender,body:m.body,timestamp:m.timestamp,expires:m.expires,outgoing:m.outgoing,files:files.get(String(m.id))??[]}));
+    return {...vaultRevision(req.user.id),messages,next:rows.length>limit?{before:page.at(-1)!.timestamp,beforeId:page.at(-1)!.id}:null};
+  });
+  function vaultRevision(owner:string) {
+    const revision=store.db.prepare("SELECT revision FROM vault_versions WHERE user_id=?").get(owner)?.revision??0;
+    const names=digest(JSON.stringify([
+      store.db.prepare("SELECT group_id,name FROM memberships WHERE user_id=? ORDER BY group_id").all(owner),
+      store.db.prepare("SELECT sender,name FROM sender_names WHERE user_id=? ORDER BY sender").all(owner),
+    ]));
+    const floor=Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_change_floors WHERE user_id=?").get(owner)!.n);
+    const cursor=Math.max(floor,Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_changes WHERE user_id=?").get(owner)!.n));
+    return {id:owner,revision:`${revision}:${names}`,cursor};
+  }
+  app.get("/api/vault/revision", async (req) => {
+    await refresh(req.user);store.prune();
+    return vaultRevision(req.user.id);
+  });
+  app.get("/api/vault/changes",async req=>{
+    const {cursor}=z.object({cursor:z.coerce.number().int().nonnegative()}).parse(req.query);
+    await refresh(req.user);store.prune();
+    const version=vaultRevision(req.user.id);
+    const floor=Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_change_floors WHERE user_id=?").get(req.user.id)!.n);
+    if(cursor<floor||cursor>version.cursor)return {...version,reset:true,messages:[],removed:[],hasMore:false};
+    const changes=store.db.prepare("SELECT revision,message_id FROM message_changes WHERE user_id=? AND revision>? ORDER BY revision LIMIT 1001").all(req.user.id,cursor);
+    const page=changes.slice(0,1000),messages:any[]=[],removed:string[]=[];
+    for(const id of new Set(page.map(r=>String(r.message_id)))) {
+      const m=store.db.prepare("SELECT * FROM messages WHERE user_id=? AND id=?").get(req.user.id,id);
+      if(m&&store.permitted(req.user.id,String(m.group_id)))messages.push(presentMessage(req.user.id,m));else removed.push(id);
+    }
+    return {...version,cursor:page.length?Number(page.at(-1)!.revision):version.cursor,reset:false,hasMore:changes.length>1000,messages,removed,
+      names:Object.fromEntries(store.db.prepare("SELECT sender,name FROM sender_names WHERE user_id=?").all(req.user.id).map(r=>[r.sender,r.name])),
+      groups:Object.fromEntries(store.db.prepare("SELECT group_id,name FROM memberships WHERE user_id=?").all(req.user.id).map(r=>[r.group_id,r.name]))};
+  });
   app.post(
     "/api/link",
     { config: { rateLimit: { max: 3, timeWindow: "5 minutes" } } },
     async (req) => {
       z.object({ consent: z.literal(true) }).parse(req.body);
+      if (!store.vault.key(req.user.id) && !store.vault.allowLegacy) return fail(428, "Set up encrypted history before linking Signal");
       if (req.user.account) return fail(409, "Already linked");
       if (
         ["waiting", "starting"].includes(links.get(req.user.id)?.status ?? "")
@@ -349,9 +454,14 @@ export async function createApp(options: {
           "/api/direct/avatar?recipient=" +
           encodeURIComponent(String(g.recipient)),
       }));
+    const unread=new Map(store.db.prepare(`SELECT m.group_id, COUNT(*) AS unread, MAX(m.timestamp) AS lastIncoming
+      FROM messages m LEFT JOIN read_state r ON r.user_id=m.user_id AND r.group_id=m.group_id
+      WHERE m.user_id=? AND m.outgoing=0 AND m.timestamp>COALESCE(r.last_read,0)
+      AND (m.expires IS NULL OR m.expires>?) GROUP BY m.group_id`).all(req.user.id,Date.now()).map(r=>[String(r.group_id),{unread:Number(r.unread),lastIncoming:Number(r.lastIncoming)}]));
     return [...channels, ...direct]
       .map((g) => ({
         ...g,
+        ...(unread.get(g.id)??{unread:0}),
         ...store.db
           .prepare(
             "SELECT body AS preview,timestamp AS updated FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC LIMIT 1",
@@ -382,6 +492,10 @@ export async function createApp(options: {
     const groups = await refresh(req.user);
     if (ids.some((id) => !groups.some((g) => g.id === id)))
       return fail(403, "You must be a member of each selected Signal group");
+    // Older clients may still edit subscriptions. They cannot remove a channel
+    // which another server in this account is using.
+    for (const row of store.db.prepare("SELECT group_id FROM server_channels WHERE user_id=?").all(req.user.id))
+      if (!ids.includes(String(row.group_id)) && groups.some(g => g.id === row.group_id)) ids.push(String(row.group_id));
     store.db.exec("BEGIN");
     try {
       store.db
@@ -420,8 +534,7 @@ export async function createApp(options: {
     const contacts = await signal.call(user.id, "listContacts", {
       account: user.account,
       allRecipients: true,
-      recipient: recipients,
-    });
+    }, 8000);
     if (!Array.isArray(contacts) || closing) return;
     for (const c of contacts) {
       const name = [
@@ -477,7 +590,7 @@ export async function createApp(options: {
       })),
       files: store.db
         .prepare(
-          "SELECT id,name,mime,length(data) AS size,photo_id AS photoId FROM files WHERE message_id=?",
+          "SELECT id,name,mime,COALESCE((SELECT bytes FROM file_lengths WHERE id=files.id),length(data)) AS size,photo_id AS photoId FROM files WHERE message_id=?",
         )
         .all(m.id)
         .map((f) => ({ ...f, url: "/api/files/" + f.id })),
@@ -531,6 +644,19 @@ export async function createApp(options: {
         .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
     };
   }
+  app.get("/api/messages/sync",async req=>{
+    const {group,cursor}=z.object({group:groupId,cursor:z.coerce.number().int().nonnegative().optional()}).parse(req.query);
+    await refresh(req.user);if(!store.permitted(req.user.id,group))return fail(403,"This conversation is unavailable");
+    store.prune();void refreshNames(req.user).catch(()=>{});
+    const floor=Number(store.db.prepare("SELECT revision FROM message_change_floors WHERE user_id=? AND group_id=?").get(req.user.id,group)?.revision??0);
+    const latest=Math.max(floor,Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_changes WHERE user_id=? AND group_id=?").get(req.user.id,group)!.n));
+    const reset=cursor===undefined||cursor>latest||cursor<floor;
+    if(reset){const rows=store.db.prepare("SELECT * FROM (SELECT * FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC,id DESC LIMIT 200) ORDER BY timestamp,id").all(req.user.id,group);return {reset:true,cursor:latest,hasMore:false,hasOlder:rows.length===200,messages:rows.map(m=>presentMessage(req.user.id,m)),removed:[]};}
+    const changes=store.db.prepare("SELECT revision,message_id FROM message_changes WHERE user_id=? AND group_id=? AND revision>? ORDER BY revision LIMIT 501").all(req.user.id,group,cursor);
+    const page=changes.slice(0,500),ids=[...new Set(page.map(r=>String(r.message_id)))],messages:any[]=[],removed:string[]=[];
+    for(const id of ids){const m=store.db.prepare("SELECT * FROM messages WHERE id=? AND user_id=? AND group_id=?").get(id,req.user.id,group);if(m)messages.push(presentMessage(req.user.id,m));else removed.push(id);}
+    return {reset:false,cursor:page.length?Number(page.at(-1)!.revision):latest,hasMore:changes.length>500,messages,removed};
+  });
   app.get("/api/messages", async (req) => {
     const { group, before, beforeId, since } = z
       .object({
@@ -544,7 +670,7 @@ export async function createApp(options: {
     if (!store.permitted(req.user.id, group))
       return fail(403, "This group is not available");
     store.prune();
-    await refreshNames(req.user).catch(() => {});
+    void refreshNames(req.user).catch(() => {});
     return store.db
       .prepare(
         "SELECT id,sender,body,timestamp,outgoing,expires FROM (SELECT * FROM messages WHERE user_id=? AND group_id=? AND (? IS NULL OR timestamp < ? OR (timestamp = ? AND id < ?)) AND (? IS NULL OR timestamp >= ?) ORDER BY timestamp DESC,id DESC LIMIT ?) ORDER BY timestamp,id",
@@ -718,6 +844,7 @@ export async function createApp(options: {
       .get(id, req.user.id);
     if (!photo) return fail(404, "Photo unavailable");
     reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    if (encryptedBytes(photo.data as Uint8Array)) return { encrypted: Buffer.from(photo.data as Uint8Array).toString(), context: `photo:${(req.params as any).id}`, mime: "image/webp" };
     return reply.type("image/webp").send(Buffer.from(photo.data as Uint8Array));
   });
   app.post("/api/messages", async (req) => {
@@ -756,7 +883,7 @@ export async function createApp(options: {
     store.prune();
     if (!store.permitted(req.user.id, input.group))
       return fail(403, "Conversation unavailable");
-    const hash = digest(
+    const hash = store.vault.fingerprint(
       JSON.stringify([
         input.group,
         input.body,
@@ -822,7 +949,7 @@ export async function createApp(options: {
         "An attachment expired or belongs to another conversation",
       );
     if (
-      uploads.reduce((n, f) => n + (f!.data as Uint8Array).length, 0) >
+      uploads.reduce((n, f) => n + store.vault.readUpload(f!.data as Uint8Array).length, 0) >
       MAX_FILE_BYTES
     )
       return fail(413, "Attachments must total 25 MB or less");
@@ -886,7 +1013,7 @@ export async function createApp(options: {
           ? {
               quoteTimestamp: quote.timestamp,
               quoteAuthor: quote.sender,
-              quoteMessage: quote.body,
+              quoteMessage: store.vault.key(req.user.id) ? "" : quote.body,
             }
           : {}),
         attachments: uploads.map(
@@ -894,9 +1021,9 @@ export async function createApp(options: {
             "data:" +
             f!.mime +
             ";filename=" +
-            encodeURIComponent(String(f!.name)) +
+            encodeURIComponent(store.vault.readName(String(f!.name))) +
             ";base64," +
-            Buffer.from(f!.data as Uint8Array).toString("base64"),
+            store.vault.readUpload(f!.data as Uint8Array).toString("base64"),
         ),
         mentions: input.mentions.map(
           (m) => m.start + ":" + m.length + ":" + m.recipient,
@@ -954,8 +1081,9 @@ export async function createApp(options: {
           store,
           req.user.id,
           id,
-          Buffer.from(f!.data as Uint8Array),
-          f!.name,
+          store.vault.readUpload(f!.data as Uint8Array),
+          store.vault.readName(String(f!.name)),
+          String(f!.id),
         );
     for (const f of uploads)
       store.db.prepare("DELETE FROM uploads WHERE id=?").run(f!.id);
@@ -976,7 +1104,7 @@ export async function createApp(options: {
       .prepare("SELECT * FROM users WHERE account IS NOT NULL")
       .all() as User[])
       if (
-        store.db
+        (store.vault.key(row.id) || store.vault.allowLegacy) && store.db
           .prepare("SELECT 1 FROM sessions WHERE user_id=? AND expires>?")
           .get(row.id, Date.now())
       )
@@ -989,7 +1117,9 @@ export async function createApp(options: {
     clearInterval(sweep);
     clearInterval(interval);
     clearInterval(maintain);
+    clearInterval(readTimer);
     signal.close();
+    await readSync.close();
     await Promise.allSettled(mediaTasks.values());
     store.db.close();
   });

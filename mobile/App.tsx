@@ -1,4 +1,47 @@
+import {PrivateCollection} from "./PrivateCollection";
+import {ChatBackGesture} from "./ChatBackGesture";
+import {BridgeSplash} from "./BridgeSplash";
+import {InboxLanding} from "./InboxLanding";
+import {useReadReceipt} from "../src/useReadReceipt";
+import type { ComponentRef } from "react";
+import { mergeMessageDelta, type MessageDelta } from "../src/messageDelta";
+import { InlineSearch } from "./InlineSearch";
+import { GlassMenu, MenuItem } from "./GlassMenu";
+import { belongsToServer, serverConversations } from "../src/serverScope";
+import { MessageBubble } from "./MessageBubble";
+import { ChannelGuide } from "./ChannelGuide";
+import { GlassSurface } from "./GlassSurface";
+import { loadSessionSnapshot } from "./sessionBootstrap";
+import { MediaGallery } from "./MediaGallery";
+import { Drawer } from "react-native-drawer-layout";
+import { useWindowDimensions } from "react-native";
+import { fetchWithDeadline } from "./request";
+import { ChatComposer } from "./ChatComposer";
+import { SwipeMessage } from "./SwipeMessage";
+import { LoadingRows, AppSheet, ActionButton, Icon } from "./Ui";
+import { selectionFeedback, successFeedback } from "./haptics";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  KeyboardProvider,
+  KeyboardAvoidingView,
+} from "react-native-keyboard-controller";
+import * as ImagePicker from "expo-image-picker";
+import { PairingScanner } from "./PairingScanner";
+import { parsePairingCode } from "../src/pairingCode";
+import { PrivateImage } from "./PrivateImage";
+import { NativeServers } from "./Servers";
+import { useServers } from "../src/useServers";
 import { avatarColor } from "../src/avatarColor";
+import {
+  prepareNativeVault,
+  decodeNative,
+  decodeNativePage,
+  saveNativeSecret,
+  clearNativeVault,
+} from "./vault";
+import { publicKey, unwrapSecret } from "../src/vaultCrypto";
+import { localHistoryQuery } from "../src/localHistory";
+import {searchHistoryQuery,warmSearch,setSearchActive} from "../src/searchHistory";
 import { initials } from "../vendor/cosign-ui/src/initials";
 import { NativeWorkspace } from "./WorkspaceTools";
 import { NativeMessageActions } from "./MessageActions";
@@ -13,49 +56,42 @@ import type {
   Member,
   Mention,
 } from "../src/api";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import {
   Alert,
+  FlatList,
   AppState,
   Image,
   Modal,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
+  TextInput,
+  Keyboard,
   View,
-  useColorScheme,
-  type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
-import * as Haptics from "expo-haptics";
-import Animated, { FadeInDown, LinearTransition, ReduceMotion } from "react-native-reanimated";
 import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
-import { CosignMark } from "../vendor/cosign-ui/src/native/CosignMark";
-import { CosignLoader } from "../vendor/cosign-ui/src/native/CosignLoader";
+import { BrandMark } from "./BrandMark";
+import { ActivityIndicator } from "react-native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
 import Svg, { Path } from "react-native-svg";
 const SERVER =
   process.env.EXPO_PUBLIC_BRIDGE_URL ??
-  "https://coslack.co";
+  "https://bridge-production-66be6215.up.railway.app";
 const TOKEN_STORE = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 } as const;
-type Group = {
-  kind?: "group" | "direct";
-  id: string;
-  name: string;
-  avatar?: string;
-  allowed?: boolean;
-  preview?: string;
-  updated?: number;
-};
+type Group = import("../src/api").Group;
 type Message = SharedMessage;
 type Me = {
+  id: string;
+  vaultKey: string;
+  vaultLocked: boolean;
   linked: boolean;
   link?: { status: string; qr?: string; error?: string };
 };
@@ -76,7 +112,7 @@ function GroupIcon({
   useEffect(() => setFailed(false), [src]);
   if (src && !failed)
     return (
-      <Image
+      <PrivateImage
         accessibilityLabel={person ? "Profile picture" : "Group picture"}
         source={{
           uri: SERVER + src,
@@ -86,17 +122,34 @@ function GroupIcon({
         style={[
           s.groupIcon,
           { overflow: "hidden" },
-          person && { width: 24, height: 24, borderRadius: 12 },
+          person && { width: 36, height: 36, borderRadius: 18 },
         ]}
         onError={() => setFailed(true)}
       />
     );
-  if (person) return <View style={[s.groupIcon, { width: 24, height: 24, borderRadius: 8, backgroundColor: avatarColor(identity || name) }]}><Body style={{ color: "#fff", fontSize: 10, fontWeight: "600" }}>{initials(name)}</Body></View>;
+  if (person)
+    return (
+      <View
+        style={[
+          s.groupIcon,
+          {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: avatarColor(identity || name),
+          },
+        ]}
+      >
+        <Body style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>
+          {initials(name)}
+        </Body>
+      </View>
+    );
   return (
     <View
       style={[
         s.groupIcon,
-        person && { width: 24, height: 24, borderRadius: 12 },
+        person && { width: 36, height: 36, borderRadius: 18 },
       ]}
     >
       <Svg
@@ -119,72 +172,11 @@ function GroupIcon({
     </View>
   );
 }
-function NativePhotos({
-  photos,
-  token,
-}: {
-  photos: NonNullable<Message["photos"]>;
-  token: string;
-}) {
-  const [opened, setOpened] = useState<string | null>(null),
-    [failed, setFailed] = useState<Set<string>>(new Set());
-  const selected = photos.find((p) => p.id === opened);
-  const source = (url: string) => ({
-    uri: SERVER + url,
-    headers: { Authorization: "Bearer " + token },
-    cache: "reload" as const,
-  });
-  return (
-    <View style={{ gap: 8, marginVertical: 8 }}>
-      {photos.map((p) => (
-        <Button
-          key={p.id}
-          quiet
-          title="Open photo"
-          disabled={failed.has(p.id)}
-          onPress={() => setOpened(p.id)}
-        >
-          {failed.has(p.id) ? (
-            <Body>Photo unavailable</Body>
-          ) : (
-            <Image
-              accessibilityLabel="Photo shared in chat"
-              source={source(p.url)}
-              style={{
-                width: 250,
-                maxWidth: "100%",
-                aspectRatio: p.width / p.height,
-                borderRadius: 8,
-              }}
-              resizeMode="contain"
-              onError={() => setFailed((v) => new Set([...v, p.id]))}
-            />
-          )}
-        </Button>
-      ))}
-      <Modal
-        visible={!!selected}
-        onRequestClose={() => setOpened(null)}
-        animationType="none"
-      >
-        <SafeAreaView style={s.safe}>
-          <View style={{ padding: 16 }}>
-            <Button quiet title="Close photo" onPress={() => setOpened(null)} />
-          </View>
-          {selected && (
-            <Image
-              accessibilityLabel="Full-size chat photo"
-              source={source(selected.url)}
-              style={{ flex: 1, width: "100%" }}
-              resizeMode="contain"
-            />
-          )}
-        </SafeAreaView>
-      </Modal>
-    </View>
-  );
-}
 function Screen() {
+  const { width } = useWindowDimensions();
+  const [serverEditRequest, setServerEditRequest] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [showLatest, setShowLatest] = useState(false);
   const [token, setToken] = useState(""),
     [ready, setReady] = useState(false),
     [me, setMe] = useState<Me | null>(null),
@@ -192,17 +184,57 @@ function Screen() {
     [error, setError] = useState("");
   const [groups, setGroups] = useState<Group[]>([]),
     [group, setGroup] = useState<Group | null>(null),
-    [jump, setJump] = useState<{ id: string; group: string; timestamp: number } | null>(null),
+    [jump, setJump] = useState<{
+      id: string;
+      group: string;
+      timestamp: number;
+    } | null>(null),
     [messages, setMessages] = useState<Message[]>([]),
     [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [collectionOpen,setCollectionOpen]=useState(false);
   const [uploads, setUploads] = useState<Record<string, Upload[]>>({}),
-    [mentions, setMentions] = useState<Record<string, Mention[]>>({}),
-    [mentionMembers, setMentionMembers] = useState<Member[] | null>(null);
+    [mentions, setMentions] = useState<Record<string, Mention[]>>({});
   const [choices, setChoices] = useState<Group[] | null>(null),
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [query, setQuery] = useState(""),
     [privacy, setPrivacy] = useState(false);
+  const [connectionIssue,setConnectionIssue]=useState("");
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const messageCache = useRef(new Map<string, Message[]>());
+  const [messageError, setMessageError] = useState("");
+  const [loadRevision, setLoadRevision] = useState(0);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageAction, setMessageAction] = useState<string | null>(null);
+  const [chatScope, setChatScope] = useState<"channels" | "direct">("channels");
+  const activeCredential = useRef(token);
+  function updateCredential(value: string) {
+    activeCredential.current = value;
+    setToken(value);
+  }
   const [workspace, setWorkspace] = useState(false);
+  const pendingTool=useRef<string|null>(null);
+  function finishTool(){if(pendingTool.current){setToolView(pendingTool.current);pendingTool.current=null;setWorkspace(true);}}
+  const roomToolsAnchor=useRef<ComponentRef<typeof View>>(null),guideToolsAnchor=useRef<ComponentRef<typeof View>>(null);
+  const [toolsFromGuide,setToolsFromGuide]=useState(false);
+  const [toolView,setToolView]=useState("Library"),[toolsOpen,setToolsOpen]=useState(false);
+  const [searching,setSearching]=useState(false),[searchText,setSearchText]=useState(""),[searchGroup,setSearchGroup]=useState<string|undefined>();
+  const dragging=useRef(false),positioned=useRef(false);
+  const [newMessages,setNewMessages]=useState(0);
+  const lastTail=useRef<string|undefined>(undefined);
+  const jumpAttempts=useRef(0),jumpTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const jumpIndex=useRef<number|null>(null);
+  const newestFirst=useMemo(()=>[...messages].reverse(),[messages]);
+  const searchOrigin=useRef(false);
+  function openSearch(scope?:string){if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
+  function closeSearch(restore=false){Keyboard.dismiss();setSearching(false);setSearchText("");if(restore)setDrawerOpen(searchOrigin.current);}
+  function jumpLatest(){setJump(null);nearBottom.current=true;dragging.current=false;setShowLatest(false);setNewMessages(0);scroll.current?.scrollToOffset({offset:0,animated:true});}
+  function openSearchMessage(m:SharedMessage){const target=groups.find(g=>g.id===m.groupId);if(!target)return;closeSearch();nearBottom.current=false;setJump({id:m.id,group:m.groupId!,timestamp:m.timestamp});setGroup(target);}
+
+  const [pairing, setPairing] = useState(false);
+  const [scanningPair, setScanningPair] = useState(false);
+  const [manualPair, setManualPair] = useState(false);
+  const [pairingCode, setPairingCode] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState("");
   const [replies, setReplies] = useState<Record<string, Message | undefined>>(
     {},
   );
@@ -213,20 +245,28 @@ function Screen() {
       null,
     ),
     currentGroup = useRef(group?.id),
-    scroll = useRef<ScrollViewInstance>(null),
+    scroll = useRef<FlatList<Message>>(null),
     nearBottom = useRef(true);
   currentGroup.current = group?.id;
-  const colorScheme = useColorScheme();
   async function request(
     path: string,
     data?: unknown,
     method = data ? "POST" : "GET",
     credential = token,
-  ) {
+  ): Promise<any> {
+    if (method === "GET" && /^\/search(\?|$)/.test(path))return searchHistoryQuery(path,p=>request(p,undefined,"GET",credential));
+    if (method === "GET" && /^\/library(\?|$)/.test(path))
+      return localHistoryQuery(path, (p) =>
+        request(p, undefined, "GET", credential),
+      );
+    if (path === "/link") {
+      const current = await request("/me", undefined, "GET", credential);
+      if (current.vaultLocked) throw Error("Unlock encrypted history first");
+    }
     const base = new URL(SERVER);
     if (base.protocol !== "https:" && !__DEV__)
       throw new Error("Server must use HTTPS");
-    const response = await fetch(base.origin + "/api" + path, {
+    const response = await fetchWithDeadline(base.origin + "/api" + path, {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -234,18 +274,30 @@ function Screen() {
       },
       body: data ? JSON.stringify(data) : undefined,
     });
-    if (response.status === 401) {
+    if (response.status === 401 && credential === activeCredential.current) {
+      clearNativeVault();
       await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
-      setToken("");
+      updateCredential("");
       setMe(null);
       setGroups([]);
       setGroup(null);
       setMessages([]);
       setChoices(null);
     }
-    return decodeResponse(response);
+    const value = await decodeResponse(response);
+    if (credential && credential !== activeCredential.current)
+      throw Error("Session changed");
+    if (path === "/logout") clearNativeVault();
+    if (path === "/me")
+      return prepareNativeVault(value, (publicKey) =>
+        request("/vault", { publicKey }, "POST", credential),
+      );
+    return Array.isArray(value?.messages) ? decodeNativePage(value) : decodeNative(value);
   }
+  const acting = useRef(false);
   async function action(fn: () => Promise<void>) {
+    if (acting.current) return;
+    acting.current = true;
     setError("");
     setBusy(true);
     try {
@@ -253,9 +305,37 @@ function Screen() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      acting.current = false;
       setBusy(false);
     }
   }
+  const servers = useServers(
+    request,
+    token && me?.linked && !me.vaultLocked ? me.id : "",
+  );
+  useEffect(()=>{
+    if(!token||!me?.linked||me.vaultLocked)return;
+    setSearchActive(AppState.currentState==="active");
+    let stop=AppState.currentState==="active"?warmSearch(p=>request(p)):()=>{};
+    const listener=AppState.addEventListener("change",state=>{stop();setSearchActive(state==="active");stop=state==="active"?warmSearch(p=>request(p)):()=>{};});
+    return()=>{stop();listener.remove();};
+  },[token,me?.linked,me?.vaultLocked]);
+  useEffect(() => {
+    if (!servers.current) return;
+    let alive = true;
+    void request("/groups")
+      .then((gs) => {
+        if (alive) setGroups(gs);
+      })
+      .catch((e) => {
+        if (alive) setConnectionIssue("Reconnecting to Signal");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [servers.selected, servers.current?.channels.join("|")]);
+  const lastServer=useRef(servers.selected);
+  useEffect(()=>{if(lastServer.current===servers.selected)return;lastServer.current=servers.selected;setChatScope("channels");closeSearch();if(group&&!belongsToServer(group.id,servers.current)){setGroup(null);setJump(null);}setDrawerOpen(true);},[servers.selected]);
   const choose = async () => {
     const result = await request("/groups/available");
     setChoices(result);
@@ -266,113 +346,188 @@ function Screen() {
   };
   useEffect(() => {
     void SecureStore.getItemAsync("bridge-token", TOKEN_STORE)
-      .then((t) => { if (t) setToken(t); })
-      .catch(() => setError("Secure session storage is unavailable. Restart the app and try again."))
+      .then((t) => {
+        if (t) updateCredential(t);
+      })
+      .catch(() =>
+        setError(
+          "Secure session storage is unavailable. Restart the app and try again.",
+        ),
+      )
       .finally(() => setReady(true));
   }, []);
   useEffect(() => {
+    messageCache.current.clear();
+    setGroupsLoaded(false);
+    setDrafts({});
+    setUploads({});
+    setMentions({});
+    setReplies({});
+  }, [token]);
+  useEffect(() => {
     if (!token) return;
-    let alive = true;
+    let alive = true,
+      running = false;
     const tick = async () => {
-      if (AppState.currentState !== "active") return;
+      if (AppState.currentState !== "active" || running) return;
+      running = true;
       try {
-        const m = await request("/me");
+        const snapshot = await loadSessionSnapshot<Me, Group>(request);
         if (!alive) return;
-        setMe(m);
-        if (m.linked) {
-          const gs = await request("/groups");
-          if (alive) setGroups(gs);
+        if (snapshot.groups) {
+          setGroups(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.groups)?previous:snapshot.groups!);
+          setGroupsLoaded(true);
         }
+        setMe(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.me)?previous:snapshot.me);setConnectionIssue("");
       } catch (e) {
-        if (alive) setError((e as Error).message);
+        if (alive) setConnectionIssue("Reconnecting to Signal");
+      } finally {
+        running = false;
       }
     };
     void tick();
-    const timer = setInterval(() => void tick(), 3000);
+    const timer = setInterval(() => void tick(), me?.linked ? 15000 : 3000);
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") void tick();
+    });
     return () => {
       alive = false;
+      foreground.remove();
       clearInterval(timer);
     };
-  }, [token]);
+  }, [token, loadRevision, me?.linked]);
   useEffect(() => {
-    if (me?.linked && !groups.length)
+    if (groupsLoaded && me?.linked && !me.vaultLocked && !groups.length)
       void choose().catch((e) => setError(e.message));
-  }, [me?.linked]);
+  }, [groupsLoaded, me?.linked, me?.vaultLocked]);
   useEffect(() => {
-    setMessages([]);
-    historyStart.current = jump && jump.group === group?.id ? jump.timestamp : null;
+    positioned.current=false;dragging.current=false;lastTail.current=undefined;setNewMessages(0);setShowLatest(false);
+    nearBottom.current=!(jump && jump.group===group?.id);
+    const cached = group ? messageCache.current.get(group.id) : undefined;
+    setMessageAction(null);
+    setMessages(
+      cached?.filter((m) => !m.expires || m.expires > Date.now()) ?? [],
+    );
+    setMessageError("");
+    setMessagesLoading(!!group && !cached);
+    historyStart.current =
+      jump && jump.group === group?.id ? jump.timestamp : null;
     setHasOlder(!!jump && jump.group === group?.id);
     if (!group) return;
     let alive = true;
-    const id = group.id;
+    const id = group!.id;
+    let running = false;
+    let syncCursor:number|undefined;
     const tick = async () => {
-      if (AppState.currentState !== "active") return;
+      if (AppState.currentState !== "active" || running) return;
+      running = true;
       const start = historyStart.current;
       try {
-        const ms = await request(
-          "/messages?group=" +
-            encodeURIComponent(id) +
-            (historyStart.current ? "&since=" + historyStart.current : ""),
-        );
-        if (alive && start === historyStart.current) {
-          if (!historyStart.current) setHasOlder(ms.length === 200);
-          historyStart.current = ms[0]?.timestamp ?? historyStart.current;
-          setMessages(ms);
+        const delta:MessageDelta=await request("/messages/sync?group="+encodeURIComponent(id)+(syncCursor===undefined?"":"&cursor="+syncCursor));
+        const context=syncCursor===undefined&&jump?.group===id?await request("/messages?group="+encodeURIComponent(id)+"&since="+jump.timestamp):undefined;
+        if(alive && start===historyStart.current){
+          syncCursor=delta.cursor;
+          if(delta.reset)setHasOlder(context?true:!!delta.hasOlder);
+          setMessages(previous=>{const ms=context??mergeMessageDelta(previous,delta);historyStart.current=ms[0]?.timestamp??null;messageCache.current.set(id,ms);if(messageCache.current.size>8)messageCache.current.delete(messageCache.current.keys().next().value!);return ms;});
+          if(!delta.reset&&delta.messages.some(m=>m.timestamp<(start??0)))setHasOlder(true);
+          setMessageError("");
         }
       } catch (e) {
         if (alive) {
-          setMessages([]);
-          setError((e as Error).message);
+          if((e as any).status===403){setMessages([]);messageCache.current.delete(id);}
+          setMessageError((e as Error).message);
         }
+      } finally {
+        running = false;
+        if (alive) setMessagesLoading(false);
       }
     };
     void tick();
     const timer = setInterval(() => void tick(), 3000);
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") void tick();
+    });
     return () => {
       alive = false;
+      foreground.remove();
       clearInterval(timer);
     };
-  }, [group?.id, token, jump?.id]);
+  }, [group?.id, token, jump?.id, loadRevision]);
   useEffect(() => {
     const timer = setInterval(
       () =>
-        setMessages((ms) =>
-          ms.filter((m) => !m.expires || m.expires > Date.now()),
-        ),
+        setMessages((ms) => ms.some(m=>m.expires&&m.expires<=Date.now())
+          ? ms.filter((m) => !m.expires || m.expires > Date.now()) : ms),
       1000,
     );
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!jump || !messages.length) return;
+    const index = newestFirst.findIndex((m) => m.id === jump.id);
+    if (index >= 0) {
+      nearBottom.current = false;
+      jumpIndex.current=index;jumpAttempts.current=0;
+      scroll.current?.scrollToIndex({
+        index,
+        viewPosition: 0.5,
+        animated: false,
+      });
+    }
+  }, [jump?.id, messages.length]);
+  useReadReceipt({session:token??"",group:group?.id,messages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!jump&&nearBottom.current});
+  useEffect(()=>{const tail=messages.at(-1)?.id;if(lastTail.current && tail!==lastTail.current && !nearBottom.current){const i=messages.findIndex(m=>m.id===lastTail.current);if(i>=0)setNewMessages(n=>n+messages.length-i-1);}lastTail.current=tail;
+    if(nearBottom.current&&!dragging.current){const frame=requestAnimationFrame(()=>scroll.current?.scrollToOffset({offset:0,animated:false}));return()=>cancelAnimationFrame(frame);}
+  },[messages.at(-1)?.id]);
+  useEffect(()=>()=>{if(jumpTimer.current)clearTimeout(jumpTimer.current);},[]);
   async function connect() {
     let credential = token;
     if (!credential) {
       const result = await request("/session", { consent: true, native: true });
       credential = result.token;
       await SecureStore.setItemAsync("bridge-token", credential, TOKEN_STORE);
-      setToken(credential);
+      updateCredential(credential);
     }
     await request("/link", { consent: true }, "POST", credential);
-    setMe(await request("/me", undefined, "GET", credential));
+    const snapshot = await loadSessionSnapshot<Me, Group>((path) =>
+      request(path, undefined, "GET", credential),
+    );
+    if (snapshot.groups) {
+      setGroups(snapshot.groups);
+      setGroupsLoaded(true);
+    }
+    setMe(snapshot.me);
   }
   async function endSession() {
     await request("/logout", {});
     await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
-    setToken("");
+    updateCredential("");
     setMe(null);
     setGroup(null);
     setMessages([]);
     setGroups([]);
     setChoices(null);
   }
-  async function pickFiles() {
+  async function pickFiles(photos = false) {
     if (!group) return;
     const id = group.id,
-      result = await DocumentPicker.getDocumentAsync({
-        multiple: true,
-        copyToCacheDirectory: true,
-      });
+      result = photos
+        ? await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images", "videos"],
+            allowsMultipleSelection: true,
+            selectionLimit: 10,
+            quality: 1,
+          })
+        : await DocumentPicker.getDocumentAsync({
+            multiple: true,
+            copyToCacheDirectory: true,
+          });
     if (result.canceled) return;
-    const files = result.assets;
+    const files = result.assets.map((f: any) => ({
+      ...f,
+      size: f.size ?? f.fileSize,
+      name: f.name ?? f.fileName ?? "Attachment",
+    }));
     if (
       files.length + (uploads[id]?.length ?? 0) > 10 ||
       files.reduce((n, f) => n + (f.size ?? 0), 0) +
@@ -396,11 +551,19 @@ function Screen() {
           },
         );
         let uploaded: any;
-        try { uploaded = JSON.parse(response.body); } catch {}
+        try {
+          uploaded = JSON.parse(response.body);
+        } catch {}
         if (response.status !== 200)
-          throw Error(typeof uploaded?.error === "string" ? uploaded.error : "Coslack could not upload this file. Try again shortly.");
+          throw Error(
+            typeof uploaded?.error === "string"
+              ? uploaded.error
+              : "Bridge could not upload this file. Try again shortly.",
+          );
         if (!uploaded?.id || typeof uploaded.name !== "string")
-          throw Error("Coslack returned an unexpected upload response. Try again shortly.");
+          throw Error(
+            "Bridge returned an unexpected upload response. Try again shortly.",
+          );
         setUploads((u) => ({ ...u, [id]: [...(u[id] ?? []), uploaded] }));
       } finally {
         if (
@@ -416,6 +579,7 @@ function Screen() {
     const gs = await request("/groups");
     setGroups(gs);
     setGroup(gs.find((g: Group) => g.id === result.id) ?? null);
+    setDrawerOpen(false);
   }
   async function send() {
     if (!group) return;
@@ -446,8 +610,8 @@ function Screen() {
     setUploads((u) => ({ ...u, [id]: [] }));
     setMentions((m) => ({ ...m, [id]: [] }));
     requestId.current = null;
-    setDrafts((d) => ({ ...d, [id]: "" }));
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setDrafts((d) => ({ ...d, [id]: d[id] === body ? "" : d[id] }));
+    successFeedback();
     const ms = await request(
       "/messages?group=" +
         encodeURIComponent(id) +
@@ -457,47 +621,11 @@ function Screen() {
   }
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+      <StatusBar style="light" />
       <KeyboardAvoidingView
         style={s.fill}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={s.header}>
-          <CosignMark size={23} />
-          <Body style={s.brand}>
-            Coslack
-          </Body>
-          <View style={s.fill} />
-          {me?.linked && (
-            <Button
-              quiet
-              small
-              title="Workspace"
-              onPress={() => setWorkspace(true)}
-            />
-          )}
-          {me?.linked && (
-            <Button
-              quiet
-              small
-              title="End session"
-              onPress={() =>
-                Alert.alert(
-                  "End this session?",
-                  "You will need to link Signal again. Revoke the device in Signal’s settings to remove its key.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "End session",
-                      style: "destructive",
-                      onPress: () => void action(endSession),
-                    },
-                  ],
-                )
-              }
-            />
-          )}
-        </View>
         {!!error && (
           <View style={s.error}>
             <Body style={s.errorText} accessibilityRole="alert">
@@ -506,22 +634,184 @@ function Screen() {
             <Button quiet small title="Dismiss" onPress={() => setError("")} />
           </View>
         )}
-        {!ready ? (
-          <View style={s.center}>
-            <CosignLoader size={32} />
+        {!ready || (!!token && !me) ? (
+          <View style={{ flex: 1 }}>
+            <BridgeSplash />
+            {!!(error || connectionIssue) && (
+              <Button
+                secondary
+                title="Retry connection"
+                onPress={() => {
+                  setError("");
+                  setLoadRevision((n) => n + 1);
+                }}
+              />
+            )}
+          </View>
+        ) : me?.vaultLocked ? (
+          <View style={s.connect}>
+            <Body style={s.title}>Unlock your history</Body>
+            <TextField
+              label="Recovery key"
+              value={recoveryKey}
+              onChangeText={setRecoveryKey}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+            />
+            <Button
+              title="Unlock history"
+              busy={busy}
+              onPress={() =>
+                void action(async () => {
+                  if (publicKey(recoveryKey.trim()) !== me.vaultKey)
+                    throw Error("That key does not match this account");
+                  await saveNativeSecret(me.id, recoveryKey.trim());
+                  setRecoveryKey("");
+                  setMe({ ...me, vaultLocked: false });
+                })
+              }
+            />
           </View>
         ) : !me?.linked ? (
-          <ScrollView contentContainerStyle={s.connect}>
-            <CosignMark size={48} />
-            <Body accessibilityRole="header" style={s.title}>
-              {me?.link?.status === "waiting"
-                ? "Link this device"
-                : "Connect Signal"}
+          <ScrollView
+            contentContainerStyle={[s.connect, pairing && s.pairingPage]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {pairing ? (
+              <View style={s.connectBack}>
+                <Button
+                  quiet
+                  back
+                  title="Back"
+                  disabled={busy}
+                  onPress={() => {
+                    setPairing(false);
+                    setScanningPair(false);
+                    setPairingCode("");
+                    setManualPair(false);
+                    setError("");
+                  }}
+                />
+              </View>
+            ) : (
+              <BrandMark size={44} />
+            )}
+            <Body
+              accessibilityRole="header"
+              style={[s.connectTitle, pairing && s.pairingTitle]}
+            >
+              {pairing
+                ? "Connect your account"
+                : me?.link?.status === "waiting"
+                  ? "Link Signal"
+                  : "Bridge"}
             </Body>
-            {me?.link?.status === "waiting" ? (
+            {pairing ? (
+              <View style={{ gap: 16, width: "100%" }}>
+                <Body style={s.copy}>
+                  On your other device, open Bridge and go to:
+                </Body>
+                <Body style={s.pairingLocation}>
+                  Settings / Connect your phone
+                </Body>
+                {scanningPair ? (
+                  <PairingScanner
+                    onCode={(code) => {
+                      setPairingCode(code);
+                      setScanningPair(false);
+                      setManualPair(false);
+                    }}
+                    onCancel={() => {
+                      setScanningPair(false);
+                      setManualPair(true);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <Button
+                      secondary
+                      disabled={busy}
+                      title={
+                        pairingCode ? "Scan another QR code" : "Scan QR code"
+                      }
+                      onPress={() => {
+                        setPairingCode("");
+                        setScanningPair(true);
+                      }}
+                    />
+                    {!manualPair && !pairingCode && (
+                      <Button
+                        secondary
+                        disabled={busy}
+                        title="Paste a code instead"
+                        onPress={() => setManualPair(true)}
+                      />
+                    )}
+                    {manualPair && (
+                      <TextField
+                        label="Pairing code"
+                        accessibilityLabel="Pairing code"
+                        placeholder="Paste your code"
+                        value={pairingCode}
+                        onChangeText={setPairingCode}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={120}
+                        editable={!busy}
+                      />
+                    )}
+                    {!!pairingCode && !manualPair && (
+                      <Body style={s.copy}>
+                        QR code scanned. Continue to connect this phone.
+                      </Body>
+                    )}
+                  </>
+                )}
+                {!scanningPair && (manualPair || !!pairingCode) && (
+                  <Button
+                    title="Continue"
+                    busy={busy}
+                    disabled={!pairingCode.includes(".")}
+                    onPress={() =>
+                      void action(async () => {
+                        const { code, transferKey } =
+                          parsePairingCode(pairingCode);
+                        if (!transferKey)
+                          throw Error("Paste the complete pairing code");
+                        const result = await request(
+                          "/pairing/redeem",
+                          { code, consent: true },
+                          "POST",
+                          "",
+                        );
+                        const secret = unwrapSecret(
+                          result.wrappedKey,
+                          transferKey,
+                        );
+                        if (publicKey(secret) !== result.vaultKey)
+                          throw Error("Pairing history key does not match");
+                        await saveNativeSecret(result.id, secret);
+                        await SecureStore.setItemAsync(
+                          "bridge-token",
+                          result.token,
+                          TOKEN_STORE,
+                        );
+                        updateCredential(result.token);
+                        setMe(null);
+                        setGroups([]);
+                        setChoices(null);
+                        setPairingCode("");
+                        setPairing(false);
+                      })
+                    }
+                  />
+                )}
+              </View>
+            ) : me?.link?.status === "waiting" ? (
               <>
                 <View style={s.qrFrame}>
-                  <Image
+                  <PrivateImage
                     accessibilityLabel="Signal linking QR code"
                     source={{ uri: me.link.qr }}
                     style={s.qr}
@@ -544,7 +834,7 @@ function Screen() {
             ) : (
               <>
                 <Body style={[s.copy, { textAlign: "center" }]}>
-                  Bring the Signal chats you choose into Coslack.
+                  A home for your Signal conversations.
                 </Body>
                 <Button
                   title={
@@ -556,32 +846,47 @@ function Screen() {
                   onPress={() => void action(connect)}
                   style={s.connectButton}
                 />
-                <Body style={s.note}>No separate account or password.</Body>
               </>
             )}
-            {me?.link?.error && (
+            {!pairing && me?.link?.status !== "waiting" && (
+              <View style={s.connectSecondary}>
+                <Button
+                  secondary
+                  style={s.secondaryConnectButton}
+                  title="Connect existing account"
+                  disabled={busy}
+                  onPress={() => {
+                    setPairing(true);
+                    setError("");
+                  }}
+                />
+              </View>
+            )}
+            {!pairing && me?.link?.error && (
               <Body style={s.errorText}>{me.link.error}</Body>
             )}
-            <View style={s.privacy}>
-              <Button
-                quiet
-                small
-                title="How your messages are handled"
-                expanded={privacy}
-                onPress={() => setPrivacy(!privacy)}
-              />
-              {privacy && (
-                <Body style={s.note}>
-                  Connecting lets this server act as a linked Signal device and
-                  decrypt incoming messages. Messages and files from selected
-                  channels and DMs with their members are saved. Signal
-                  temporarily downloads attachments before filtering; other
-                  attachments are deleted after processing. Each device keeps a
-                  private session. Revoke access in Signal’s Linked devices
-                  settings.
-                </Body>
-              )}
-            </View>
+            {!pairing && (
+              <View style={s.privacy}>
+                <Button
+                  quiet
+                  small
+                  title="Privacy"
+                  expanded={privacy}
+                  onPress={() => setPrivacy(!privacy)}
+                />
+                {privacy && (
+                  <Body style={s.note}>
+                    Connecting lets this server act as a linked Signal device
+                    and decrypt incoming messages. Messages and files from
+                    selected channels and DMs with their members are saved
+                    encrypted for your devices. Signal temporarily downloads
+                    attachments before filtering; other attachments are deleted
+                    after processing. Each device keeps a private session.
+                    Revoke access in Signal’s Linked devices settings.
+                  </Body>
+                )}
+              </View>
+            )}
           </ScrollView>
         ) : choices ? (
           <>
@@ -600,6 +905,7 @@ function Screen() {
                 />
               )}
             </View>
+
             <View style={s.search}>
               <TextField
                 label="Search Signal chats"
@@ -630,9 +936,21 @@ function Screen() {
                     }
                     style={s.chatRow}
                   >
-                    <GroupIcon person={g.kind === "direct"} name={g.name} identity={g.id} src={g.avatar} token={token} />
+                    {g.kind === "direct" ? (
+                      <GroupIcon
+                        person
+                        name={g.name}
+                        identity={g.id}
+                        src={g.avatar}
+                        token={token}
+                      />
+                    ) : (
+                      <View style={s.groupIcon}>
+                        <Icon name="chat" color={colors.muted} />
+                      </View>
+                    )}
                     <Body style={s.rowTitle}>
-                      {g.kind === "direct" ? "" : "# "}
+
                       {g.name}
                     </Body>
                     <Body style={{ fontSize: 10, color: colors.muted }}>
@@ -666,332 +984,245 @@ function Screen() {
               />
             </View>
           </>
-        ) : !group ? (
-          <>
-            <View style={s.pageHeading}>
-              <Body accessibilityRole="header" style={s.title}>
-                Chats
-              </Body>
-              <Button
-                quiet
-                title="Choose chats"
-                onPress={() => void action(choose)}
-              />
-            </View>
-            <View style={s.search}>
-              <TextField
-                label="Search chats"
-                labelHidden
-                appearance="search"
-                placeholder="Search chats"
-                value={query}
-                onChangeText={setQuery}
-              />
-            </View>
-            <ScrollView>
-              {groups
-                .filter((g) =>
-                  g.name.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map((g) => (
-                  <Button
-                    key={g.id}
-                    title={g.name}
-                    row
-                    onPress={() => {
-                      setGroup(g);
-                      setJump(null);
-                      nearBottom.current = true;
-                    }}
-                    style={s.chatRow}
-                  >
-                    <GroupIcon person={g.kind === "direct"} name={g.name} identity={g.id} src={g.avatar} token={token} />
-                    <View style={s.rowCopy}>
-                      <Body style={s.rowTitle}>{g.name}</Body>
-                      <Body numberOfLines={1} style={s.preview}>
-                        {g.preview || "No messages yet"}
-                      </Body>
-                    </View>
-                    {!!g.updated && (
-                      <Body style={s.time}>
-                        {new Date(g.updated).toLocaleTimeString([], {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </Body>
-                    )}
-                  </Button>
-                ))}
-            </ScrollView>
-            <View style={s.footer}>
-              <Body style={s.note}>Connected to Signal</Body>
-            </View>
-          </>
         ) : (
-          <>
-            <View style={s.roomHeader}>
-              <Button quiet back title="Chats" onPress={() => setGroup(null)} />
-              <Body
-                accessibilityRole="header"
-                numberOfLines={1}
-                style={s.roomTitle}
-              >
-                {group.name}
-              </Body>
-            </View>
-            <ScrollView
-              ref={scroll}
-              style={s.fill}
-              contentContainerStyle={s.messages}
-              keyboardDismissMode="interactive"
-              onScroll={(e) => {
-                const n = e.nativeEvent;
-                nearBottom.current =
-                  n.contentSize.height -
-                    n.contentOffset.y -
-                    n.layoutMeasurement.height <
-                  100;
-              }}
-              scrollEventThrottle={100}
-              onContentSizeChange={() => {
-                if (nearBottom.current)
-                  scroll.current?.scrollToEnd({ animated: false });
-              }}
-            >
-              {hasOlder && (
-                <Button
-                  title="Load older messages"
-                  secondary
-                  small
-                  disabled={busy}
-                  onPress={() =>
-                    void action(async () => {
-                      const first = messages[0],
-                        id = group.id;
-                      if (!first) return;
-                      const older = await request(
-                        "/messages?group=" +
-                          encodeURIComponent(id) +
-                          "&before=" +
-                          first.timestamp +
-                          "&beforeId=" +
-                          first.id,
-                      );
-                      if (currentGroup.current !== id) return;
-                      nearBottom.current = false;
-                      historyStart.current =
-                        older[0]?.timestamp ?? first.timestamp;
-                      setHasOlder(older.length === 200);
-                      setMessages((ms) =>
-                        [
-                          ...new Map(
-                            [...older, ...ms].map((m) => [m.id, m]),
-                          ).values(),
-                        ].sort(
-                          (a, b) =>
-                            a.timestamp - b.timestamp ||
-                            a.id.localeCompare(b.id),
-                        ),
-                      );
-                    })
-                  }
+          <Drawer
+            open={drawerOpen}
+            onOpen={() => {
+              selectionFeedback();
+              setDrawerOpen(true);
+            }}
+            onClose={() => setDrawerOpen(false)}
+            drawerType="slide"
+            drawerStyle={{
+              width: Math.max(280, width - 40),
+              backgroundColor: colors.background,
+            }}
+            swipeEdgeWidth={32}
+            renderDrawerContent={() => (
+              <View style={{ flex: 1, flexDirection: "row" }}>
+                <NativeServers
+                  editRequest={serverEditRequest}
+                  model={servers}
+                  groups={groups}
+                  onSelect={() => setChatScope("channels")}
+                  onDirect={() => setChatScope("direct")}
+                  direct={chatScope === "direct"}
                 />
-              )}
-              {!messages.length && (
-                <View style={s.empty}>
-                  <Body>No messages yet</Body>
-                  <Body style={s.note}>
-                    New messages from this chat will appear here.
+                <ChannelGuide
+                  history={servers.current?.history}
+                  name={servers.current?.name ?? "Your server"}
+                  groups={chatScope === "direct" ? groups : serverConversations(groups, servers.current)}
+                  channelIds={servers.current?.channels ?? []}
+                  directOnly={chatScope === "direct"}
+                  selected={group?.id}
+                  onSelect={(g) => {
+                    selectionFeedback();
+                    closeSearch();
+                    setGroup({ ...g, preview: g.preview ?? undefined });
+                    setDrawerOpen(false);
+                    setJump(null);
+                    nearBottom.current = true;
+                  }}
+                  onAdd={() => setServerEditRequest((n) => n + 1)}
+                  onSearch={() => openSearch()}
+                  moreAnchor={guideToolsAnchor}
+                  onMore={() => {setToolsFromGuide(true);setToolsOpen(true);}}
+                />
+              </View>
+            )}
+          >
+            {!group && !searching ? (
+              <InboxLanding groups={chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)} name={chatScope==="direct"?"Direct messages":servers.current?.name??"Bridge"} onBrowse={()=>setDrawerOpen(true)} onSelect={g=>{setGroup(g);setJump(null);nearBottom.current=true;setDrawerOpen(false);}}/>
+            ) : (
+              <>
+              <ChatBackGesture enabled={!drawerOpen && !searching && !messageAction && !toolsOpen} onBack={()=>setDrawerOpen(true)}>
+                <View style={s.roomHeader}>
+                {searching ? <><Icon name="search" color={colors.muted}/><TextInput autoFocus accessibilityLabel="Search messages" placeholder={searchGroup?"Search this conversation":chatScope==="direct"?"Search direct messages":`Search ${servers.current?.name??"this server"}`} placeholderTextColor={colors.muted} value={searchText} onChangeText={setSearchText} style={{flex:1,minHeight:44,color:colors.foreground,fontFamily:"Geist",fontSize:16}} returnKeyType="search"/><ActionButton label="Close search" icon="close" onPress={()=>closeSearch(true)}/></> : group && <>
+                  <GlassSurface style={{ borderRadius: 24 }}>
+                    <ActionButton
+                      label="Conversations"
+                      icon="back"
+                      onPress={() => setDrawerOpen(true)}
+                    />
+                  </GlassSurface>
+                  <GroupIcon
+                    person={group.kind === "direct"}
+                    name={group.name}
+                    identity={group.id}
+                    src={group.avatar}
+                    token={token}
+                  />
+                  <Body
+                    accessibilityRole="header"
+                    numberOfLines={1}
+                    style={s.roomTitle}
+                  >
+                    {group.name}
                   </Body>
+                  <ActionButton
+                    label="Search messages"
+                    icon="search"
+                    onPress={() => openSearch(group?.id)}
+                  />
+                  <View ref={roomToolsAnchor} collapsable={false}><ActionButton label="Conversation options" icon="more" onPress={()=>{setToolsFromGuide(false);setToolsOpen(true);}}/></View>
+                </>}
                 </View>
-              )}
-              {messages.map((m) => (
-                <Animated.View key={m.id} entering={FadeInDown.duration(180).reduceMotion(ReduceMotion.System)} layout={LinearTransition.duration(160).reduceMotion(ReduceMotion.System)} style={[s.message, jump?.id === m.id && s.messageFocused]} onLayout={(event) => {
-                  if (jump?.id !== m.id) return;
-                  nearBottom.current = false;
-                  scroll.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 120), animated: true });
-                }}>
-                  <View style={s.meta}>
-                    <GroupIcon person name={m.senderName} identity={m.sender} src={m.senderAvatar} token={token} />
-                    <Body style={s.sender}>
-                      {m.outgoing ? "You" : (m.senderName ?? "Signal member")}
-                    </Body>
-                    <Body style={s.time}>
-                      {new Date(m.timestamp).toLocaleTimeString([], {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                      {m.expires ? " · Disappearing" : ""}
-                    </Body>
-                  </View>
-                  {m.quote && (
-                    <Button
-                      quiet
-                      title={
-                        "Replying to " + m.quote.name + ": " + m.quote.body
+                {!!connectionIssue&&<View style={{paddingHorizontal:16,paddingVertical:5,flexDirection:"row",gap:8,alignItems:"center"}}><ActivityIndicator size="small" color={colors.muted}/><Body accessibilityLiveRegion="polite" style={{fontSize:12,color:colors.muted}}>{connectionIssue}</Body></View>}
+                <View style={{flex:1}}>
+                {searching&&<InlineSearch query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
+                <FlatList
+                  ref={scroll}
+                  style={s.fill}
+                  contentContainerStyle={s.messages}
+                  keyboardDismissMode="interactive"
+                  inverted
+                  accessibilityElementsHidden={searching&&!!searchText.trim()}
+                  importantForAccessibility={searching&&!!searchText.trim()?"no-hide-descendants":"auto"}
+                  onScrollBeginDrag={()=>{dragging.current=true;}}
+                  onScrollEndDrag={()=>{dragging.current=false;}}
+                  onMomentumScrollBegin={()=>{dragging.current=true;}}
+                  onMomentumScrollEnd={()=>{dragging.current=false;}}
+                  onScroll={(e)=>{const {contentOffset,layoutMeasurement}=e.nativeEvent;const bottom=contentOffset.y<8;if(dragging.current)nearBottom.current=bottom;if(bottom){setShowLatest(false);setNewMessages(0);}else setShowLatest(contentOffset.y>Math.max(160,layoutMeasurement.height*.6));}}
+                  scrollEventThrottle={100}
+                  onLayout={()=>{if(nearBottom.current&&!dragging.current)scroll.current?.scrollToOffset({offset:0,animated:false});}}
+                  onContentSizeChange={()=>{if(!positioned.current){positioned.current=true;if(nearBottom.current)scroll.current?.scrollToOffset({offset:0,animated:false});}}}
+                  data={newestFirst}
+                  keyExtractor={(m) => m.id}
+                  initialNumToRender={20}
+                  maxToRenderPerBatch={12}
+                  windowSize={7}
+                  maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+                  onScrollToIndexFailed={(info)=>{if(++jumpAttempts.current>5)return;scroll.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:false});if(jumpTimer.current)clearTimeout(jumpTimer.current);jumpTimer.current=setTimeout(()=>{if(jumpIndex.current!==null)scroll.current?.scrollToIndex({index:jumpIndex.current,viewPosition:.5,animated:false});},200);}}
+                  ListFooterComponent={
+                    <>
+                      {hasOlder && (
+                        <Button
+                          title="Load older messages"
+                          secondary
+                          small
+                          disabled={busy}
+                          onPress={() =>
+                            void action(async () => {
+                              const first = messages[0],
+                                id = group!.id;
+                              if (!first) return;
+                              const older = await request(
+                                "/messages?group=" +
+                                  encodeURIComponent(id) +
+                                  "&before=" +
+                                  first.timestamp +
+                                  "&beforeId=" +
+                                  first.id,
+                              );
+                              if (currentGroup.current !== id) return;
+                              nearBottom.current = false;
+                              historyStart.current =
+                                older[0]?.timestamp ?? first.timestamp;
+                              setHasOlder(older.length === 200);
+                              setMessages((ms) =>
+                                [
+                                  ...new Map(
+                                    [...older, ...ms].map((m) => [m.id, m]),
+                                  ).values(),
+                                ].sort(
+                                  (a, b) =>
+                                    a.timestamp - b.timestamp ||
+                                    a.id.localeCompare(b.id),
+                                ),
+                              );
+                            })
+                          }
+                        />
+                      )}
+                      {messagesLoading && !messages.length && (
+                        <LoadingRows chat />
+                      )}
+                      {!messagesLoading &&
+                        !messageError &&
+                        !messages.length && (
+                          <View style={s.empty}>
+                            <Body>No messages yet</Body>
+                            <Body style={s.note}>
+                              New messages from this chat will appear here.
+                            </Body>
+                          </View>
+                        )}
+                      {!!messageError && (
+                        <View style={{ padding: 16, gap: 8 }}>
+                          <Body style={{ color: colors.muted }}>
+                            {messageError}
+                          </Body>
+                          <Button
+                            secondary
+                            title="Try again"
+                            onPress={() => setLoadRevision((n) => n + 1)}
+                          />
+                        </View>
+                      )}
+                    </>
+                  }
+                  renderItem={({ item: m, index }) => (
+                    <MessageBubble
+                      message={m}
+                      previous={newestFirst[index + 1]}
+                      next={newestFirst[index - 1]}
+                      direct={group?.kind === "direct"}
+                      focused={jump?.id === m.id}
+                      token={token}
+                      server={SERVER}
+                      onReply={() =>
+                        setReplies((r) => ({ ...r, [group!.id]: m }))
                       }
-                      disabled={!m.quote.id}
-                      onPress={() =>
+                      onHold={() => setMessageAction(m.id)}
+                      onClose={() => setMessageAction(null)}
+                      active={messageAction === m.id}
+                      request={request}
+                      onRefresh={async () => {
+                        const id = group!.id;
+                        const ms = await request(
+                          "/messages?group=" +
+                            encodeURIComponent(id) +
+                            (historyStart.current
+                              ? "&since=" + historyStart.current
+                              : ""),
+                        );
+                        if (currentGroup.current === id) setMessages(ms);
+                      }}
+                      onError={setError}
+                      onPerson={(id) => void action(() => openDirect(id))}
+                      onQuote={(id) =>
                         void action(async () =>
-                          setOriginal(await request("/message/" + m.quote!.id)),
+                          setOriginal(await request("/message/" + id)),
                         )
                       }
                     />
                   )}
-                  {m.photos?.length ? (
-                    <NativePhotos photos={m.photos} token={token} />
-                  ) : null}
-                  <MessageContent
-                    message={m}
-                    token={token}
-                    server={SERVER}
-                    onError={setError}
-                    onPerson={(id) => void action(() => openDirect(id))}
-                  />
-                  <NativeMessageActions
-                    message={m}
-                    request={request}
-                    onReply={() => setReplies((r) => ({ ...r, [group.id]: m }))}
-                    onRefresh={async () => {
-                      const id = group.id;
-                      const ms = await request(
-                        "/messages?group=" +
-                          encodeURIComponent(id) +
-                          (historyStart.current
-                            ? "&since=" + historyStart.current
-                            : ""),
-                      );
-                      if (currentGroup.current === id) setMessages(ms);
-                    }}
-                  />
-                </Animated.View>
-              ))}
-            </ScrollView>
-            <View style={{ paddingHorizontal: 12, gap: 4 }}>
-              {uploads[group.id]?.map((f) => (
-                <View
-                  key={f.id}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-                >
-                  <Body style={{ fontSize: 12, flex: 1 }} numberOfLines={1}>
-                    {f.name}
-                  </Body>
-                  <Button
-                    title="Remove"
-                    quiet
-                    small
-                    disabled={busy}
-                    onPress={() => {
-                      setUploads((u) => ({
-                        ...u,
-                        [group.id]: (u[group.id] ?? []).filter(
-                          (x) => x.id !== f.id,
-                        ),
-                      }));
-                      void request(
-                        "/uploads/" + f.id,
-                        undefined,
-                        "DELETE",
-                      ).catch(() => {});
-                    }}
-                  />
-                </View>
-              ))}
-            </View>
-            <View
-              style={{ flexDirection: "row", paddingHorizontal: 12, gap: 8 }}
-            >
-              <Button
-                title="Attach file"
-                quiet
-                small
-                disabled={busy}
-                onPress={() => void action(pickFiles)}
-              ><Body style={s.composerAction}>＋</Body></Button>
-              <Button
-                title="@ Mention"
-                quiet
-                small
-                disabled={busy || group.kind === "direct"}
-                onPress={() =>
-                  void action(async () =>
-                    setMentionMembers(
-                      await request(
-                        "/members?group=" + encodeURIComponent(group.id),
-                      ),
-                    ),
-                  )
-                }
-              ><Body style={s.composerAction}>@</Body></Button>
-            </View>
-            <Modal
-              visible={!!mentionMembers}
-              animationType="slide"
-              presentationStyle="pageSheet"
-              onRequestClose={() => setMentionMembers(null)}
-            >
-              <SafeAreaView style={{ flex: 1, padding: 20 }}>
-                <Button
-                  title="Close"
-                  quiet
-                  onPress={() => setMentionMembers(null)}
                 />
-                <ScrollView>
-                  {mentionMembers?.map((m) => (
-                    <Button
-                      key={m.id}
-                      title={m.name}
-                      row
-                      onPress={() => {
-                        const body = drafts[group.id] ?? "",
-                          prefix =
-                            body + (body && !body.endsWith(" ") ? " " : ""),
-                          label = "@" + m.name;
-                        setDrafts((d) => ({
-                          ...d,
-                          [group.id]: prefix + label + " ",
-                        }));
-                        setMentions((r) => ({
-                          ...r,
-                          [group.id]: [
-                            ...(r[group.id] ?? []),
-                            {
-                              start: prefix.length,
-                              length: label.length,
-                              recipient: m.id,
-                            },
-                          ],
-                        }));
-                        setMentionMembers(null);
-                      }}
-                    />
-                  ))}
-                </ScrollView>
-              </SafeAreaView>
-            </Modal>
-            {replies[group.id] && (
-              <View style={{ paddingHorizontal: 20, gap: 4 }}>
-                <Body>Replying to {replies[group.id]!.senderName}</Body>
-                <Body numberOfLines={2}>{replies[group.id]!.body}</Body>
-                <Button
-                  small
-                  quiet
-                  title="Cancel reply"
-                  onPress={() =>
+                {showLatest && !searching && <View style={{position:"absolute",right:14,bottom:12}}><GlassSurface style={{borderRadius:24}}><ActionButton label={newMessages?`${newMessages} new messages. Jump to latest`:"Jump to latest message"} icon="down" onPress={jumpLatest}/></GlassSurface>{newMessages>0&&<Body style={{position:"absolute",right:0,top:-6,fontSize:10,backgroundColor:colors.foreground,color:colors.background,borderRadius:10,paddingHorizontal:5}}>{newMessages}</Body>}</View>}
+                </View>
+                </ChatBackGesture>
+                {group && !searching && <ChatComposer key={group.id}
+                  value={drafts[group.id] ?? ""}
+                  busy={busy}
+                  direct={group?.kind === "direct"}
+                  placeholder="Message"
+                  reply={replies[group.id]}
+                  uploads={uploads[group.id] ?? []}
+                  onCancelReply={() =>
                     setReplies((r) => ({ ...r, [group.id]: undefined }))
                   }
-                />
-              </View>
-            )}
-            <View style={s.composer}>
-              <View style={s.fill}>
-                <TextField
-                  label="Message"
-                  labelHidden
-                  appearance="message"
-                  multiline
-                  value={drafts[group.id] ?? ""}
-                  onChangeText={(text) => {
+                  onRemove={(id) => {
+                    setUploads((u) => ({
+                      ...u,
+                      [group.id]: (u[group.id] ?? []).filter(
+                        (f) => f.id !== id,
+                      ),
+                    }));
+                    void request("/uploads/" + id, undefined, "DELETE").catch(
+                      () => {},
+                    );
+                  }}
+                  onChange={(text) => {
                     setDrafts((d) => ({ ...d, [group.id]: text }));
                     setMentions((r) => ({
                       ...r,
@@ -1002,21 +1233,22 @@ function Screen() {
                       ),
                     }));
                   }}
-                  placeholder="Message"
-                  maxLength={10000}
-                />
-              </View>
-              <Button
-                title="Send"
-                busy={busy}
-                disabled={
-                  !(drafts[group.id] ?? "").trim() && !uploads[group.id]?.length
-                }
-                onPress={() => void action(send)}
-              />
-            </View>
-          </>
+                  onSend={() => void action(send)}
+                  onCollection={()=>setCollectionOpen(true)}
+                  onAttach={(photos) => void action(() => pickFiles(photos))}
+                  loadMembers={() => request("/members?group=" + encodeURIComponent(group.id))}
+                  onInsertMention={(text,member,start,length)=>{
+                    setDrafts(d=>({...d,[group.id]:text}));
+                    setMentions(r=>({...r,[group.id]:[...editMentions(drafts[group.id]??"",text,r[group.id]??[]),{start,length,recipient:member.id,name:member.name}]}));
+                  }}
+                />}
+              </>
+            )}
+          </Drawer>
         )}
+        <GlassMenu anchor={toolsFromGuide?guideToolsAnchor:roomToolsAnchor} visible={toolsOpen} label="Conversation options" onClose={()=>setToolsOpen(false)} onDismiss={finishTool}>
+          {([['Library','photo'],['People','people'],['Catch up','clock'],['Follow-ups','bookmark'],['Settings','settings']] as const).map(([label,icon])=><MenuItem key={label} label={label} icon={icon} onPress={()=>{pendingTool.current=label;setToolsOpen(false);if(Platform.OS!=="ios")finishTool();}}/>)}
+        </GlassMenu>
         <Modal
           visible={workspace && !!me?.linked}
           animationType="slide"
@@ -1024,6 +1256,24 @@ function Screen() {
         >
           {workspace && (
             <NativeWorkspace
+              initialView={toolView}
+              onSignOut={() =>
+                Alert.alert(
+                  "End this session?",
+                  "Other devices stay connected.",
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "End session",
+                      style: "destructive",
+                      onPress: () => {
+                        setWorkspace(false);
+                        void action(endSession);
+                      },
+                    },
+                  ],
+                )
+              }
               request={request}
               token={token}
               server={SERVER}
@@ -1035,33 +1285,35 @@ function Screen() {
                 })
               }
               onJump={(message) => {
-                const target = groups.find((candidate) => candidate.id === message.groupId);
-                if (!target) { setError("That conversation is no longer available."); return; }
+                const target = groups.find(
+                  (candidate) => candidate.id === message.groupId,
+                );
+                if (!target) {
+                  setError("That conversation is no longer available.");
+                  return;
+                }
                 nearBottom.current = false;
-                setJump({ id: message.id, group: message.groupId, timestamp: message.timestamp });
+                setJump({
+                  id: message.id,
+                  group: message.groupId,
+                  timestamp: message.timestamp,
+                });
                 setGroup(target);
+                setDrawerOpen(false);
                 setWorkspace(false);
               }}
             />
           )}
         </Modal>
-        <Modal
-          visible={!!original}
-          presentationStyle="pageSheet"
-          onRequestClose={() => setOriginal(null)}
-        >
-          <SafeAreaView style={{ flex: 1, padding: 20, gap: 12 }}>
-            <Button
-              title="Close original message"
-              quiet
-              onPress={() => setOriginal(null)}
-            />
+        {collectionOpen&&group&&<PrivateCollection key={token+group.id} server={SERVER} token={token} group={group.id} uploads={uploads[group.id]??[]} request={request} onClose={()=>setCollectionOpen(false)} onAttach={(file,credit)=>{setUploads(u=>({...u,[group.id]:[...(u[group.id]??[]),file]}));if(credit)setDrafts(d=>({...d,[group.id]:[d[group.id],credit].filter(Boolean).join("\n\n")}));}}/>}
+        <AppSheet visible={!!original} title="Message" onClose={()=>setOriginal(null)}>
             {original && (
               <ScrollView>
                 <Body>
                   {original.senderName} -{" "}
                   {new Date(original.timestamp).toLocaleString()}
                 </Body>
+                {!!original.photos?.length&&<MediaGallery photos={original.photos} token={token} server={SERVER} context={{sender:original.outgoing?"You":original.senderName||original.sender,timestamp:original.timestamp,caption:original.body}}/>}
                 <MessageContent
                   message={original}
                   token={token}
@@ -1076,8 +1328,7 @@ function Screen() {
                 />
               </ScrollView>
             )}
-          </SafeAreaView>
-        </Modal>
+        </AppSheet>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -1096,7 +1347,11 @@ const s = StyleSheet.create({
     gap: 9,
   },
   brand: { fontFamily: "GeistMedium", fontSize: 21, letterSpacing: -0.6 },
-  composerAction: { fontFamily: "GeistMedium", fontSize: 20, color: colors.mutedStrong },
+  composerAction: {
+    fontFamily: "GeistMedium",
+    fontSize: 20,
+    color: colors.mutedStrong,
+  },
   brandDetail: {
     fontSize: 14,
     color: colors.muted,
@@ -1105,32 +1360,50 @@ const s = StyleSheet.create({
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   connect: {
-    paddingHorizontal: 24,
-    paddingTop: 72,
-    paddingBottom: 32,
+    paddingHorizontal: 32,
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingTop: 24,
+    paddingBottom: 24,
     alignItems: "center",
     gap: 18,
   },
   title: {
     fontFamily: "GeistMedium",
-    fontSize: 22,
-    lineHeight: 29,
+    fontSize: 27,
+    lineHeight: 34,
     letterSpacing: -0.5,
   },
   copy: { fontSize: 14, lineHeight: 23, color: colors.mutedStrong },
   note: { fontSize: 12, lineHeight: 19, color: colors.muted },
-  connectButton: { width: 240, marginTop: 10 },
-  privacy: {
+  pairingPage: { justifyContent: "flex-start", alignItems: "stretch", gap: 12 },
+  pairingTitle: { textAlign: "left", fontSize: 28, lineHeight: 34 },
+  pairingLocation: { fontSize: 13, color: colors.foreground, marginBottom: 20 },
+  secondaryConnectButton: {
     width: "100%",
-    borderTopWidth: 1,
+    minHeight: 50,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
     borderColor: colors.line,
-    paddingTop: 20,
-    marginTop: 18,
-    alignItems: "center",
-    gap: 12,
   },
+  connectBack: { alignSelf: "flex-start", marginLeft: 0, marginBottom: 48 },
+  connectTitle: {
+    fontFamily: "GeistMedium",
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.8,
+    textAlign: "center",
+  },
+  connectSecondary: { width: "100%", alignItems: "center" },
+  connectButton: {
+    width: "100%",
+    minHeight: 50,
+    borderRadius: 14,
+    marginTop: 26,
+  },
+  privacy: { width: "100%", alignItems: "center", marginTop: 24, gap: 12 },
   qrFrame: {
-    backgroundColor: colors.background,
+    backgroundColor: "#ffffff",
     padding: 12,
     borderWidth: 1,
     borderColor: colors.line,
@@ -1160,9 +1433,15 @@ const s = StyleSheet.create({
     paddingTop: 22,
     paddingBottom: 16,
   },
-  search: { paddingHorizontal: 20, paddingBottom: 20 },
+  search: { paddingHorizontal: 14, paddingBottom: 12 },
   choiceList: { paddingHorizontal: 20 },
-  chatRow: { minHeight: 82, paddingHorizontal: 20, gap: 12, borderRadius: 0 },
+  chatRow: {
+    minHeight: 54,
+    paddingHorizontal: 14,
+    marginHorizontal: 6,
+    gap: 12,
+    borderRadius: 16,
+  },
   groupIcon: {
     width: 40,
     height: 40,
@@ -1212,23 +1491,47 @@ const s = StyleSheet.create({
   },
   checkMark: { fontSize: 13, lineHeight: 18, color: colors.background },
   roomHeader: {
-    height: 62,
-    borderBottomWidth: 1,
+    height: 60,
+    borderBottomWidth: 0,
     borderColor: colors.line,
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
+    gap: 10,
   },
-  roomTitle: { fontFamily: "GeistMedium", fontSize: 15, flex: 1 },
-  messages: { paddingHorizontal: 16, paddingVertical: 18, gap: 4 },
-  message: { width: "100%", alignSelf: "stretch", paddingVertical: 9, paddingHorizontal: 8, borderRadius: 10 },
-  messageFocused: { backgroundColor: colors.accentSubtle, borderLeftWidth: 2, borderLeftColor: colors.accent },
+  roomTitle: { fontFamily: "GeistSemibold", fontSize: 18, flex: 1 },
+  messages: { paddingHorizontal: 12, paddingVertical: 12, gap: 0 },
+  message: {
+    maxWidth: "86%",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    marginVertical: 1,
+  },
+  channelMessage: {
+    maxWidth: "100%",
+    width: "100%",
+    paddingHorizontal: 4,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+  },
+  incoming: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.surfaceSubtle,
+    borderBottomLeftRadius: 6,
+  },
+  messageFocused: {
+    backgroundColor: colors.accentSubtle,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.accent,
+  },
   outgoing: {
     alignSelf: "flex-end",
-    backgroundColor: colors.surface,
-    borderRadius: 8,
-    padding: 14,
+    backgroundColor: "#24344f",
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
   },
   meta: {
     flexDirection: "row",
@@ -1237,15 +1540,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     marginBottom: 6,
   },
-  sender: { fontFamily: "GeistSemibold", fontSize: 14 },
+  sender: { fontFamily: "GeistSemibold", fontSize: 12 },
   messageText: { fontSize: 15, lineHeight: 23 },
   empty: { alignItems: "center", paddingVertical: 40, gap: 10 },
   composer: {
-    margin: 12,
-    padding: 8,
+    marginHorizontal: 12,
+    marginTop: 6,
+    marginBottom: 10,
+    padding: 10,
+    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: 8,
+    borderColor: colors.line,
+    borderRadius: 26,
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 10,
@@ -1257,10 +1563,14 @@ export default function App() {
     GeistMedium: require("./assets/fonts/Geist-Medium.ttf"),
     GeistSemibold: require("./assets/fonts/Geist-SemiBold.ttf"),
   });
-  if (!fonts && !error) return null;
+  if (!fonts && !error) return <BridgeSplash/>;
   return (
-    <SafeAreaProvider>
-      <Screen />
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <KeyboardProvider>
+          <Screen />
+        </KeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

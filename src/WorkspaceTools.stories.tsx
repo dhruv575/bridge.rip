@@ -12,7 +12,9 @@ function Fixture({ children }: { children: ReactNode }) {
     window.fetch=async(input,init)=>{
       const path=String(input);
       if(!path.startsWith('/api/')) return original(input,init);
-      const value=path.includes('/ai/settings')?{enabled:true,configured:true,model:'gpt-5.6-luna'}
+      const value=path.startsWith('/api/vault/revision')?{id:'storybook',revision:'1'}
+        :path.startsWith('/api/vault/messages')?{messages,next:null}
+        :path.startsWith('/api/pairing')?{code:'AB12-CD34-EF56',expires:Date.now()+300000}
         :path.startsWith('/api/people')?[{id:'maya',name:'Maya Chen',channels:[{name:'Cosign builders'},{name:'Design'}],messages:128},{id:'sam',name:'Sam Rivera',channels:[{name:'Design'}],messages:84},{id:'alex',name:'Alex Morgan',channels:[{name:'Cosign builders'}],messages:56}]
         :path.startsWith('/api/saved')?[{...messages[0],state:'waiting',note:'Review the prototype',due:null}]
         :path.startsWith('/api/library')?{total:1,hasMore:false,items:[{id:'link',kind:'links',title:'Prototype walkthrough',url:'https://example.com/prototype',description:'A first look at the new onboarding experience.',sources:[messages[0]],count:2}]}
