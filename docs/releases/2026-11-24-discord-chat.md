@@ -26,3 +26,11 @@ The user's request explicitly authorizes publishing this OTA and sending a readi
 - Expo update endpoint returned HTTP 200 and the exact published update ID for production/iOS/0.1.2.
 - Final native tests: 14 passed. No new binary needed for build 13; older runtime 0.1.1/build 11 must upgrade to build 13 to receive this update.
 - Final iOS bundle export passed; physical iPhone gestures/keyboard and installation remain unverified from this Windows session.
+
+## Composer restored at user request
+
+The composer and its supporting icons were restored to their pre-experiment source (`32642f3`), including the original `Message` placeholder in the app. Discord-style rows, reactions and yellow highlights remain. No onboarding changes were shipped.
+
+Source: `d576c04269b8d14859bba20c284e5c333e069d8b`. Production iOS OTA group: `da8d8b37-1645-4e7e-9a24-2f0efc92a9e7`; update: `01a20cd0-0c07-75e6-9015-ceb54c43709a`; runtime `0.1.2`. Verified HTTP 200 and the exact update ID from the production update endpoint.
+
+Native typecheck, 14 native tests and iOS export passed. Three-width component review passed for the restored composer, draft/send state, highlights, attachment menu and reaction overlay. One browser screenshot capture failed transiently; the repeated review passed. Physical iPhone verification remains outstanding.

@@ -41,7 +41,7 @@ Read-only EAS and App Store Connect checks on November 24:
 
 Build 13 EAS ID: `21589de1-9b9d-45e0-9628-d78496ee462f`; Apple build ID: `0a6d9695-50ab-49d6-b961-9644eafcc52f`. Minimum iOS version reported by Apple: 16.4.
 
-The active production channel points to the production branch. Latest iOS update group: `9425581d-e325-47a7-96ea-cfac6484f281`, runtime `0.1.2`, message "Discord-style messages, personal highlights, and Slack-inspired composer," published November 24 UTC from committed source `815141a`. The update endpoint returned this exact update for the production iOS runtime. This is publication evidence, not proof that a particular phone downloaded it. See [release verification](releases/2026-11-24-discord-chat.md).
+The active production channel points to the production branch. Latest iOS update group: `da8d8b37-1645-4e7e-9a24-2f0efc92a9e7`, runtime `0.1.2`, message "Restore original compact composer; retain Discord rows and highlights," published November 24 UTC from committed source `d576c04`. The update endpoint returned this exact update for the production iOS runtime. This is publication evidence, not proof that a particular phone downloaded it. See [release verification](releases/2026-11-24-discord-chat.md).
 
 Earlier releases were uploaded from a dirty working tree. Their recorded commit `1ede3d83ac997e4b4f9df33c8f9bdf4165612ffa` does not reproduce the complete release. The repository baseline preserves the current source; it is not asserted to be byte-identical to those artifacts.
 
