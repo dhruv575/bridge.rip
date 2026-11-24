@@ -7,11 +7,12 @@ export function useServers(request: ServerRequest, owner = "active") {
   const fetcher = useRef(request); fetcher.current = request;
   const [servers, setServers] = useState<ChatServer[]>([]), [selected, select] = useState(""), [error, setError] = useState("");
   const generation = useRef(0);
+  const [loadedOwner, setLoadedOwner] = useState("");
   const mutation = useRef(0), writing = useRef(false);
   const reload = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     const epoch = ++generation.current;
-    setServers([]); select(""); setError("");
+    setServers([]); select(""); setError(""); setLoadedOwner("");
     if (!owner) return;
     let preferred = "";
     try { if (typeof localStorage !== "undefined") preferred = localStorage.getItem(`coslack.server.${owner}`) ?? ""; } catch {}
@@ -23,6 +24,7 @@ export function useServers(request: ServerRequest, owner = "active") {
       try {
         const rows = await fetcher.current("/servers");
         if (epoch !== generation.current || version !== mutation.current) return;
+        setLoadedOwner(owner);
         setServers(previous=>JSON.stringify(previous)===JSON.stringify(rows)?previous:rows); select(id => rows.some((s: ChatServer) => s.id === id) ? id : rows.find((s: ChatServer) => s.id === preferred)?.id ?? rows[0]?.id ?? ""); setError("");
       } catch (e) { if (epoch === generation.current && version === mutation.current) setError((e as Error).message); } finally { reading = false; }
     };
@@ -52,5 +54,5 @@ export function useServers(request: ServerRequest, owner = "active") {
     select(id);
     try { if (typeof localStorage !== "undefined") localStorage.setItem(`coslack.server.${owner}`, id); } catch {}
   };
-  return { servers, selected, select: choose, current: servers.find(s => s.id === selected), save, remove, error, refresh: () => reload.current(), availableChannels: () => fetcher.current("/groups/available") };
+  return { loaded: !!owner && loadedOwner === owner, servers, selected, select: choose, current: servers.find(s => s.id === selected), save, remove, error, refresh: () => reload.current(), availableChannels: () => fetcher.current("/groups/available") };
 }

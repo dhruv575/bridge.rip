@@ -1,3 +1,4 @@
+import {Onboarding} from "./Onboarding";
 import { messageAttention } from "./messagePresentation";
 import {PrivateCollection} from "./PrivateCollection";
 import {ChatBackGesture} from "./ChatBackGesture";
@@ -194,14 +195,15 @@ function Screen() {
     [messages, setMessages] = useState<Message[]>([]),
     [drafts, setDrafts] = useState<Record<string, string>>({});
   const [collectionOpen,setCollectionOpen]=useState(false);
+  const [firstSetup,setFirstSetup]=useState(false),[recoveryReminder,setRecoveryReminder]=useState(false);
+  useEffect(()=>{let alive=true;setRecoveryReminder(false);if(me?.id)void SecureStore.getItemAsync("bridge-recovery-prompt-"+me.id).then(value=>{if(alive)setRecoveryReminder(value==="pending");}).catch(()=>{});return()=>{alive=false;};},[me?.id]);
+  function finishFirstSetup(){setFirstSetup(false);setDrawerOpen(true);setRecoveryReminder(true);if(me?.id)void SecureStore.setItemAsync("bridge-recovery-prompt-"+me.id,"pending").catch(()=>{});}
+
+  const [onboardingPreview,setOnboardingPreview]=useState(false),[laptopHelp,setLaptopHelp]=useState(false);
   const [uploads, setUploads] = useState<Record<string, Upload[]>>({}),
     [mentions, setMentions] = useState<Record<string, Mention[]>>({});
-  const [choices, setChoices] = useState<Group[] | null>(null),
-    [selected, setSelected] = useState<Set<string>>(new Set()),
-    [query, setQuery] = useState(""),
-    [privacy, setPrivacy] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [connectionIssue,setConnectionIssue]=useState("");
-  const [groupsLoaded, setGroupsLoaded] = useState(false);
   const messageCache = useRef(new Map<string, Message[]>());
   const [messageError, setMessageError] = useState("");
   const [loadRevision, setLoadRevision] = useState(0);
@@ -285,7 +287,6 @@ function Screen() {
       setGroups([]);
       setGroup(null);
       setMessages([]);
-      setChoices(null);
     }
     const value = await decodeResponse(response);
     if (credential && credential !== activeCredential.current)
@@ -339,14 +340,6 @@ function Screen() {
   }, [servers.selected, servers.current?.channels.join("|")]);
   const lastServer=useRef(servers.selected);
   useEffect(()=>{if(lastServer.current===servers.selected)return;lastServer.current=servers.selected;setChatScope("channels");closeSearch();if(group&&!belongsToServer(group.id,servers.current)){setGroup(null);setJump(null);}setDrawerOpen(true);},[servers.selected]);
-  const choose = async () => {
-    const result = await request("/groups/available");
-    setChoices(result);
-    setSelected(
-      new Set(result.filter((g: Group) => g.allowed).map((g: Group) => g.id)),
-    );
-    setQuery("");
-  };
   useEffect(() => {
     void SecureStore.getItemAsync("bridge-token", TOKEN_STORE)
       .then((t) => {
@@ -361,7 +354,7 @@ function Screen() {
   }, []);
   useEffect(() => {
     messageCache.current.clear();
-    setGroupsLoaded(false);
+    setFirstSetup(false);
     setDrafts({});
     setUploads({});
     setMentions({});
@@ -379,7 +372,6 @@ function Screen() {
         if (!alive) return;
         if (snapshot.groups) {
           setGroups(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.groups)?previous:snapshot.groups!);
-          setGroupsLoaded(true);
         }
         setMe(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.me)?previous:snapshot.me);setConnectionIssue("");
       } catch (e) {
@@ -399,10 +391,6 @@ function Screen() {
       clearInterval(timer);
     };
   }, [token, loadRevision, me?.linked]);
-  useEffect(() => {
-    if (groupsLoaded && me?.linked && !me.vaultLocked && !groups.length)
-      void choose().catch((e) => setError(e.message));
-  }, [groupsLoaded, me?.linked, me?.vaultLocked]);
   useEffect(() => {
     positioned.current=false;dragging.current=false;lastTail.current=undefined;setNewMessages(0);setShowLatest(false);
     nearBottom.current=!(jump && jump.group===group?.id);
@@ -478,7 +466,7 @@ function Screen() {
       });
     }
   }, [jump?.id, messages.length]);
-  useReadReceipt({session:token??"",group:group?.id,messages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!jump&&nearBottom.current});
+  useReadReceipt({session:token??"",group:group?.id,messages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!onboardingPreview&&!laptopHelp&&!jump&&nearBottom.current});
   useEffect(()=>{const tail=messages.at(-1)?.id;if(lastTail.current && tail!==lastTail.current && !nearBottom.current){const i=messages.findIndex(m=>m.id===lastTail.current);if(i>=0)setNewMessages(n=>n+messages.length-i-1);}lastTail.current=tail;
     if(nearBottom.current&&!dragging.current){const frame=requestAnimationFrame(()=>scroll.current?.scrollToOffset({offset:0,animated:false}));return()=>cancelAnimationFrame(frame);}
   },[messages.at(-1)?.id]);
@@ -486,7 +474,7 @@ function Screen() {
   async function connect() {
     let credential = token;
     if (!credential) {
-      const result = await request("/session", { consent: true, native: true });
+      const result = await request("/session", { consent: true, native: true, explicitServer: true });
       credential = result.token;
       await SecureStore.setItemAsync("bridge-token", credential, TOKEN_STORE);
       updateCredential(credential);
@@ -497,7 +485,6 @@ function Screen() {
     );
     if (snapshot.groups) {
       setGroups(snapshot.groups);
-      setGroupsLoaded(true);
     }
     setMe(snapshot.me);
   }
@@ -509,7 +496,6 @@ function Screen() {
     setGroup(null);
     setMessages([]);
     setGroups([]);
-    setChoices(null);
   }
   async function pickFiles(photos = false) {
     if (!group) return;
@@ -651,7 +637,7 @@ function Screen() {
               />
             )}
           </View>
-        ) : me?.vaultLocked ? (
+        ) : me?.vaultLocked && !pairing ? (
           <View style={s.connect}>
             <Body style={s.title}>Unlock your history</Body>
             <TextField
@@ -675,8 +661,9 @@ function Screen() {
                 })
               }
             />
+            <Button secondary title="Connect from another device" onPress={()=>setPairing(true)}/>
           </View>
-        ) : !me?.linked ? (
+        ) : !me?.linked || pairing ? (
           <ScrollView
             contentContainerStyle={[s.connect, pairing && s.pairingPage]}
             keyboardShouldPersistTaps="handled"
@@ -707,8 +694,8 @@ function Screen() {
               {pairing
                 ? "Connect your account"
                 : me?.link?.status === "waiting"
-                  ? "Link Signal"
-                  : "Bridge"}
+                  ? "Scan with Signal"
+                  : "Your Signal conversations, together."}
             </Body>
             {pairing ? (
               <View style={{ gap: 16, width: "100%" }}>
@@ -716,7 +703,7 @@ function Screen() {
                   On your other device, open Bridge and go to:
                 </Body>
                 <Body style={s.pairingLocation}>
-                  Settings / Connect your phone
+                  Continue on iPhone (or Settings / Connect your phone)
                 </Body>
                 {scanningPair ? (
                   <PairingScanner
@@ -803,7 +790,6 @@ function Screen() {
                         updateCredential(result.token);
                         setMe(null);
                         setGroups([]);
-                        setChoices(null);
                         setPairingCode("");
                         setPairing(false);
                       })
@@ -830,14 +816,14 @@ function Screen() {
                   </Body>
                 </View>
                 <Body style={s.note}>
-                  If Signal is on this phone, display a screenshot of this QR
-                  code on another screen.
+                  Scan this code with Signal on your other device.
                 </Body>
+                <Button quiet title="Use my laptop instead" onPress={()=>setLaptopHelp(true)}/>
               </>
             ) : (
               <>
                 <Body style={[s.copy, { textAlign: "center" }]}>
-                  A home for your Signal conversations.
+                  Organize your chats into spaces that feel like yours.
                 </Body>
                 <Button
                   title={
@@ -846,7 +832,7 @@ function Screen() {
                       : "Connect Signal"
                   }
                   busy={busy}
-                  onPress={() => void action(connect)}
+                  onPress={() => setLaptopHelp(true)}
                   style={s.connectButton}
                 />
               </>
@@ -856,7 +842,7 @@ function Screen() {
                 <Button
                   secondary
                   style={s.secondaryConnectButton}
-                  title="Connect existing account"
+                  title="Already use Bridge?"
                   disabled={busy}
                   onPress={() => {
                     setPairing(true);
@@ -891,102 +877,10 @@ function Screen() {
               </View>
             )}
           </ScrollView>
-        ) : choices ? (
-          <>
-            <View style={s.pageHeading}>
-              <Body accessibilityRole="header" style={s.title}>
-                Choose your chats
-              </Body>
-              {groups.length > 0 && (
-                <Button
-                  quiet
-                  title="Cancel"
-                  onPress={() => {
-                    setChoices(null);
-                    setQuery("");
-                  }}
-                />
-              )}
-            </View>
-
-            <View style={s.search}>
-              <TextField
-                label="Search Signal chats"
-                labelHidden
-                appearance="search"
-                placeholder="Search chats"
-                value={query}
-                onChangeText={setQuery}
-              />
-            </View>
-            <ScrollView contentContainerStyle={s.choiceList}>
-              {choices
-                .filter((g) =>
-                  g.name.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map((g) => (
-                  <Button
-                    key={g.id}
-                    title={g.name}
-                    row
-                    selected={selected.has(g.id)}
-                    onPress={() =>
-                      setSelected((old) => {
-                        const next = new Set(old);
-                        next.has(g.id) ? next.delete(g.id) : next.add(g.id);
-                        return next;
-                      })
-                    }
-                    style={s.chatRow}
-                  >
-                    {g.kind === "direct" ? (
-                      <GroupIcon
-                        person
-                        name={g.name}
-                        identity={g.id}
-                        src={g.avatar}
-                        token={token}
-                      />
-                    ) : (
-                      <View style={s.groupIcon}>
-                        <Icon name="chat" color={colors.muted} />
-                      </View>
-                    )}
-                    <Body style={s.rowTitle}>
-
-                      {g.name}
-                    </Body>
-                    <Body style={{ fontSize: 10, color: colors.muted }}>
-                      {g.kind === "direct" ? "Direct message" : "Channel"}
-                    </Body>
-                    <View style={[s.check, selected.has(g.id) && s.checked]}>
-                      {selected.has(g.id) && <Body style={s.checkMark}>✓</Body>}
-                    </View>
-                  </Button>
-                ))}
-              {!choices.length && (
-                <Body style={s.note}>
-                  No Signal groups found yet. They may take a moment to sync.
-                </Body>
-              )}
-            </ScrollView>
-            <View style={s.selectionFooter}>
-              <Body style={s.note}>{selected.size} selected</Body>
-              <Button
-                title="Open inbox"
-                busy={busy}
-                onPress={() =>
-                  void action(async () => {
-                    await request("/groups", { ids: [...selected] }, "PUT");
-                    setGroups(await request("/groups"));
-                    setChoices(null);
-                    setGroup(null);
-                    setQuery("");
-                  })
-                }
-              />
-            </View>
-          </>
+        ) : !servers.loaded ? (
+          <View style={{flex:1,padding:24,justifyContent:"center",gap:16}}><Body>{servers.error||"Opening your servers…"}</Body><Button secondary title="Retry" onPress={()=>void servers.refresh()}/></View>
+        ) : (!servers.servers.length || firstSetup) ? (
+          <Onboarding key={me.id} model={{...servers,save:async(value,id)=>{setFirstSetup(true);try{return await servers.save(value,id);}catch(e){setFirstSetup(false);throw e;}}}} token={token} server={SERVER} onClose={finishFirstSetup}/>
         ) : (
           <Drawer
             open={drawerOpen}
@@ -1310,6 +1204,12 @@ function Screen() {
           )}
         </Modal>
         {collectionOpen&&group&&<PrivateCollection key={token+group.id} server={SERVER} token={token} group={group.id} uploads={uploads[group.id]??[]} request={request} onClose={()=>setCollectionOpen(false)} onAttach={(file,credit)=>{setUploads(u=>({...u,[group.id]:[...(u[group.id]??[]),file]}));if(credit)setDrafts(d=>({...d,[group.id]:[d[group.id],credit].filter(Boolean).join("\n\n")}));}}/>}
+        {recoveryReminder&&!firstSetup&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8}}><Button quiet small title="Save recovery key" onPress={()=>{setToolView("Settings");setWorkspace(true);}}/><Button quiet small title="I've saved it" onPress={()=>{setRecoveryReminder(false);if(me?.id)void SecureStore.setItemAsync("bridge-recovery-prompt-"+me.id,"saved").catch(()=>{});}}/></View>}
+        <View style={{alignItems:"center",paddingVertical:3}}><Button quiet small title="Try onboarding" onPress={()=>setOnboardingPreview(true)}/></View>
+        <Modal visible={onboardingPreview} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={()=>setOnboardingPreview(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.background}} onAccessibilityEscape={()=>setOnboardingPreview(false)}>{onboardingPreview&&<Onboarding onClose={()=>setOnboardingPreview(false)}/>}</SafeAreaView></Modal>
+        <AppSheet visible={laptopHelp} title="Connect Signal" onClose={()=>setLaptopHelp(false)}>
+          <View style={{padding:24,gap:20}}><Body style={{fontSize:26,fontFamily:"GeistSemibold"}}>Start on your laptop</Body><Body>Open bridge.rip on your laptop and choose Connect Signal. Scan that code with Signal / Settings / Linked devices.</Body><Body>Then choose Continue on iPhone on your laptop. Scan the new code with Bridge to pick up right here.</Body><Button title="Scan with Bridge" onPress={()=>{setLaptopHelp(false);setPairing(true);setScanningPair(true);}}/><Button quiet title="Signal is on another device" onPress={()=>{setLaptopHelp(false);void action(connect);}}/></View>
+        </AppSheet>
         <AppSheet visible={!!original} title="Message" onClose={()=>setOriginal(null)}>
             {original && (
               <ScrollView>

@@ -62,6 +62,7 @@ export function MessageContent({
         <Body
           key={key + i}
           style={s.link}
+          accessibilityRole="link"
           onPress={() =>
             void Linking.openURL(safe(part)!).catch(() =>
               onError("Could not open link"),
@@ -204,7 +205,7 @@ export function MessageContent({
 const s = StyleSheet.create({
   content: { gap: 6 },
   text: { fontSize: 16, lineHeight: 22 },
-  link: { color: colors.accent },
+  link: { color: "#74b5ff" },
   mention: { color: colors.accent, backgroundColor: colors.accentSubtle },
   preview: {
 

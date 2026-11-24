@@ -35,7 +35,7 @@ export function PairPhone() {
   }
   const active = pair && pair.expires > now;
   return <section className="settings-section">
-    <p>On your phone, choose Connect existing account, then Scan QR code.</p>
+    <p>On your phone, choose Already use Bridge?, then Scan QR code. Scan this code with Bridge, not Signal.</p>
     {active && qr?.code === pair.code && <div className="pairing-qr"><img src={qr.image} width={240} height={240} alt="Scan to connect your Bridge account" /></div>}
     {active && <p>Expires in {Math.floor(Math.ceil((pair.expires - now) / 1000) / 60)}:{String(Math.ceil((pair.expires - now) / 1000) % 60).padStart(2,"0")}. Use once, on your own phone.</p>}
     {pair && !active && <p role="status">Code expired. Generate a new code.</p>}

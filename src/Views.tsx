@@ -24,7 +24,7 @@ export function ConnectView({
     <main className={`connect-page${pairing ? " connect-page-pairing" : ""}`}>
       <section className="connect-panel">
         {pairing ? <Button variant="quietMuted" className="connect-back" onClick={() => setPairing(false)}><span aria-hidden="true">&#8592;</span> Back</Button> : <BrandMark size={44} />}
-        <h1>{waiting ? "Link Signal" : pairing ? "Enter your code" : "Bridge"}</h1>
+        <h1>{waiting ? "Scan with Signal" : pairing ? "Enter your code" : "Your Signal conversations, together."}</h1>
         {pairing ? <PairExisting onCancel={() => setPairing(false)} /> : waiting ? (
           <>
             <div className="qr-frame">
@@ -53,7 +53,7 @@ export function ConnectView({
           <>
             {busy && <div role="status" aria-label="Preparing Signal QR code" className="qr-frame"><SkeletonBlock className="qr-skeleton" corners="lg" /></div>}
             <p className="connect-description">
-              A home for your Signal conversations.
+              Organize your chats into spaces that feel like yours.
             </p>
             <Button
               size="comfortableRounded"

@@ -1,3 +1,4 @@
+import {Onboarding,OnboardingPreview} from "./Onboarding";
 import {BrandMark} from "./BrandMark";
 import { fetchWithDeadline } from "./request";
 import {warmSearch,setSearchActive} from "./searchHistory";
@@ -8,7 +9,7 @@ import { StatusMessage } from "@cosign/ui/StatusMessage";
 import { LoadingRows } from "./LoadingRows";
 import { reconcileMessages } from "./messageState";
 import { api, decodeResponse, type Group, type Message, type Member, type Upload } from "./api";
-import { ChooseChats, ConnectView, InboxView } from "./Views";
+import { ConnectView, InboxView } from "./Views";
 import { WorkspaceTools, type WorkspaceView } from "./WorkspaceTools";
 import { HistoryImport } from "./HistoryImport";
 import { VaultUnlock } from "./VaultControls";
@@ -25,6 +26,8 @@ type Me = {
 const loadMembers = (id: string) =>
   api<Member[]>("/members?group=" + encodeURIComponent(id));
 export function App() {
+  const [firstSetup,setFirstSetup]=useState(false),[recoveryReminder,setRecoveryReminder]=useState(false);
+  const [onboardingPreview,setOnboardingPreview]=useState(false);
   const [search, setSearch] = useState(""),
     [view, setView] = useState<WorkspaceView>("chats"),
     [personId, setPersonId] = useState(""),
@@ -81,8 +84,7 @@ export function App() {
   const [groups, setGroups] = useState<Group[]>([]),
     [selected, setSelected] = useState(""),
     [messages, setMessages] = useState<Message[]>([]),
-    [messagesLoading, setMessagesLoading] = useState(false),
-    [choices, setChoices] = useState<Group[] | null>(null);
+    [messagesLoading, setMessagesLoading] = useState(false);
   const servers = useServers(api, me?.linked && !me.vaultLocked ? me.id : "");
   useEffect(()=>{
     if(!me?.linked||me.vaultLocked)return;
@@ -92,6 +94,8 @@ export function App() {
     document.addEventListener("visibilitychange",visibility);
     return()=>{stop();document.removeEventListener("visibilitychange",visibility);};
   },[me?.id,me?.linked,me?.vaultLocked]);
+  useEffect(()=>{try{setRecoveryReminder(!!me?.id&&localStorage.getItem("bridge.recoveryPrompt."+me.id)==="pending");}catch{}},[me?.id]);
+  function finishFirstSetup(){setFirstSetup(false);setRecoveryReminder(true);try{localStorage.setItem("bridge.recoveryPrompt."+me!.id,"pending");}catch{}}
   const [serverEditRequest, setServerEditRequest] = useState(0);
   const channelIds = servers.current?.channels ?? [];
   useEffect(() => {
@@ -126,7 +130,7 @@ export function App() {
   const ownerRef=useRef(me?.id);ownerRef.current=me?.id;
   const groupRequest=useRef<{owner:string|undefined;promise:Promise<Group[]>}|null>(null);
   useEffect(()=>{
-    setGroups([]);setMessages([]);setSelected("");setChoices(null);setJump(null);
+    setFirstSetup(false);setGroups([]);setMessages([]);setSelected("");setJump(null);
     setConnectionError("");historyStart.current=null;historyEpoch.current++;setHasOlder(false);
   },[me?.id]);
   const loadGroups = async () => {
@@ -175,15 +179,6 @@ export function App() {
     if (!me?.linked || me.vaultLocked) return;
     let active = true;
     void loadGroups()
-      .then(async (g) => {
-        if (active && !g.length) {
-          const existing = await api("/servers");
-          if (active && !existing.length) {
-            const available = await api<Group[]>("/groups/available");
-            if (active) setChoices(available);
-          }
-        }
-      })
       .catch((e) => {
         if (active) setConnectionError(e.message);
       });
@@ -259,7 +254,7 @@ export function App() {
   };
   function connect() {
     run(async () => {
-      if (!me) await api("/session", { consent: true });
+      if (!me) await api("/session", { consent: true, explicitServer: true });
       try {
         await api("/link", { consent: true });
       } finally {
@@ -289,7 +284,7 @@ export function App() {
                   run(async () => {
                     await api("/logout", {});
                     setMe(null);
-                    setChoices(null);
+
                     setGroups([]);
                     setMessages([]);
                     setSelected("");
@@ -326,21 +321,10 @@ export function App() {
         <VaultUnlock id={me.id} expected={me.vaultKey} />
       ) : !me?.linked ? (
         <ConnectView link={me?.link} busy={busy} onConnect={connect} />
-      ) : choices ? (
-        <ChooseChats
-          groups={choices}
-          busy={busy}
-          onBack={groups.length ? () => setChoices(null) : undefined}
-          onSave={(ids) =>
-            run(async () => {
-              await api("/groups", { ids }, "PUT");
-              await loadGroups();
-              await servers.refresh();
-              if (!ids.length && !servers.servers.length) await servers.save({name:"My server",channels:[]});
-              setChoices(null);
-            })
-          }
-        />
+      ) : !servers.loaded ? (
+        <main className="loading-page"><p>{servers.error||"Opening your servers…"}</p><Button onClick={()=>void servers.refresh()}>Retry</Button></main>
+      ) : (!servers.servers.length || firstSetup) ? (
+        <Onboarding key={me.id} model={{...servers,save:async(value,id)=>{setFirstSetup(true);try{return await servers.save(value,id);}catch(e){setFirstSetup(false);throw e;}}}} onClose={finishFirstSetup}/>
       ) : (
         <InboxView
           session={me.id}
@@ -479,6 +463,9 @@ export function App() {
           }
         />
       )}
+      {recoveryReminder&&!firstSetup&&<div className="onboarding-preview-footer"><button onClick={()=>navigate("settings")}>Save recovery key</button><button onClick={()=>{setRecoveryReminder(false);try{localStorage.setItem("bridge.recoveryPrompt."+me!.id,"saved");}catch{}}}>I've saved it</button></div>}
+      <footer className="onboarding-preview-footer"><button onClick={()=>setOnboardingPreview(true)}>Try onboarding</button></footer>
+      {onboardingPreview&&<OnboardingPreview onClose={()=>setOnboardingPreview(false)}/>}
     </div>
   );
 }

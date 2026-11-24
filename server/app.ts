@@ -268,11 +268,13 @@ export async function createApp(options: {
     { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } },
     async (req, reply) => {
       const input = z
-        .object({ consent: z.literal(true), native: z.boolean().optional() })
+        .object({ consent: z.literal(true), native: z.boolean().optional(), explicitServer: z.boolean().optional() })
         .parse(req.body);
       const current = store.session(req.cookies.session ?? "");
       if (current && !input.native) return { ok: true };
       const id = store.addDevice();
+      // New accounts explicitly create their first server. Legacy accounts still migrate.
+      if(input.explicitServer)store.db.prepare("INSERT OR IGNORE INTO server_migrations VALUES(?)").run(id);
       const token = store.issueSession(id);
       if (!input.native)
         reply.setCookie("session", token, {

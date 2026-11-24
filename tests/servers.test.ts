@@ -7,6 +7,33 @@ import { join } from "node:path";
 import { createApp } from "../server/app.ts";
 import { Store } from "../server/store.ts";
 
+test("new sessions create their first server explicitly and paired devices see it", async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"first-server-"));
+  const {app,store}=await createApp({dir,allowLegacyStorageForTests:true,signal:{close(){},async call(_user,method){return method==="listGroups"?[{id:"friends",name:"Friends",isMember:true,members:[]}]:[];}}});
+  t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+  const session=await app.inject({method:"POST",url:"/api/session",payload:{consent:true,native:true,explicitServer:true}});
+  assert.equal(session.statusCode,200);
+  const token=session.json().token, owner=store.session(token)!.id;
+  store.db.prepare("UPDATE users SET account='+10000000000' WHERE id=?").run(owner);
+  // Even a legacy client's chat selection must not silently invent My server.
+  store.db.prepare("INSERT INTO selected_groups VALUES(?,?,?)").run(owner,"friends","Friends");
+  const headers={authorization:"Bearer "+token};
+  assert.deepEqual((await app.inject({method:"GET",url:"/api/servers",headers})).json(),[]);
+  const payload={name:"Weekends",channels:["friends"],requestId:"02f049a5-739a-43f7-a0f1-dd1ec03cfd34"};
+  const created=await app.inject({method:"POST",url:"/api/servers",headers,payload});
+  assert.equal(created.statusCode,200);
+  await app.inject({method:"POST",url:"/api/servers",headers,payload});
+  const paired=store.issueSession(owner);
+  const rows=(await app.inject({method:"GET",url:"/api/servers",headers:{authorization:"Bearer "+paired}})).json();
+  assert.equal(rows.length,1);assert.equal(rows[0].name,"Weekends");assert.deepEqual(rows[0].channels,["friends"]);
+  const legacy=(await app.inject({method:"POST",url:"/api/session",payload:{consent:true,native:true}})).json();
+  const legacyOwner=store.session(legacy.token)!.id;
+  store.db.prepare("UPDATE users SET account='+10000000001' WHERE id=?").run(legacyOwner);
+  store.db.prepare("INSERT INTO selected_groups VALUES(?,?,?)").run(legacyOwner,"friends","Friends");
+  const legacyRows=(await app.inject({method:"GET",url:"/api/servers",headers:{authorization:"Bearer "+legacy.token}})).json();
+  assert.equal(legacyRows[0].name,"My server","older clients retain their existing onboarding contract");
+});
+
 test("servers share channel references, isolate accounts, survive restart and preserve messages on removal", async t => {
   const dir = mkdtempSync(join(tmpdir(), "servers-"));
   let joined = true;

@@ -183,7 +183,7 @@ export function InboxView({
     photoInput = useRef<HTMLInputElement>(null),
     cursor = useRef(0),
     pending = useRef<{ key: string; id: string } | null>(null);
-  useReadReceipt({session,group:selected,messages,request:api,onRead,visible:()=>!!session&&document.visibilityState==="visible"&&toolView==="chats"&&!searchOpen&&!loading&&!focusId&&nearBottom.current&&!!scroll.current&&scroll.current.scrollHeight-scroll.current.scrollTop-scroll.current.clientHeight<8&&(window.innerWidth>700||mobileDetail)});
+  useReadReceipt({session,group:selected,messages,request:api,onRead,visible:()=>!!session&&document.visibilityState==="visible"&&!document.querySelector("dialog[open]")&&toolView==="chats"&&!searchOpen&&!loading&&!focusId&&nearBottom.current&&!!scroll.current&&scroll.current.scrollHeight-scroll.current.scrollTop-scroll.current.clientHeight<8&&(window.innerWidth>700||mobileDetail)});
   const group = groups.find((g) => g.id === selected),
     draft = drafts[selected] ?? empty,
     query = search;
