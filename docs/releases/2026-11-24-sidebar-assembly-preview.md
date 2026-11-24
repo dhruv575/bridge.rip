@@ -19,3 +19,7 @@ The revised web and native-component browser checks cover opening/closing the ga
 ## Preset artwork revision
 
 The picker now contains twelve distinct illustrations (Afterglow, Clover, Orbit, Moonrise, Cherries, Lightning, Saturn, Alpine, Records, Tide, Lucky dice, Checkmate), replacing three symbols repeated in four colors. Both finishes and custom uploads remain. Artwork is generated locally as PNG with no external asset requests or new dependencies; existing saved icons are unchanged. Selection, upload, save/retry, and isolated mock checks pass on web and the native browser preview.
+
+## Bridge mark family
+
+Replaced the illustrative presets with twelve geometric marks based on Bridge's circular silhouette, opposing cuts and connecting forms. The first uses the canonical path from src/brand.ts directly. Graphite, lichen, clay and slate backgrounds pair with pale marks; Smooth is flat and Sculpted adds restrained relief. The picker and custom upload remain unchanged. Web/native interaction checks, typechecks and iOS export pass; browser visual review covers the gallery at phone sizes. Existing saved server images remain unchanged.

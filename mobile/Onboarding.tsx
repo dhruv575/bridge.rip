@@ -147,7 +147,7 @@ export function Onboarding({
     }
   }
   const tint = "#242427",
-    accent = palettes[color][2],
+    accent = palettes[color][3],
     art = f.icon || serverArtwork[`${color}-${symbol}-${finish}`];
   const heading = f.done
     ? "Your server is ready"

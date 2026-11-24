@@ -1,39 +1,40 @@
 ﻿import sharp from "sharp";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+const brandSource = await readFile("src/brand.ts", "utf8");
+const brandPath = brandSource.match(/brandPath = "([^"]+)"/)[1];
 const palettes = [
-  ["Apricot", "#d64b29", "#ffc36a", "#ffe8cb"],
-  ["Lagoon", "#17685c", "#83d9ae", "#d8f4de"],
-  ["Iris", "#664399", "#c6acfa", "#efe5ff"],
-  ["Midnight", "#223454", "#91b6ee", "#e3eeff"],
+  ["Graphite", "#171719", "#414145", "#e9e5dc"],
+  ["Lichen", "#25352f", "#56665b", "#dce5ca"],
+  ["Clay", "#493631", "#856657", "#eed9bd"],
+  ["Slate", "#293341", "#596979", "#d9e3ed"],
 ];
-const symbols = ["Bloom", "Spark", "Wave"];
+const symbols = ["Disc", "Link", "Structure"];
 const artworkNames = [
-  ["Afterglow", "Clover", "Orbit", "Moonrise"],
-  ["Cherries", "Lightning", "Saturn", "Alpine"],
-  ["Records", "Tide", "Lucky dice", "Checkmate"],
+  ["Bridge", "Shift", "Relay", "Switch"],
+  ["Portal", "Interlock", "Circuit", "Passage"],
+  ["Fold", "Hinge", "Gateway", "Nexus"],
 ];
-const cream = "#fff0d4",
-  night = "#202537";
-const designs = [
-  `<circle cx="128" cy="108" r="54" fill="${cream}"/><path d="M0 146Q64 115 128 146T256 146V256H0Z" fill="#e35b3d"/><path d="M0 186Q64 155 128 186T256 186V256H0Z" fill="#8f373c"/>`,
-  `<g fill="${cream}"><ellipse cx="103" cy="96" rx="31" ry="40" transform="rotate(-40 103 96)"/><ellipse cx="153" cy="96" rx="31" ry="40" transform="rotate(40 153 96)"/><ellipse cx="102" cy="150" rx="31" ry="40" transform="rotate(40 102 150)"/><ellipse cx="154" cy="150" rx="31" ry="40" transform="rotate(-40 154 150)"/></g><path d="M132 142Q119 183 145 208" fill="none" stroke="${cream}" stroke-width="10" stroke-linecap="round"/>`,
-  `<g fill="none" stroke="${cream}" stroke-width="8"><ellipse cx="128" cy="128" rx="87" ry="37" transform="rotate(-35 128 128)"/><ellipse cx="128" cy="128" rx="87" ry="37" transform="rotate(35 128 128)"/></g><circle cx="128" cy="128" r="22" fill="#f8cd77"/><circle cx="196" cy="85" r="13" fill="${cream}"/>`,
-  `<path d="M155 54A76 76 0 1 0 202 173A77 77 0 0 1 155 54Z" fill="${cream}"/><path d="M193 48L199 66L217 72L199 78L193 96L187 78L169 72L187 66Z" fill="#a9c9ff"/>`,
-  `<path d="M89 148Q108 83 162 56Q137 107 164 153" fill="none" stroke="${night}" stroke-width="10" stroke-linecap="round"/><path d="M154 65Q111 37 104 77Q138 91 154 65" fill="#335a41"/><circle cx="86" cy="161" r="38" fill="#a92b44"/><circle cx="166" cy="170" r="38" fill="#b9324f"/><path d="M66 148L73 141M146 157L153 150" stroke="#ffbca4" stroke-width="9" stroke-linecap="round"/>`,
-  `<path d="M144 37L66 139H115L102 218L193 105H143L157 37Z" fill="#ffe19b"/>`,
-  `<circle cx="128" cy="128" r="58" fill="#f9c57c"/><path d="M77 101C-5 147 45 193 142 160S242 84 184 96" fill="none" stroke="${cream}" stroke-width="15" stroke-linecap="round"/><circle cx="201" cy="48" r="5" fill="${cream}"/>`,
-  `<circle cx="180" cy="79" r="26" fill="#f8dca6"/><path d="M22 207L107 66L190 207Z" fill="${cream}"/><path d="M107 66L190 207H105L123 139L90 145Z" fill="#b3cadd"/><path d="M132 207L180 130L234 207Z" fill="#506b85"/>`,
-  `<circle cx="128" cy="128" r="88" fill="${night}"/><g fill="none" stroke="#535060" stroke-width="2"><circle cx="128" cy="128" r="73"/><circle cx="128" cy="128" r="64"/><circle cx="128" cy="128" r="54"/></g><circle cx="128" cy="128" r="34" fill="${cream}"/><circle cx="128" cy="128" r="7" fill="${night}"/><path d="M64 85L88 62M68 104L105 67" stroke="#f6dfbf" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/>`,
-  `<path d="M17 177Q58 186 84 115Q113 39 173 71Q219 97 183 130Q190 92 156 98Q130 104 142 138Q155 174 239 163V236H17Z" fill="${cream}"/><path d="M21 209Q84 235 132 191Q171 160 237 190V256H21Z" fill="#2a8079"/>`,
-  `<g transform="rotate(-14 128 128)"><rect x="56" y="56" width="144" height="144" rx="32" fill="${cream}"/><g fill="#68498c"><circle cx="93" cy="93" r="13"/><circle cx="163" cy="93" r="13"/><circle cx="128" cy="128" r="13"/><circle cx="93" cy="163" r="13"/><circle cx="163" cy="163" r="13"/></g></g>`,
-  `<g transform="translate(44 44) rotate(-7 84 84)"><rect width="168" height="168" rx="18" fill="${cream}"/><path d="M56 0H112V56H56ZM0 56H56V112H0ZM112 56H168V112H112ZM56 112H112V168H56Z" fill="${night}"/></g>`,
+// Solid silhouettes and subtractive cuts share Bridge's original geometry.
+const shapes = [
+  `<path d="${brandPath}"/>`,
+  '<circle cx="50" cy="50" r="44"/><path d="M0 42H58V54H0ZM42 66H100V78H42Z" fill="black"/>',
+  '<path d="M46 6A44 44 0 0 0 46 94ZM54 6A44 44 0 0 1 54 94Z"/><path d="M0 44H100V56H0Z" fill="black"/>',
+  '<path d="M6 6H50A44 44 0 0 1 94 50H50V94A44 44 0 0 1 6 50Z"/>',
+  '<circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="23" fill="black"/><path d="M0 44H47V56H0ZM53 22H100V34H53Z" fill="black"/>',
+  '<rect x="6" y="17" width="56" height="66" rx="28"/><rect x="38" y="17" width="56" height="66" rx="28"/><rect x="21" y="33" width="25" height="34" rx="12.5" fill="black"/><rect x="54" y="33" width="25" height="34" rx="12.5" fill="black"/>',
+  '<path d="M50 6A44 44 0 1 0 94 50H75A25 25 0 1 1 50 25Z"/><path d="M60 6H94V40H75V25H60Z"/>',
+  '<rect x="6" y="13" width="88" height="74" rx="37"/><path d="M35 32H65V68H35ZM0 44H42V56H0ZM58 44H100V56H58Z" fill="black"/>',
+  '<path d="M50 6L94 50L50 94L6 50Z"/><path d="M0 44H56V56H0ZM44 68H100V80H44Z" fill="black"/>',
+  '<path d="M6 6H46V46H6ZM54 54H94V94H54ZM54 6A40 40 0 0 1 94 46H54ZM6 54H46V94A40 40 0 0 1 6 54Z"/>',
+  '<path d="M6 94V50A44 44 0 0 1 94 50V94H74V50A24 24 0 0 0 26 50V94Z"/><path d="M38 58H62V94H38Z"/>',
+  '<path d="M50 6A22 22 0 0 1 72 28V28A22 22 0 0 1 94 50A22 22 0 0 1 72 72A22 22 0 0 1 50 94A22 22 0 0 1 28 72A22 22 0 0 1 6 50A22 22 0 0 1 28 28A22 22 0 0 1 50 6Z"/><path d="M0 44H56V56H0ZM44 68H100V80H44Z" fill="black"/>',
 ];
 const icons = {};
 for (let c = 0; c < 4; c++)
   for (let s = 0; s < 3; s++)
     for (let f = 0; f < 2; f++) {
-      const [, dark, light] = palettes[c];
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="shine" x2="0" y2="1"><stop stop-color="white" stop-opacity=".18"/><stop offset=".6" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="black" stop-opacity=".12"/></linearGradient><clipPath id="clip"><rect width="256" height="256" rx="62"/></clipPath></defs><g clip-path="url(#clip)"><rect width="256" height="256" fill="${f ? "url(#bg)" : light}"/>${designs[s * 4 + c]}${f ? '<rect width="256" height="256" fill="url(#shine)"/>' : ""}<rect x="1" y="1" width="254" height="254" rx="61" fill="none" stroke="white" stroke-opacity=".22" stroke-width="2"/></g></svg>`;
+      const [, dark, light, cream] = palettes[c];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="face" x2="0.4" y2="1"><stop stop-color="#fffaf0"/><stop offset=".55" stop-color="${cream}"/><stop offset="1" stop-color="${light}"/></linearGradient><mask id="mark" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><g transform="translate(40 40) scale(1.76)" fill="white">${shapes[s * 4 + c]}</g></mask><clipPath id="clip"><rect width="256" height="256" rx="62"/></clipPath></defs><g clip-path="url(#clip)"><rect width="256" height="256" fill="${f ? "url(#bg)" : dark}"/>${f ? '<g transform="translate(0 5)" opacity=".4"><rect width="256" height="256" fill="black" mask="url(#mark)"/></g>' : ""}<rect width="256" height="256" fill="${f ? "url(#face)" : cream}" mask="url(#mark)"/><rect x="1" y="1" width="254" height="254" rx="61" fill="none" stroke="${cream}" stroke-opacity=".12" stroke-width="2"/></g></svg>`;
       icons[`${c}-${s}-${f}`] =
         "data:image/png;base64," +
         (

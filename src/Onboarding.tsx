@@ -81,7 +81,7 @@ export function Onboarding({
       className="onboarding"
       style={
         {
-          "--accent": palettes[color][2],
+          "--accent": palettes[color][3],
           "--tint": "#242427",
         } as React.CSSProperties
       }
