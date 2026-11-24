@@ -15,3 +15,7 @@ This is a preview for review. Production web and iOS OTA are unchanged.
 The name is now edited directly in the server header. Tapping the large icon or Change icon opens a compact gallery: twelve complete artwork choices, two finishes, and Upload your own icon. The gallery can close without discarding the choice; uploaded images remain selected through back navigation. The previous standalone name input and Color / Symbol / Finish form rows are removed. The sidebar assembly and completed workspace behavior are retained.
 
 The revised web and native-component browser checks cover opening/closing the gallery, retaining its choice, custom upload, real save/retry, and mock isolation at 320/393/430 pixels. Browser renderings do not verify the physical iPhone photo sheet or keyboard.
+
+## Preset artwork revision
+
+The picker now contains twelve distinct illustrations (Afterglow, Clover, Orbit, Moonrise, Cherries, Lightning, Saturn, Alpine, Records, Tide, Lucky dice, Checkmate), replacing three symbols repeated in four colors. Both finishes and custom uploads remain. Artwork is generated locally as PNG with no external asset requests or new dependencies; existing saved icons are unchanged. Selection, upload, save/retry, and isolated mock checks pass on web and the native browser preview.

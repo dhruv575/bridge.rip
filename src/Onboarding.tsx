@@ -5,7 +5,12 @@ import { useFirstServer } from "./useFirstServer";
 import type { useServers } from "./useServers";
 import { PairPhone } from "./PairPhone";
 import "./onboarding.css";
-import { palettes, symbols, serverArtwork } from "./serverArtwork";
+import {
+  palettes,
+  symbols,
+  artworkNames,
+  serverArtwork,
+} from "./serverArtwork";
 
 export function Onboarding({
   model,
@@ -202,7 +207,7 @@ export function Onboarding({
                   palettes.map((p, i) => (
                     <button
                       key={`${i}-${j}`}
-                      aria-label={`${p[0]} ${label}`}
+                      aria-label={artworkNames[j][i]}
                       aria-pressed={!custom && color === i && symbol === j}
                       onClick={() => {
                         setCustom(false);

@@ -17,7 +17,12 @@ import {
 import * as Crypto from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { useFirstServer, type FirstServerSource } from "../src/useFirstServer";
-import { palettes, symbols, serverArtwork } from "../src/serverArtwork";
+import {
+  palettes,
+  symbols,
+  artworkNames,
+  serverArtwork,
+} from "../src/serverArtwork";
 import { saveServerWithDeadline } from "./serverSave";
 import type { useServers } from "../src/useServers";
 
@@ -353,7 +358,7 @@ export function Onboarding({
                 palettes.map((p, i) => (
                   <View key={`${i}-${j}`} style={{ width: "25%", padding: 3 }}>
                     <Tap
-                      title={`${p[0]} ${label}`}
+                      title={artworkNames[j][i]}
                       selected={!custom && color === i && symbol === j}
                       onPress={() => {
                         setCustom(false);

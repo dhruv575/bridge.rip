@@ -1,31 +1,39 @@
 ﻿import sharp from "sharp";
 import { writeFile } from "node:fs/promises";
 const palettes = [
-  ["Apricot", "#b94b32", "#ffc994", "#f8e3d4"],
-  ["Lagoon", "#126d70", "#87e4cf", "#dceee8"],
-  ["Iris", "#6552a8", "#cfb9fc", "#e9e3f3"],
-  ["Midnight", "#233c66", "#86b7e5", "#e1e8ef"],
+  ["Apricot", "#d64b29", "#ffc36a", "#ffe8cb"],
+  ["Lagoon", "#17685c", "#83d9ae", "#d8f4de"],
+  ["Iris", "#664399", "#c6acfa", "#efe5ff"],
+  ["Midnight", "#223454", "#91b6ee", "#e3eeff"],
 ];
-const symbols = [
-  [
-    "Bloom",
-    '<path d="M128 63C158 36 183 68 162 96C205 94 211 134 176 145C202 177 171 205 144 180C134 220 94 208 96 175C65 199 39 169 65 143C26 130 40 90 75 94C53 64 90 41 110 70Z"/>',
-  ],
-  [
-    "Spark",
-    '<path d="M128 45Q143 112 211 128Q143 143 128 211Q112 143 45 128Q112 112 128 45Z"/>',
-  ],
-  [
-    "Wave",
-    '<path d="M51 116Q90 67 128 116T205 116M51 150Q90 101 128 150T205 150" fill="none" stroke="#fff8ec" stroke-width="17" stroke-linecap="round"/>',
-  ],
+const symbols = ["Bloom", "Spark", "Wave"];
+const artworkNames = [
+  ["Afterglow", "Clover", "Orbit", "Moonrise"],
+  ["Cherries", "Lightning", "Saturn", "Alpine"],
+  ["Records", "Tide", "Lucky dice", "Checkmate"],
+];
+const cream = "#fff0d4",
+  night = "#202537";
+const designs = [
+  `<circle cx="128" cy="108" r="54" fill="${cream}"/><path d="M0 146Q64 115 128 146T256 146V256H0Z" fill="#e35b3d"/><path d="M0 186Q64 155 128 186T256 186V256H0Z" fill="#8f373c"/>`,
+  `<g fill="${cream}"><ellipse cx="103" cy="96" rx="31" ry="40" transform="rotate(-40 103 96)"/><ellipse cx="153" cy="96" rx="31" ry="40" transform="rotate(40 153 96)"/><ellipse cx="102" cy="150" rx="31" ry="40" transform="rotate(40 102 150)"/><ellipse cx="154" cy="150" rx="31" ry="40" transform="rotate(-40 154 150)"/></g><path d="M132 142Q119 183 145 208" fill="none" stroke="${cream}" stroke-width="10" stroke-linecap="round"/>`,
+  `<g fill="none" stroke="${cream}" stroke-width="8"><ellipse cx="128" cy="128" rx="87" ry="37" transform="rotate(-35 128 128)"/><ellipse cx="128" cy="128" rx="87" ry="37" transform="rotate(35 128 128)"/></g><circle cx="128" cy="128" r="22" fill="#f8cd77"/><circle cx="196" cy="85" r="13" fill="${cream}"/>`,
+  `<path d="M155 54A76 76 0 1 0 202 173A77 77 0 0 1 155 54Z" fill="${cream}"/><path d="M193 48L199 66L217 72L199 78L193 96L187 78L169 72L187 66Z" fill="#a9c9ff"/>`,
+  `<path d="M89 148Q108 83 162 56Q137 107 164 153" fill="none" stroke="${night}" stroke-width="10" stroke-linecap="round"/><path d="M154 65Q111 37 104 77Q138 91 154 65" fill="#335a41"/><circle cx="86" cy="161" r="38" fill="#a92b44"/><circle cx="166" cy="170" r="38" fill="#b9324f"/><path d="M66 148L73 141M146 157L153 150" stroke="#ffbca4" stroke-width="9" stroke-linecap="round"/>`,
+  `<path d="M144 37L66 139H115L102 218L193 105H143L157 37Z" fill="#ffe19b"/>`,
+  `<circle cx="128" cy="128" r="58" fill="#f9c57c"/><path d="M77 101C-5 147 45 193 142 160S242 84 184 96" fill="none" stroke="${cream}" stroke-width="15" stroke-linecap="round"/><circle cx="201" cy="48" r="5" fill="${cream}"/>`,
+  `<circle cx="180" cy="79" r="26" fill="#f8dca6"/><path d="M22 207L107 66L190 207Z" fill="${cream}"/><path d="M107 66L190 207H105L123 139L90 145Z" fill="#b3cadd"/><path d="M132 207L180 130L234 207Z" fill="#506b85"/>`,
+  `<circle cx="128" cy="128" r="88" fill="${night}"/><g fill="none" stroke="#535060" stroke-width="2"><circle cx="128" cy="128" r="73"/><circle cx="128" cy="128" r="64"/><circle cx="128" cy="128" r="54"/></g><circle cx="128" cy="128" r="34" fill="${cream}"/><circle cx="128" cy="128" r="7" fill="${night}"/><path d="M64 85L88 62M68 104L105 67" stroke="#f6dfbf" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/>`,
+  `<path d="M17 177Q58 186 84 115Q113 39 173 71Q219 97 183 130Q190 92 156 98Q130 104 142 138Q155 174 239 163V236H17Z" fill="${cream}"/><path d="M21 209Q84 235 132 191Q171 160 237 190V256H21Z" fill="#2a8079"/>`,
+  `<g transform="rotate(-14 128 128)"><rect x="56" y="56" width="144" height="144" rx="32" fill="${cream}"/><g fill="#68498c"><circle cx="93" cy="93" r="13"/><circle cx="163" cy="93" r="13"/><circle cx="128" cy="128" r="13"/><circle cx="93" cy="163" r="13"/><circle cx="163" cy="163" r="13"/></g></g>`,
+  `<g transform="translate(44 44) rotate(-7 84 84)"><rect width="168" height="168" rx="18" fill="${cream}"/><path d="M56 0H112V56H56ZM0 56H56V112H0ZM112 56H168V112H112ZM56 112H112V168H56Z" fill="${night}"/></g>`,
 ];
 const icons = {};
-for (let c = 0; c < palettes.length; c++)
-  for (let s = 0; s < symbols.length; s++)
+for (let c = 0; c < 4; c++)
+  for (let s = 0; s < 3; s++)
     for (let f = 0; f < 2; f++) {
       const [, dark, light] = palettes[c];
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><linearGradient id="g" x2=".8" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><clipPath id="r"><rect width="256" height="256" rx="68"/></clipPath></defs><g clip-path="url(#r)"><rect width="256" height="256" fill="url(#g)"/>${f ? '<g fill="none" stroke="white" stroke-opacity=".18" stroke-width="22"><ellipse cx="210" cy="40" rx="130" ry="180"/><ellipse cx="210" cy="40" rx="90" ry="145"/><ellipse cx="210" cy="40" rx="48" ry="106"/></g>' : ""}<g fill="#fff8ec" transform="translate(0 3)" opacity=".17">${symbols[s][1]}</g><g fill="#fff8ec">${symbols[s][1]}</g><rect x="1" y="1" width="254" height="254" rx="67" fill="none" stroke="white" stroke-opacity=".4" stroke-width="2"/></g></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="shine" x2="0" y2="1"><stop stop-color="white" stop-opacity=".18"/><stop offset=".6" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="black" stop-opacity=".12"/></linearGradient><clipPath id="clip"><rect width="256" height="256" rx="62"/></clipPath></defs><g clip-path="url(#clip)"><rect width="256" height="256" fill="${f ? "url(#bg)" : light}"/>${designs[s * 4 + c]}${f ? '<rect width="256" height="256" fill="url(#shine)"/>' : ""}<rect x="1" y="1" width="254" height="254" rx="61" fill="none" stroke="white" stroke-opacity=".22" stroke-width="2"/></g></svg>`;
       icons[`${c}-${s}-${f}`] =
         "data:image/png;base64," +
         (
@@ -36,5 +44,5 @@ for (let c = 0; c < palettes.length; c++)
     }
 await writeFile(
   "src/serverArtwork.ts",
-  `// Generated by scripts/generate-server-artwork.mjs. PNG icons persist through the existing server icon field.\nexport const palettes = ${JSON.stringify(palettes)};\nexport const symbols = ['Bloom','Spark','Wave'];\nexport const serverArtwork: Record<string,string> = ${JSON.stringify(icons)};\n`,
+  `// Generated by scripts/generate-server-artwork.mjs. PNG icons persist through the existing server icon field.\nexport const palettes = ${JSON.stringify(palettes)};\nexport const symbols = ${JSON.stringify(symbols)};\nexport const artworkNames = ${JSON.stringify(artworkNames)};\nexport const serverArtwork: Record<string,string> = ${JSON.stringify(icons)};\n`,
 );
