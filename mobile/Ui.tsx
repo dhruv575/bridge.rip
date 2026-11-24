@@ -7,10 +7,6 @@ import { colors } from "../vendor/cosign-ui/src/native/tokens";
 import { selectionFeedback } from "./haptics";
 
 const paths = {
-  expand: "M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7",
-  collapse: "M21 3l-7 7m0-7v7h7M3 21l7-7m-7 0h7v7",
-  mention: "M16 8v6a2 2 0 0 0 4 0v-2a8 8 0 1 0-3 6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
-  sendPlane: "m4 4 17 8-17 8 3-8-3-8Zm3 8h14",
   share: "M12 15V2m-4 4 4-4 4 4M6 9H3v13h18V9h-3",
   pause: "M8 5v14M16 5v14",
   copy: "M9 9h12v12H9ZM5 15H3V3h12v2",

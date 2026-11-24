@@ -1209,7 +1209,7 @@ function Screen() {
                   value={drafts[group.id] ?? ""}
                   busy={busy}
                   direct={group?.kind === "direct"}
-                  placeholder={`Message ${group.name}`}
+                  placeholder="Message"
                   reply={replies[group.id]}
                   uploads={uploads[group.id] ?? []}
                   onCancelReply={() =>

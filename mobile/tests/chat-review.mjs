@@ -21,22 +21,12 @@ try {
   await expect(p.getByTestId('message-row-6')).toHaveCSS('border-left-color','rgba(0, 0, 0, 0)');
   await p.screenshot({path:`.tools/chat-review/${width}-chat.png`});
   const message=p.getByLabel('Message',{exact:true});
+  await expect(p.getByRole('button',{name:'Expand composer',exact:true})).toHaveCount(0);
   await message.fill('Dinner sounds good');
-  await p.getByRole('button',{name:'Expand composer',exact:true}).click();
   await expect(message).toHaveValue('Dinner sounds good');
-  const expanded=await message.boundingBox();if(expanded.height<140)throw Error('Composer did not expand');
-  await p.screenshot({path:`.tools/chat-review/${width}-expanded.png`});
-  await p.getByRole('button',{name:'Collapse composer',exact:true}).click();
-  await p.getByRole('button',{name:'Insert emoji',exact:true}).click();
-  await p.getByRole('button',{name:'Insert \u{1f600}',exact:true}).click();
-  await expect(message).toHaveValue(/Dinner sounds good.*\u{1f600}/u);
-  await message.fill('');
-  await p.getByRole('button',{name:'Mention someone',exact:true}).click();
-  await p.getByRole('button',{name:'Mention Maya Chen',exact:true}).click();
-  await expect(message).toHaveValue('@Maya Chen ');
   await p.getByRole('button',{name:'Send message',exact:true}).click();
   await expect(message).toHaveValue('');
-  await expect(p.getByRole('button',{name:'Send message',exact:true})).toBeDisabled();
+  await expect(p.getByRole('button',{name:'Send message',exact:true})).toHaveCount(0);
   await p.getByRole('button',{name:'Add attachment',exact:true}).click();
   await expect(p.getByRole('button',{name:'Photos',exact:true})).toBeVisible();
   await expect(p.getByRole('button',{name:'Files',exact:true})).toBeVisible();
@@ -49,5 +39,5 @@ try {
   if(errors.length)throw Error(errors.join('\n'));
   await p.close();
  }
- console.log('Three widths: mention/reply highlights, composer expansion/draft preservation, emoji, mentions, send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
+ console.log('Three widths: mention/reply highlights, restored compact composer, draft/send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
 }finally{await browser.close();server.close();}
