@@ -150,7 +150,17 @@ export async function createApp(options: {
     const joined = groups.filter(
       (g) => g.isMember && !g.isBlocked && !g.isTerminated,
     );
-    selfIdentities.set(user.id, { account: user.account, ids: ownSignalIds(user.account, joined) });
+    const ids = ownSignalIds(user.account, joined).sort();
+    const previousSelf = selfIdentities.get(user.id);
+    if (previousSelf?.account !== user.account || JSON.stringify(previousSelf.ids) !== JSON.stringify(ids)) {
+      // Re-present existing metadata after learning self aliases, including after
+      // a server restart: clients may have persisted the old fallback label.
+      const affected = [...new Set([...ids, ...(previousSelf?.ids ?? [])])];
+      store.db.prepare(`INSERT INTO message_changes(user_id,group_id,message_id,created)
+        SELECT m.user_id,m.group_id,m.id,? FROM messages m JOIN message_meta meta ON meta.message_id=m.id WHERE m.user_id=?
+        AND EXISTS (SELECT 1 FROM json_each(meta.json,'$.mentions') mention WHERE json_extract(mention.value,'$.recipient') IN (SELECT value FROM json_each(?)))`).run(Date.now(), user.id, JSON.stringify(affected));
+      selfIdentities.set(user.id, { account: user.account, ids });
+    }
     const selected=new Set(store.db.prepare("SELECT group_id FROM selected_groups WHERE user_id=? ORDER BY group_id").all(user.id).map(r=>String(r.group_id)));
     const membershipSignature=JSON.stringify([user.account,[...selected],joined]);
     // Still query Signal on every authorization check. Only skip identical
@@ -186,6 +196,9 @@ export async function createApp(options: {
     return joined;
   }
   function personName(user: string, recipient: string) {
+    const account = store.user(user)?.account;
+    const self = selfIdentities.get(user);
+    if (account && (recipient === account || (self?.account === account && self.ids.includes(recipient)))) return "You";
     return String(
       store.db
         .prepare("SELECT name FROM sender_names WHERE user_id=? AND sender=?")

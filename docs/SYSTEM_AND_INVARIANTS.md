@@ -155,3 +155,7 @@ New supported image attachments get a separately encrypted 640-pixel WebP previe
 ## Avatar-column gesture ownership correction
 
 The transcript uses its original full width. The existing profile-picture gutter opens the drawer when a rightward swipe starts in blank space. Only a swipe starting inside the measured circular avatar replies from that gutter; message-body swipes also reply. Row gestures block the parent drawer while eligible, and reject blank-gutter touches so the parent can activate. Avatar measurement occurs on the UI thread at touch start, including after scrolling. No extra navigation column is laid out. Production native/web no longer expose Try onboarding; actual first-run setup remains.
+# Self-mention identity
+
+Mention labels resolve the linked account number and authenticated group-derived UUID aliases as `You` before contact-name fallback. Identity matching remains account scoped and never uses display-name equality. When the alias set is first learned or changes, existing messages mentioning those aliases enter the normal bounded delta stream, so persisted clients replace stale fallback labels. Identical membership polls do not generate repeated deltas. This also repairs cached labels after a backend restart; bodies and UTF-16 ranges remain unchanged.
+
