@@ -64,13 +64,13 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(page.getByText("demo.txt", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("@Ma");
   await page.getByRole("option", { name: "Maya" }).click();
-  await page
-    .getByRole("textbox", { name: "Message", exact: true })
-    .press("End");
-  await page
-    .getByRole("textbox", { name: "Message", exact: true })
-    .pressSequentially("https://example.com");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(composer).toHaveValue("@Maya ");
+  await composer.fill("@Maya https://example.com");
+  await expect(composer).toHaveValue("@Maya https://example.com");
+  const linkedSend = page.waitForResponse(response => response.url().endsWith("/api/messages") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send message" }).click();
+  expect((await linkedSend).ok()).toBe(true);
   await expect(
     page.getByRole("log").getByRole("button", { name: "@Maya", exact: true }),
   ).toBeVisible();
