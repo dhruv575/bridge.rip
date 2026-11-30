@@ -1,13 +1,12 @@
+import {Onboarding} from "./Onboarding";
 import {sendPending} from "../src/sendPending";
 import {nativeChats} from "./chatStorage";
 import type {PendingSend} from "../src/chatStore";
 import {PendingMessage} from "./PendingMessage";
 import {ConversationMotion,type ConversationOrigin} from "./ConversationMotion";
-import {ChatNavigationLane} from "./ChatNavigationLane";
 import {CHAT_NAVIGATION_LANE} from "./chatGestureLayout";
 import {recoverRead,isTransientReadError} from "../src/readRecovery";
 import {MotionStage} from "./Motion";
-import {Onboarding} from "./Onboarding";
 import { messageAttention } from "./messagePresentation";
 import {PrivateCollection} from "./PrivateCollection";
 import {ChatBackGesture} from "./ChatBackGesture";
@@ -209,7 +208,7 @@ function Screen() {
   useEffect(()=>{let alive=true;setRecoveryReminder(false);if(me?.id)void SecureStore.getItemAsync("bridge-recovery-prompt-"+me.id).then(value=>{if(alive)setRecoveryReminder(value==="pending");}).catch(()=>{});return()=>{alive=false;};},[me?.id]);
   function finishFirstSetup(){setFirstSetup(false);setDrawerOpen(true);setRecoveryReminder(true);if(me?.id)void SecureStore.setItemAsync("bridge-recovery-prompt-"+me.id,"pending").catch(()=>{});}
 
-  const [onboardingPreview,setOnboardingPreview]=useState(false),[laptopHelp,setLaptopHelp]=useState(false);
+  const [laptopHelp,setLaptopHelp]=useState(false);
   const [uploads, setUploads] = useState<Record<string, Upload[]>>({}),
     [mentions, setMentions] = useState<Record<string, Mention[]>>({});
   const [privacy, setPrivacy] = useState(false);
@@ -532,7 +531,7 @@ function Screen() {
       });
     }
   }, [jump?.id, messages.length]);
-  useReadReceipt({session:token??"",group:group?.id,messages:visibleMessages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!onboardingPreview&&!laptopHelp&&!jump&&nearBottom.current});
+  useReadReceipt({session:token??"",group:group?.id,messages:visibleMessages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!laptopHelp&&!jump&&nearBottom.current});
   useEffect(()=>{const tail=messages.at(-1)?.id;if(lastTail.current && tail!==lastTail.current && !nearBottom.current){const i=messages.findIndex(m=>m.id===lastTail.current);if(i>=0)setNewMessages(n=>n+messages.length-i-1);}lastTail.current=tail;
     if(nearBottom.current&&!dragging.current){const frame=requestAnimationFrame(()=>scroll.current?.scrollToOffset({offset:0,animated:false}));return()=>cancelAnimationFrame(frame);}
   },[messages.at(-1)?.id]);
@@ -1036,7 +1035,7 @@ function Screen() {
                 {!!connectionIssue&&<View style={{paddingHorizontal:16,paddingVertical:5,flexDirection:"row",gap:8,alignItems:"center"}}><ActivityIndicator size="small" color={colors.muted}/><Body accessibilityLiveRegion="polite" style={{fontSize:12,color:colors.muted}}>{connectionIssue}</Body></View>}
                 <View style={{flex:1}}>
                 {searching&&<InlineSearch sessionKey={token} query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
-                <ChatNavigationLane>
+
                 <FlatList
                   ListHeaderComponent={pendingOwner===token&&!messageAccessError?<View>{pendingSends.filter(p=>p.group===group?.id).map(p=><PendingMessage key={p.id} pending={p} onRetry={()=>void deliver(p)}/>)}</View>:undefined}
                   ref={scroll}
@@ -1167,7 +1166,7 @@ function Screen() {
                     />
                   )}
                 />
-                </ChatNavigationLane>
+
                 {showLatest && !searching && <View style={{position:"absolute",right:14,bottom:12}}><GlassSurface style={{borderRadius:24}}><ActionButton label={newMessages?`${newMessages} new messages. Jump to latest`:"Jump to latest message"} icon="down" onPress={jumpLatest}/></GlassSurface>{newMessages>0&&<Body style={{position:"absolute",right:0,top:-6,fontSize:10,backgroundColor:colors.foreground,color:colors.background,borderRadius:10,paddingHorizontal:5}}>{newMessages}</Body>}</View>}
                 </View>
                 </ChatBackGesture>
@@ -1278,8 +1277,6 @@ function Screen() {
         </Modal>
         {collectionOpen&&group&&<PrivateCollection key={token+group.id} server={SERVER} token={token} group={group.id} uploads={uploads[group.id]??[]} request={request} onClose={()=>setCollectionOpen(false)} onAttach={(file,credit)=>{setUploads(u=>({...u,[group.id]:[...(u[group.id]??[]),file]}));if(credit)setDrafts(d=>({...d,[group.id]:[d[group.id],credit].filter(Boolean).join("\n\n")}));}}/>}
         {recoveryReminder&&!firstSetup&&<View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8}}><Button quiet small title="Save recovery key" onPress={()=>{setToolView("Settings");setWorkspace(true);}}/><Button quiet small title="I've saved it" onPress={()=>{setRecoveryReminder(false);if(me?.id)void SecureStore.setItemAsync("bridge-recovery-prompt-"+me.id,"saved").catch(()=>{});}}/></View>}
-        <View style={{alignItems:"center",paddingVertical:3}}><Button quiet small title="Try onboarding" onPress={()=>setOnboardingPreview(true)}/></View>
-        <Modal visible={onboardingPreview} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={()=>setOnboardingPreview(false)}><SafeAreaView style={{flex:1,backgroundColor:colors.background}} onAccessibilityEscape={()=>setOnboardingPreview(false)}>{onboardingPreview&&<Onboarding onClose={()=>setOnboardingPreview(false)}/>}</SafeAreaView></Modal>
         <AppSheet visible={laptopHelp} title="Connect Signal" onClose={()=>setLaptopHelp(false)}>
           <View style={{padding:24,gap:20}}><Body style={{fontSize:26,fontFamily:"GeistSemibold"}}>Start on your laptop</Body><Body>Open bridge.rip on your laptop and choose Connect Signal. Scan that code with Signal / Settings / Linked devices.</Body><Body>Then choose Continue on iPhone on your laptop. Scan the new code with Bridge to pick up right here.</Body><Button title="Scan with Bridge" onPress={()=>{setLaptopHelp(false);setPairing(true);setScanningPair(true);}}/><Button quiet title="Signal is on another device" onPress={()=>{setLaptopHelp(false);void action(connect);}}/></View>
         </AppSheet>

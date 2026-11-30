@@ -1,3 +1,4 @@
+import Animated,{useAnimatedRef} from "react-native-reanimated";
 import React, {useRef,useMemo} from "react";
 import { Image, Pressable, View } from "react-native";
 import { Body } from "../vendor/cosign-ui/src/native";
@@ -29,6 +30,7 @@ function MessageBubbleContent({message:m,previous,direct,focused,attention,token
   onPerson: (id: string) => void;
   onQuote: (id: string) => void;
 }) {
+  const avatarRef=useAnimatedRef<View>();
   const bubbleAnchor=useRef<React.ComponentRef<typeof View>>(null);
   const sameDay=previous && new Date(previous.timestamp).toDateString()===new Date(m.timestamp).toDateString();
   const grouped=groupsWithPrevious(m,previous);
@@ -42,15 +44,15 @@ function MessageBubbleContent({message:m,previous,direct,focused,attention,token
     </View>}
     <View testID={`message-row-${m.id}`} style={{marginTop:grouped?0:14,backgroundColor:attention?"#f0b23218":focused?colors.accentSubtle:"transparent",borderLeftWidth:3,borderLeftColor:attention?"#e9b447":"transparent",paddingTop:3,paddingBottom:3,paddingRight:12}}>
       <View testID={`message-bubble-${m.id}`} ref={bubbleAnchor} collapsable={false}>
-        <SwipeMessage onReply={onReply} onHold={onHold} style={{width:"100%",paddingLeft:53,paddingVertical:1}}>
+        <SwipeMessage reserveAvatarColumn avatarRef={avatarRef} onReply={onReply} onHold={onHold} style={{width:"100%",paddingLeft:53,paddingVertical:1}}>
           {m.quote && <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${m.quote.name}: ${m.quote.body}`} disabled={!m.quote.id} onPress={()=>m.quote?.id&&onQuote(m.quote.id)} style={{flexDirection:"row",alignItems:"center",gap:6,marginBottom:6,minHeight:20}}>
             <View style={{position:"absolute",left:-32,top:10,width:25,height:15,borderLeftWidth:2,borderTopWidth:2,borderTopLeftRadius:7,borderColor:attention?"#b58b3d":"#50515a"}}/>
             <Body numberOfLines={1} style={{fontSize:12,lineHeight:18,color:attention?"#e9c779":colors.mutedStrong,flexShrink:1}}><Body style={{fontFamily:"GeistSemibold",fontSize:12,color:attention?"#e9c779":colors.mutedStrong}}>{m.quote.name}  </Body>{m.quote.body||"Attachment"}</Body>
           </Pressable>}
           {!grouped && <View style={{flexDirection:"row",alignItems:"baseline",gap:8,marginBottom:3,flexWrap:"wrap"}}>
-            <Pressable accessibilityRole="button" accessibilityLabel={m.outgoing?"Your message":`View ${name}`} disabled={!!m.outgoing} onPress={()=>onPerson(m.sender)} style={{position:"absolute",left:-44,top:0,width:34,height:34,borderRadius:17,overflow:"hidden",backgroundColor:avatarColor(m.sender),alignItems:"center",justifyContent:"center"}}>
+            <Animated.View collapsable={false} ref={avatarRef} testID={`message-avatar-${m.id}`} style={{position:"absolute",left:-44,top:0,width:34,height:34,borderRadius:17,overflow:"hidden",backgroundColor:avatarColor(m.sender),alignItems:"center",justifyContent:"center"}}><Pressable accessibilityRole="button" accessibilityLabel={m.outgoing?"Your message":`View ${name}`} disabled={!!m.outgoing} onPress={()=>onPerson(m.sender)} style={{width:34,height:34,alignItems:"center",justifyContent:"center"}}>
               {m.senderAvatar?<Image source={{uri:server+m.senderAvatar,headers:{Authorization:"Bearer "+token}}} style={{width:34,height:34}}/>:<Body style={{fontSize:14,fontFamily:"GeistMedium",color:"white"}}>{name.slice(0,1)}</Body>}
-            </Pressable>
+            </Pressable></Animated.View>
             <Body style={{fontSize:15,lineHeight:21,fontFamily:"GeistSemibold",color:nameColor,flexShrink:1}}>{name}</Body>
             <Body style={{fontSize:11,lineHeight:17,color:colors.muted}}>{time}</Body>
           </View>}

@@ -16,19 +16,34 @@ try {
   await p.goto(base+'/?view=chat-review');
   await expect(p.getByLabel('Message',{exact:true})).toBeVisible();
   await p.evaluate(()=>document.fonts.ready);
-  const lane=await p.getByTestId('chat-navigation-lane').boundingBox();
-  const surface=await p.getByTestId('chat-transcript-surface').boundingBox();
-  if(!lane||!surface||lane.width!==32||lane.x!==0||surface.x!==32)throw Error('Navigation lane must reserve exactly the left 32 points');
+  await expect(p.getByTestId('chat-navigation-lane')).toHaveCount(0);
   const first=await p.getByTestId('message-bubble-1').boundingBox();
-  if(!first||first.x<lane.x+lane.width)throw Error('Message handler overlaps navigation lane');
-  const gestureY=first.y+first.height/2;
-  await p.mouse.move(16,gestureY);await p.mouse.down();await p.waitForTimeout(450);await p.mouse.up();
-  await expect(p.getByTestId('reaction-strip')).toHaveCount(0);
-  await p.mouse.move(16,gestureY);await p.mouse.down();await p.mouse.move(110,gestureY,{steps:12});await p.mouse.up();
-  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toHaveCount(0);
-  const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:110,y:gestureY}]});for(let x=120;x<=200;x+=10){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:gestureY}]});await p.waitForTimeout(20);}await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const avatar=await p.getByTestId('message-avatar-1').boundingBox();
+  if(!first||!avatar||first.x!==3||avatar.x!==12)throw Error('Original message/avatar alignment shifted');
+  const touch=await p.context().newCDPSession(p);
+  const swipe=async(x,y,dx=90,dy=0)=>{
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   for(let step=1;step<=10;step++){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*step/10,y:y+dy*step/10}]});await p.waitForTimeout(20);}
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await swipe(avatar.x+17,avatar.y+17);
   await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toBeVisible();
+  await expect(p.getByTestId('drawer-opened')).toHaveCount(0);
   await p.getByRole('button',{name:'Cancel reply',exact:true}).click();
+  await swipe(110,first.y+first.height/2);
+  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toBeVisible();
+  await expect(p.getByTestId('drawer-opened')).toHaveCount(0);
+  await p.getByRole('button',{name:'Cancel reply',exact:true}).click();
+  await swipe(29,avatar.y+17,3,45);
+  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toHaveCount(0);
+  await expect(p.getByTestId('drawer-opened')).toHaveCount(0);
+  const grouped=await p.getByTestId('message-bubble-2').boundingBox();
+  await p.mouse.move(29,grouped.y+12);await p.mouse.down();await p.waitForTimeout(450);await p.mouse.up();
+  await expect(p.getByTestId('reaction-strip')).toHaveCount(0);
+  await swipe(29,grouped.y+12);
+  await expect(p.getByTestId('drawer-opened')).toBeVisible();
+  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toHaveCount(0);
+  await p.reload();
   await expect(p.getByTestId('message-row-4')).toHaveCSS('border-left-color','rgb(233, 180, 71)');
   await expect(p.getByTestId('message-row-5')).toHaveCSS('border-left-color','rgb(233, 180, 71)');
   await expect(p.getByTestId('message-row-6')).toHaveCSS('border-left-color','rgba(0, 0, 0, 0)');
@@ -52,5 +67,5 @@ try {
   if(errors.length)throw Error(errors.join('\n'));
   await p.close();
  }
- console.log('Three widths: reserved 32-point lane, no edge reply/hold capture, message swipe-to-reply, mention/reply highlights, restored compact composer, draft/send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
+ console.log('Three widths: original alignment, avatar/body replies, blank-column drawer ownership, vertical rejection, mention/reply highlights, restored compact composer, draft/send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
 }finally{await browser.close();server.close();}

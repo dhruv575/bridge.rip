@@ -1,5 +1,7 @@
-import {useState} from "react";
-import {ChatNavigationLane} from "../ChatNavigationLane";
+import {useState,useMemo} from "react";
+import {Gesture,GestureDetector} from "react-native-gesture-handler";
+import {DrawerGestureContext} from "react-native-drawer-layout";
+import {scheduleOnRN} from "react-native-worklets";
 import {ScrollView,View} from "react-native";
 import {Body} from "../../vendor/cosign-ui/src/native";
 import {MessageBubble} from "../MessageBubble";
@@ -18,10 +20,13 @@ const rows:Message[]=[
  {id:"6",sender:"sam",senderName:"Sam Park",body:"Would love to see what you've been working on.",timestamp:stamp+40000,outgoing:0,expires:null},
 ];
 export function ChatReview(){
+ const [opened,setOpened]=useState(false);
+ const drawer=useMemo(()=>Gesture.Pan().hitSlop({left:0,width:56}).activeOffsetX([-5,5]).failOffsetY([-5,5]).onEnd((e,success)=>{if(success&&e.translationX>40)scheduleOnRN(setOpened,true);}),[]);
  const [draft,setDraft]=useState(""),[reply,setReply]=useState<Message|undefined>(),[active,setActive]=useState<string|null>(null);
- return <View style={{flex:1,backgroundColor:"#101012"}}>
+ return <DrawerGestureContext.Provider value={drawer}><GestureDetector gesture={drawer}><View style={{flex:1,backgroundColor:"#101012"}}>
+  {opened&&<Body testID="drawer-opened" style={{position:"absolute",right:0,top:0}}>Drawer opened</Body>}
   <View style={{height:64,flexDirection:"row",alignItems:"center",paddingHorizontal:8,gap:4,borderBottomWidth:1,borderBottomColor:"#ffffff10"}}><ActionButton label="Back" icon="back" onPress={()=>{}}/><Body style={{flex:1,fontSize:17,fontFamily:"GeistSemibold"}}>Weekend plans</Body><ActionButton label="Search" icon="search" onPress={()=>{}}/></View>
-  <ChatNavigationLane><ScrollView contentContainerStyle={{paddingBottom:20}}>{rows.map((m,i)=><MessageBubble key={m.id} message={m} previous={rows[i-1]} next={rows[i+1]} direct={false} attention={messageAttention(m,["self"])} token="" server="" active={active===m.id} onHold={()=>setActive(m.id)} onClose={()=>setActive(null)} onReply={()=>setReply(m)} onRefresh={async()=>{}} request={async()=>({})} onError={()=>{}} onPerson={()=>{}} onQuote={()=>setReply(rows[2])}/>)}</ScrollView></ChatNavigationLane>
+  <ScrollView contentContainerStyle={{paddingBottom:20}}>{rows.map((m,i)=><MessageBubble key={m.id} message={m} previous={rows[i-1]} next={rows[i+1]} direct={false} attention={messageAttention(m,["self"])} token="" server="" active={active===m.id} onHold={()=>setActive(m.id)} onClose={()=>setActive(null)} onReply={()=>setReply(m)} onRefresh={async()=>{}} request={async()=>({})} onError={()=>{}} onPerson={()=>{}} onQuote={()=>setReply(rows[2])}/>)}</ScrollView>
   <ChatComposer value={draft} onChange={setDraft} onSend={()=>{setDraft("");setReply(undefined);}} onAttach={()=>{}} onCollection={()=>{}} reply={reply} onCancelReply={()=>setReply(undefined)} uploads={[]} onRemove={()=>{}} busy={false} direct={false} placeholder="Message Weekend plans" loadMembers={async()=>[{id:"maya",name:"Maya Chen"},{id:"sam",name:"Sam Park"}]} onInsertMention={text=>setDraft(text)}/>
- </View>;
+ </View></GestureDetector></DrawerGestureContext.Provider>;
 }

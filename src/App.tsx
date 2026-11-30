@@ -1,4 +1,4 @@
-import {Onboarding,OnboardingPreview} from "./Onboarding";
+import {Onboarding} from "./Onboarding";
 import {BrandMark} from "./BrandMark";
 import { fetchWithDeadline } from "./request";
 import {warmSearch,setSearchActive} from "./searchHistory";
@@ -27,7 +27,6 @@ const loadMembers = (id: string) =>
   api<Member[]>("/members?group=" + encodeURIComponent(id));
 export function App() {
   const [firstSetup,setFirstSetup]=useState(false),[recoveryReminder,setRecoveryReminder]=useState(false);
-  const [onboardingPreview,setOnboardingPreview]=useState(false);
   const [search, setSearch] = useState(""),
     [view, setView] = useState<WorkspaceView>("chats"),
     [personId, setPersonId] = useState(""),
@@ -464,8 +463,6 @@ export function App() {
         />
       )}
       {recoveryReminder&&!firstSetup&&<div className="onboarding-preview-footer"><button onClick={()=>navigate("settings")}>Save recovery key</button><button onClick={()=>{setRecoveryReminder(false);try{localStorage.setItem("bridge.recoveryPrompt."+me!.id,"saved");}catch{}}}>I've saved it</button></div>}
-      <footer className="onboarding-preview-footer"><button onClick={()=>setOnboardingPreview(true)}>Try onboarding</button></footer>
-      {onboardingPreview&&<OnboardingPreview onClose={()=>setOnboardingPreview(false)}/>}
     </div>
   );
 }

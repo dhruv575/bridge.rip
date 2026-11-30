@@ -45,17 +45,7 @@ try{
  await p.getByRole('checkbox',{name:'W Weekend plans'}).check();
  await p.getByRole('button',{name:/Back$/}).click();
  await expect(p.getByLabel('Server name',{exact:true})).toHaveValue('Friends');
- await p.getByRole('button',{name:'Try onboarding',exact:true}).click();
- const dialog=p.getByRole('dialog');
- await dialog.getByRole('button',{name:'Connect Signal',exact:true}).click();
- await dialog.getByRole('button',{name:'Simulate connection',exact:true}).click();
- await dialog.getByLabel('Server name',{exact:true}).fill('Mock only');
- await dialog.getByRole('button',{name:'Choose chats',exact:true}).click();
- await dialog.getByRole('checkbox',{name:'W Weekend plans'}).check();
- await dialog.getByRole('button',{name:/Preview server/}).click();
- await expect(dialog.getByRole('heading',{name:'Your server is ready'})).toBeVisible();
- if(writes.length)throw Error('Mock created a real server');
- await dialog.getByRole('button',{name:'Finish preview'}).click();
+ await expect(p.getByRole('button',{name:'Try onboarding',exact:true})).toHaveCount(0);
  await expect(p.getByLabel('Server name',{exact:true})).toHaveValue('Friends');
  await p.getByRole('button',{name:'Choose chats',exact:true}).click();
  await p.getByRole('button',{name:/Create server/}).click();
@@ -69,7 +59,7 @@ try{
  await p.getByRole('button',{name:'Open server',exact:true}).click();
  if(writes.length!==2||writes[0].requestId!==writes[1].requestId)throw Error('Retry did not retain creation ID');
  await p.reload();
- await expect(p.getByRole('button',{name:'Try onboarding'})).toBeVisible();
+ await expect(p.getByRole('button',{name:'Try onboarding'})).toHaveCount(0);
  await expect(p.getByRole('heading',{name:'Create a server'})).toHaveCount(0);
  for(const width of [320,393,430]){
   const page=await browser.newPage({viewport:{width,height:852}});const requests=[];
