@@ -1,6 +1,8 @@
-import Animated,{useSharedValue,useAnimatedStyle,withTiming,ReduceMotion} from "react-native-reanimated";
+import {scheduleOnRN} from "react-native-worklets";
+import Animated,{useSharedValue,useAnimatedStyle,withTiming,ReduceMotion,cancelAnimation} from "react-native-reanimated";
 import {
   useEffect,
+  useRef,
   useState,
   type ReactNode,
   type ComponentRef,
@@ -36,22 +38,26 @@ export function GlassMenu({
 }) {
   const { width, height } = useWindowDimensions(),
     insets = useSafeAreaInsets();
-  const shift=useSharedValue(8);
-  const motion=useAnimatedStyle(()=>({transform:[{translateY:shift.get()}]}));
+  const progress=useSharedValue(0);
+  const [present,setPresent]=useState(false);
+  const requested=useRef(visible);requested.current=visible;
+  const finishClose=()=>{if(!requested.current){setPresent(false);setPoint(null);}};
   const [keyboard,setKeyboard]=useState(0);
   useEffect(()=>{const show=Keyboard.addListener("keyboardDidShow",e=>setKeyboard(e.endCoordinates.height));const hide=Keyboard.addListener("keyboardDidHide",()=>setKeyboard(0));return()=>{show.remove();hide.remove();};},[]);
   const [point, setPoint] = useState<{ x: number; y: number } | null>(null),
     [menuHeight, setMenuHeight] = useState(280);
   useEffect(() => {
+    cancelAnimation(progress);
     if (!visible) {
-      shift.set(8);setPoint(null);
+      progress.set(withTiming(0,{duration:140,reduceMotion:ReduceMotion.System},finished=>{if(finished)scheduleOnRN(finishClose);}));
       return;
     }
-    shift.set(withTiming(0,{duration:150,reduceMotion:ReduceMotion.System}));
+    let alive=true;
     Keyboard.dismiss();
-    anchor?.current?.measureInWindow((x, y, w, h) =>
-      setPoint({ x: x + w, y: y + h }),
-    );
+    if(anchor?.current)anchor.current.measureInWindow((x,y,w,h)=>{if(alive){setPoint({x:x+w,y:y+h});setPresent(true);}});
+    else setPresent(true);
+    progress.set(withTiming(1,{duration:240,reduceMotion:ReduceMotion.System}));
+    return()=>{alive=false;};
   }, [visible]);
   const panelWidth = Math.min(320, width - 32),
     maxHeight = Math.max(180, height - keyboard - insets.top - insets.bottom - 32);
@@ -64,10 +70,14 @@ export function GlassMenu({
         ),
       )
     : undefined;
+  const left=point?Math.max(16,Math.min(point.x-panelWidth,width-panelWidth-16)):16;
+  const pivotX=point?point.x-(left+panelWidth/2):0;
+  const pivotY=point&&top!==undefined?point.y-(top+Math.min(menuHeight,maxHeight)/2):40;
+  const motion=useAnimatedStyle(()=>({transform:[{translateX:pivotX*.12*(1-progress.get())},{translateY:pivotY*.12*(1-progress.get())},{scale:.88+.12*progress.get()}]}));
   return (
     <Modal
       transparent
-      visible={visible}
+      visible={present}
       animationType="none"
       onRequestClose={onClose}
       onDismiss={onDismiss}

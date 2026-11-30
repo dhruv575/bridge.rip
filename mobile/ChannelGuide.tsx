@@ -1,6 +1,7 @@
+import type {ConversationOrigin} from "./ConversationMotion";
 import { historyLabel } from "../src/historyStatus";
 import type { HistoryStatus } from "../src/useServers";
-import { useState, type ComponentRef, type RefObject } from "react";
+import { useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { Body } from "../vendor/cosign-ui/src/native";
 import { colors } from "../vendor/cosign-ui/src/native/tokens";
@@ -28,12 +29,13 @@ export function ChannelGuide({
   channelIds: string[];
   directOnly: boolean;
   selected?: string;
-  onSelect: (group: Group) => void;
+  onSelect: (group: Group, origin?:ConversationOrigin) => void;
   onAdd: () => void;
   onSearch: () => void;
   onMore?: () => void;
   moreAnchor?: RefObject<ComponentRef<typeof View>|null>;
 }) {
+  const rowRefs=useRef(new Map<string,React.ComponentRef<typeof View>>());
   const [query, setQuery] = useState(""),
     [channelsOpen, setChannelsOpen] = useState(true),
     [directOpen, setDirectOpen] = useState(true);
@@ -76,9 +78,11 @@ export function ChannelGuide({
   const row = (g: Group) => (
     <Pressable
       key={g.id}
+      ref={node=>{if(node)rowRefs.current.set(g.id,node);else rowRefs.current.delete(g.id);}}
+      collapsable={false}
       accessibilityRole="button"
       accessibilityState={{ selected: selected === g.id }}
-      onPress={() => onSelect(g)}
+      onPress={() => {const row=rowRefs.current.get(g.id);if(row)row.measureInWindow((x,y,width,height)=>onSelect(g,{x:x+12,y:y+8,width,height}));else onSelect(g);}}
       style={({ pressed }) => ({
         minHeight: g.kind === "direct" ? 52 : 43,
         flexDirection: "row",

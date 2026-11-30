@@ -1,3 +1,4 @@
+import Animated,{useSharedValue,useAnimatedStyle,withSpring,ReduceMotion} from "react-native-reanimated";
 import {ReactionEmoji} from "./ReactionEmoji";
 import {ReactionOverlay} from "./ReactionOverlay";
 import { MenuItem } from "./GlassMenu";
@@ -40,6 +41,17 @@ export function NativeMessageActions({
   useEffect(() => {
     if (active) setOpen(true);
   }, [active]);
+  const badge=useSharedValue(1),badgeY=useSharedValue(0);
+  const signature=(m.reactions??[]).map(r=>r.emoji+":"+r.count+":"+r.mine).join("|");
+  const previousBadge=useRef(signature);
+  useEffect(()=>{
+    if(open||closing||previousBadge.current===signature)return;
+    previousBadge.current=signature;
+    badge.set(.92);badgeY.set(-6);
+    const settle={duration:300,dampingRatio:.8,reduceMotion:ReduceMotion.System};
+    badge.set(withSpring(1,settle));badgeY.set(withSpring(0,settle));
+  },[signature,open,closing]);
+  const badgeMotion=useAnimatedStyle(()=>({transform:[{translateY:badgeY.get()},{scale:badge.get()}]}));
   const close = () => {
     setClosing(true);
     setOpen(false);
@@ -77,21 +89,21 @@ export function NativeMessageActions({
   }
   return (
     <View ref={anchor} collapsable={false}>
-      <View
-        style={{
+      <Animated.View
+        style={[badgeMotion,{
           opacity:open||closing?0:1,
           flexDirection: "row",
           flexWrap: "wrap",
           alignItems: "center",
           gap: 4,
-        }}
+        }]}
       >
         {m.reactions?.map(r => (
           <Pressable key={r.emoji} accessibilityRole="button" accessibilityLabel={`${r.emoji}, ${r.count} reactions. View people`} disabled={busy} onPress={()=>{reactionOpenFeedback();setSelected(r.emoji);setOpen(true);}} style={{minWidth:48,minHeight:30,paddingHorizontal:8,paddingVertical:3,borderRadius:9,backgroundColor:r.mine?"#5865f233":"#28282e",borderWidth:1,borderColor:r.mine?"#8891fa":"#ffffff0a",flexDirection:"row",gap:5,alignItems:"center",justifyContent:"center"}}>
             <ReactionEmoji value={r.emoji} size={18}/><Body style={{fontSize:12,color:r.mine?"#c5c9ff":colors.mutedStrong,fontFamily:"GeistMedium"}}>{r.count}</Body>
           </Pressable>
         ))}
-      </View>
+      </Animated.View>
       <ReactionOverlay visible={open} onClose={close} onDismiss={()=>setClosing(false)} anchor={bubbleAnchor} reactions={m.reactions??[]} selected={selected} onSelect={setSelected} busy={busy} error={error} onReact={(value,remove)=>void react(value,remove)}>
 
         {active && <>

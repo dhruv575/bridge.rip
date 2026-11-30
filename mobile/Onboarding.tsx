@@ -1,3 +1,5 @@
+import Reanimated,{LinearTransition,ReduceMotion} from "react-native-reanimated";
+import {MotionStage} from "./Motion";
 import { ServerAssembly } from "./ServerAssembly";
 import { PrivateImage } from "./PrivateImage";
 import * as ImagePicker from "expo-image-picker";
@@ -206,8 +208,9 @@ export function Onboarding({
           accessibilityValue={{ min: 1, max: 4, now: f.step + 1 }}
         >
           {[0, 1, 2, 3].map((n) => (
-            <View
+            <Reanimated.View
               key={n}
+              layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)}
               style={{
                 height: 4,
                 width: n === f.step ? 28 : 8,
@@ -227,7 +230,7 @@ export function Onboarding({
           {heading}
         </Copy>
         {!!caption && <Copy style={s.caption}>{caption}</Copy>}
-        {f.step === 1 && !f.done ? (
+        {f.step === 1 && !f.done && (
           <View style={s.stage}>
             <View style={{ alignItems: "center", paddingTop: 24 }}>
               <View style={s.laptop}>
@@ -241,7 +244,9 @@ export function Onboarding({
               </View>
             </View>
           </View>
-        ) : (
+        )}
+
+        <MotionStage identity={f.step} distance={20} style={f.step===1&&!f.done?{display:"none"}:undefined}>
           <ServerAssembly
             icon={art}
             name={
@@ -262,7 +267,7 @@ export function Onboarding({
                     .filter((g): g is NonNullable<typeof g> => !!g)
             }
           />
-        )}
+        </MotionStage>
         {f.step === 0 && !f.done && (
           <View style={s.centerRow}>
             {["Weekend people", "The studio"].map((label, i) => (

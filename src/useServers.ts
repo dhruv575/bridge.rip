@@ -1,9 +1,10 @@
+import {recoverRead} from "./readRecovery";
 import { useEffect, useRef, useState } from "react";
 export type HistoryStatus = {state:"ready"|"waiting"|"queued"|"running"|"complete"|"error";processed:number;total:number;available:number};
 export type ChatServer = { history?:HistoryStatus; id: string; name: string; icon?: string | null; channels: string[]; people: { id: string; name: string; number?: string | null }[] };
 export type ServerInput = { requestId?: string; name: string; icon?: string | null; channels: string[] };
 export type ServerRequest = (path: string, body?: any, method?: string) => Promise<any>;
-export function useServers(request: ServerRequest, owner = "active") {
+export function useServers(request: ServerRequest, owner = "active", retryReads = false) {
   const fetcher = useRef(request); fetcher.current = request;
   const [servers, setServers] = useState<ChatServer[]>([]), [selected, select] = useState(""), [error, setError] = useState("");
   const generation = useRef(0);
@@ -22,7 +23,7 @@ export function useServers(request: ServerRequest, owner = "active") {
       reading = true;
       const version = mutation.current;
       try {
-        const rows = await fetcher.current("/servers");
+        const rows = await (retryReads ? recoverRead(() => fetcher.current("/servers"), () => epoch === generation.current && version === mutation.current) : fetcher.current("/servers"));
         if (epoch !== generation.current || version !== mutation.current) return;
         setLoadedOwner(owner);
         setServers(previous=>JSON.stringify(previous)===JSON.stringify(rows)?previous:rows); select(id => rows.some((s: ChatServer) => s.id === id) ? id : rows.find((s: ChatServer) => s.id === preferred)?.id ?? rows[0]?.id ?? ""); setError("");
@@ -31,7 +32,7 @@ export function useServers(request: ServerRequest, owner = "active") {
     reload.current = load;
     void load(); const timer = setInterval(() => void load(), 12000);
     return () => { ++generation.current; clearInterval(timer); };
-  }, [owner]);
+  }, [owner, retryReads]);
   const save = async (value: ServerInput, id?: string) => {
     const epoch = generation.current;
     writing.current = true; ++mutation.current;

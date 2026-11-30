@@ -1,3 +1,4 @@
+import {useRetainedRead} from "./useRetainedRead";
 import { GlassMenu, MenuItem } from "./GlassMenu";
 import { MediaGallery } from "./MediaGallery";
 import { MediaPlayer } from "./MediaPlayer";
@@ -38,7 +39,6 @@ export function NativeWorkspace({
     [person, setPerson] = useState(""),
     [offset, setOffset] = useState(0),
     [days, setDays] = useState(1),
-    [data, setData] = useState<any>(null),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false),
@@ -56,43 +56,15 @@ export function NativeWorkspace({
     }
   }
   useEffect(() => {
-    setData(null);
     setOffset(0);
   }, [view, query, person, days]);
-  useEffect(() => {
-    let active = true;
-    setError("");
-    if (view === "Search" && !query.trim()) {
-      setData({ messages: [] });
-      return;
-    }
-    const timer = setTimeout(() => {
-      const route =
-        view === "Search"
-          ? "/search?q=" + encodeURIComponent(query) + "&offset=" + offset
-          : view === "Catch up"
-            ? "/catch-up?days=" + days
-            : view === "People"
-              ? person
-                ? "/people/" + encodeURIComponent(person)
-                : "/people?q=" + encodeURIComponent(query)
-              : view === "Follow-ups"
-                ? "/saved"
-                : view === "Library"
-                  ? "/library?q=" +
-                    encodeURIComponent(query) +
-                    "&offset=" +
-                    offset
-                  : "/me";
-      void request(route)
-        .then((x) => active && setData(x))
-        .catch((e) => active && setError(e.message));
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [view, query, person, days, offset, revision]);
+  const route = view === "Search" ? "/search?q=" + encodeURIComponent(query) + "&offset=" + offset
+    : view === "Catch up" ? "/catch-up?days=" + days
+    : view === "People" ? person ? "/people/" + encodeURIComponent(person) : "/people?q=" + encodeURIComponent(query)
+    : view === "Follow-ups" ? "/saved"
+    : view === "Library" ? "/library?q=" + encodeURIComponent(query) + "&offset=" + offset : "/me";
+  const {data,stale,pending,error:readError}=useRetainedRead<any>(token+":"+view+":"+person+":"+days,route,
+    ()=>view==="Search"&&!query.trim()?Promise.resolve({messages:[]}):request(route),revision);
   const open = (id: string) =>
     void act(async () => setSource(await request("/message/" + id)));
   const messages =
@@ -126,27 +98,24 @@ export function NativeWorkspace({
           />
         </View>
       )}
-      {!!error && (
-        <Body accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Body>
+      {!!(error||readError) && (
+        <View style={{padding:12,gap:8}}><Body accessibilityRole="alert" style={styles.error}>
+          {error||(data?"Could not refresh. Your content is still here.":readError)}
+        </Body><Button secondary small title="Try again" onPress={()=>{setError("");setRevision(n=>n+1);}}/></View>
       )}
+      {pending&&data&&<View style={{padding:12,flexDirection:"row",gap:8}}><ActivityIndicator size="small" color={colors.muted}/><Body style={{color:colors.muted,fontSize:12}}>Updating...</Body></View>}
       <ScrollView
+        pointerEvents={stale?"none":"auto"}
+        accessibilityElementsHidden={stale}
+        style={{opacity:stale?.45:1}}
         contentContainerStyle={styles.content}
         keyboardDismissMode="interactive"
       >
-        {data === null && !error && <LoadingRows />}
+        {data === null && pending && <LoadingRows />}
         {view === "Search" && !query.trim() && (
           <EmptyState
             title="Find a message"
             detail="Search across your conversations."
-          />
-        )}
-        {!!error && (
-          <Button
-            secondary
-            title="Try again"
-            onPress={() => setRevision((n) => n + 1)}
           />
         )}
         {view === "Catch up" && (

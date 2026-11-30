@@ -1,0 +1,50 @@
+import {chromium,expect} from '@playwright/test';
+import {mkdir,readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {resolve,extname,sep} from 'node:path';
+const root=resolve('.tools/native-preview');
+const server=createServer(async(req,res)=>{try{const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));if(!file.startsWith(root+sep))throw Error();res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.ttf':'font/ttf'})[extname(file)]??'application/octet-stream');res.end(await readFile(file));}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port;
+await mkdir('.tools/motion-review',{recursive:true});
+const browser=await chromium.launch();const errors=[];
+try{
+ const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:2});page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/?view=motion-review');
+ await expect(page.getByText('first message',{exact:true})).toBeVisible();
+ await expect(page.getByTestId('bridge-reveal')).toHaveCount(0);
+ await page.getByRole('button',{name:'Replay splash',exact:true}).click();
+ await page.waitForTimeout(100);await page.screenshot({path:'.tools/motion-review/splash-opening.png'});
+ await expect(page.getByTestId('bridge-reveal')).toHaveCount(0);
+ const input=page.getByRole('textbox',{name:'Review query'});
+ await input.fill('slow');await expect(page.getByText('first message',{exact:true})).toBeVisible();
+ await expect(page.getByText('Updating results...',{exact:true})).toBeVisible();
+ await page.screenshot({path:'.tools/motion-review/search-retained.png'});
+ await expect(page.getByText('slow message',{exact:true})).toBeVisible();
+ await input.fill('fail');await page.waitForTimeout(750);await expect(page.getByText('slow message',{exact:true})).toBeVisible();
+ await expect(page.getByText('Could not refresh. Previous results are kept.',{exact:true})).toBeVisible();
+ await expect(page.getByText('slow message',{exact:true})).toBeVisible();
+ await input.fill('empty');await expect(page.getByText('No matching messages',{exact:true})).toBeVisible();
+ await input.fill('first');await expect(page.getByText('A results',{exact:true})).toBeVisible();
+ await input.fill('slow');await page.getByRole('button',{name:'Switch account',exact:true}).click();
+ await expect(page.getByText('A results',{exact:true})).toHaveCount(0);
+ await input.fill('new');await expect(page.getByText('new message',{exact:true})).toBeVisible();
+ await expect(page.getByText('B results',{exact:true})).toBeVisible();await page.waitForTimeout(1900);
+ await expect(page.getByText('slow message',{exact:true})).toHaveCount(0);
+ await input.fill('denied');await expect(page.getByText('Access removed',{exact:true})).toBeVisible();
+ await expect(page.getByText('new message',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Weekend people',exact:true}).click();await expect(page.getByRole('button',{name:'Back to conversations',exact:true})).toBeVisible();await page.waitForTimeout(400);await page.screenshot({path:'.tools/motion-review/conversation-header.png'});await page.getByRole('button',{name:'Back to conversations',exact:true}).click();
+ await page.getByRole('button',{name:'Switch workspace',exact:true}).click();await expect(page.getByText('Studio',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Open menu',exact:true}).click();await expect(page.getByRole('button',{name:'Close menu',exact:true})).toBeVisible();
+ await page.waitForTimeout(280);await page.screenshot({path:'.tools/motion-review/menu-open.png'});
+ await page.getByRole('button',{name:'Close menu',exact:true}).click();await expect(page.getByRole('button',{name:'Close menu',exact:true})).toHaveCount(0);
+ for(const size of [[320,568],[393,852],[430,932]]){
+  await page.setViewportSize({width:size[0],height:size[1]});await page.goto(base+'/?view=onboarding');
+  await expect(page.getByText('Your chats, together',{exact:true})).toBeVisible();
+  await page.waitForTimeout(650);await page.screenshot({path:'.tools/motion-review/onboarding-'+size[0]+'.png'});
+ }
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base+'/?view=motion-review');
+ await expect(page.getByTestId('bridge-reveal')).toHaveCount(0);await expect(page.getByText('first message',{exact:true})).toBeVisible();
+ if(errors.length)throw Error(JSON.stringify(errors));
+ console.log('PASS: splash lifecycle, retained search, retries, empty result, account isolation, stale response rejection, access revocation, menu dismissal, onboarding widths, Reduce Motion; no page errors');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

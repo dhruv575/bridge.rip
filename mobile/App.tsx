@@ -1,8 +1,11 @@
+import {ConversationMotion,type ConversationOrigin} from "./ConversationMotion";
+import {recoverRead,isTransientReadError} from "../src/readRecovery";
+import {MotionStage} from "./Motion";
 import {Onboarding} from "./Onboarding";
 import { messageAttention } from "./messagePresentation";
 import {PrivateCollection} from "./PrivateCollection";
 import {ChatBackGesture} from "./ChatBackGesture";
-import {BridgeSplash} from "./BridgeSplash";
+import {BridgeSplash,BridgeReveal} from "./BridgeSplash";
 import {InboxLanding} from "./InboxLanding";
 import {useReadReceipt} from "../src/useReadReceipt";
 import type { ComponentRef } from "react";
@@ -178,6 +181,7 @@ function GroupIcon({
 function Screen() {
   const { width } = useWindowDimensions();
   const [serverEditRequest, setServerEditRequest] = useState(0);
+  const [conversationOrigin,setConversationOrigin]=useState<ConversationOrigin|null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [showLatest, setShowLatest] = useState(false);
   const [token, setToken] = useState(""),
@@ -204,7 +208,9 @@ function Screen() {
     [mentions, setMentions] = useState<Record<string, Mention[]>>({});
   const [privacy, setPrivacy] = useState(false);
   const [connectionIssue,setConnectionIssue]=useState("");
+  const [messagesOwner,setMessagesOwner]=useState("");
   const messageCache = useRef(new Map<string, Message[]>());
+  const [messageAccessError,setMessageAccessError]=useState(false);
   const [messageError, setMessageError] = useState("");
   const [loadRevision, setLoadRevision] = useState(0);
   const [messagesLoading, setMessagesLoading] = useState(false);
@@ -228,7 +234,8 @@ function Screen() {
   const jumpAttempts=useRef(0),jumpTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const jumpIndex=useRef<number|null>(null);
   const outgoingIds=useMemo(()=>new Set(messages.filter(m=>m.outgoing).map(m=>m.id)),[messages]);
-  const newestFirst=useMemo(()=>[...messages].reverse(),[messages]);
+  const visibleMessages=messagesOwner===token+":"+(group?.id??"")?messages:[];
+  const newestFirst=useMemo(()=>[...visibleMessages].reverse(),[visibleMessages]);
   const searchOrigin=useRef(false);
   function openSearch(scope?:string){if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
   function closeSearch(restore=false){Keyboard.dismiss();setSearching(false);setSearchText("");if(restore)setDrawerOpen(searchOrigin.current);}
@@ -316,6 +323,7 @@ function Screen() {
   const servers = useServers(
     request,
     token && me?.linked && !me.vaultLocked ? me.id : "",
+    true,
   );
   useEffect(()=>{
     if(!token||!me?.linked||me.vaultLocked)return;
@@ -338,6 +346,10 @@ function Screen() {
       alive = false;
     };
   }, [servers.selected, servers.current?.channels.join("|")]);
+  const workspaceOrder=chatScope==="direct"?-1:servers.servers.findIndex(s=>s.id===servers.selected);
+  const previousWorkspaceOrder=useRef(workspaceOrder);
+  const workspaceDirection=workspaceOrder<previousWorkspaceOrder.current?-1:1;
+  useEffect(()=>{previousWorkspaceOrder.current=workspaceOrder;},[workspaceOrder]);
   const lastServer=useRef(servers.selected);
   useEffect(()=>{if(lastServer.current===servers.selected)return;lastServer.current=servers.selected;setChatScope("channels");closeSearch();if(group&&!belongsToServer(group.id,servers.current)){setGroup(null);setJump(null);}setDrawerOpen(true);},[servers.selected]);
   useEffect(() => {
@@ -368,7 +380,7 @@ function Screen() {
       if (AppState.currentState !== "active" || running) return;
       running = true;
       try {
-        const snapshot = await loadSessionSnapshot<Me, Group>(request);
+        const snapshot = await recoverRead(() => loadSessionSnapshot<Me, Group>(request), () => alive);
         if (!alive) return;
         if (snapshot.groups) {
           setGroups(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.groups)?previous:snapshot.groups!);
@@ -395,11 +407,12 @@ function Screen() {
     positioned.current=false;dragging.current=false;lastTail.current=undefined;setNewMessages(0);setShowLatest(false);
     nearBottom.current=!(jump && jump.group===group?.id);
     const cached = group ? messageCache.current.get(group.id) : undefined;
+    setMessagesOwner(token+":"+(group?.id??""));
     setMessageAction(null);
     setMessages(
       cached?.filter((m) => !m.expires || m.expires > Date.now()) ?? [],
     );
-    setMessageError("");
+    setMessageError("");setMessageAccessError(false);
     setMessagesLoading(!!group && !cached);
     historyStart.current =
       jump && jump.group === group?.id ? jump.timestamp : null;
@@ -414,7 +427,7 @@ function Screen() {
       running = true;
       const start = historyStart.current;
       try {
-        const delta:MessageDelta=await request("/messages/sync?group="+encodeURIComponent(id)+(syncCursor===undefined?"":"&cursor="+syncCursor));
+        const delta:MessageDelta=await recoverRead(() => request("/messages/sync?group="+encodeURIComponent(id)+(syncCursor===undefined?"":"&cursor="+syncCursor)), () => alive);
         const context=syncCursor===undefined&&jump?.group===id?await request("/messages?group="+encodeURIComponent(id)+"&since="+jump.timestamp):undefined;
         if(alive && start===historyStart.current){
           syncCursor=delta.cursor;
@@ -425,7 +438,8 @@ function Screen() {
         }
       } catch (e) {
         if (alive) {
-          if((e as any).status===403){setMessages([]);messageCache.current.delete(id);}
+          if(!isTransientReadError(e)){setMessages([]);messageCache.current.delete(id);}
+          setMessageAccessError(!isTransientReadError(e));
           setMessageError((e as Error).message);
         }
       } finally {
@@ -466,7 +480,7 @@ function Screen() {
       });
     }
   }, [jump?.id, messages.length]);
-  useReadReceipt({session:token??"",group:group?.id,messages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!onboardingPreview&&!laptopHelp&&!jump&&nearBottom.current});
+  useReadReceipt({session:token??"",group:group?.id,messages:visibleMessages,request,onRead:(id,through)=>setGroups(rows=>rows.map(g=>g.id===id&&(!g.lastIncoming||g.lastIncoming<=through)?{...g,unread:0}:g)),visible:()=>AppState.currentState==="active"&&!drawerOpen&&!searching&&!workspace&&!onboardingPreview&&!laptopHelp&&!jump&&nearBottom.current});
   useEffect(()=>{const tail=messages.at(-1)?.id;if(lastTail.current && tail!==lastTail.current && !nearBottom.current){const i=messages.findIndex(m=>m.id===lastTail.current);if(i>=0)setNewMessages(n=>n+messages.length-i-1);}lastTail.current=tail;
     if(nearBottom.current&&!dragging.current){const frame=requestAnimationFrame(()=>scroll.current?.scrollToOffset({offset:0,animated:false}));return()=>cancelAnimationFrame(frame);}
   },[messages.at(-1)?.id]);
@@ -625,7 +639,7 @@ function Screen() {
         )}
         {!ready || (!!token && !me) ? (
           <View style={{ flex: 1 }}>
-            <BridgeSplash />
+            <View style={{padding:24,gap:18}}><Body style={{fontSize:20,fontFamily:"GeistSemibold"}}>Opening your conversations</Body><LoadingRows count={6}/><Body style={s.note}>{connectionIssue?"Still connecting. We will keep trying.":"Syncing with Signal..."}</Body></View>
             {!!(error || connectionIssue) && (
               <Button
                 secondary
@@ -878,7 +892,7 @@ function Screen() {
             )}
           </ScrollView>
         ) : !servers.loaded ? (
-          <View style={{flex:1,padding:24,justifyContent:"center",gap:16}}><Body>{servers.error||"Opening your servers…"}</Body><Button secondary title="Retry" onPress={()=>void servers.refresh()}/></View>
+          <View style={{flex:1,padding:24,gap:16}}><Body style={{fontSize:20,fontFamily:"GeistSemibold"}}>Opening your servers</Body><LoadingRows count={6}/>{!!servers.error&&<><Body style={s.note}>Still connecting. Your servers will appear here.</Body><Button secondary title="Retry now" onPress={()=>void servers.refresh()}/></>}</View>
         ) : (!servers.servers.length || firstSetup) ? (
           <Onboarding keyboardManaged key={me.id} model={{...servers,save:async(value,id)=>{setFirstSetup(true);try{return await servers.save(value,id);}catch(e){setFirstSetup(false);throw e;}}}} token={token} server={SERVER} onClose={finishFirstSetup}/>
         ) : (
@@ -905,6 +919,7 @@ function Screen() {
                   onDirect={() => setChatScope("direct")}
                   direct={chatScope === "direct"}
                 />
+                <MotionStage style={{flex:1}} identity={chatScope+servers.selected} direction={workspaceDirection} distance={48}>
                 <ChannelGuide
                   history={servers.current?.history}
                   name={servers.current?.name ?? "Your server"}
@@ -912,7 +927,8 @@ function Screen() {
                   channelIds={servers.current?.channels ?? []}
                   directOnly={chatScope === "direct"}
                   selected={group?.id}
-                  onSelect={(g) => {
+                  onSelect={(g,origin) => {
+                    setConversationOrigin(origin??null);
                     selectionFeedback();
                     closeSearch();
                     setGroup({ ...g, preview: g.preview ?? undefined });
@@ -925,13 +941,15 @@ function Screen() {
                   moreAnchor={guideToolsAnchor}
                   onMore={() => {setToolsFromGuide(true);setToolsOpen(true);}}
                 />
+                </MotionStage>
               </View>
             )}
           >
             {!group && !searching ? (
-              <InboxLanding groups={chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)} name={chatScope==="direct"?"Direct messages":servers.current?.name??"Bridge"} onBrowse={()=>setDrawerOpen(true)} onSelect={g=>{setGroup(g);setJump(null);nearBottom.current=true;setDrawerOpen(false);}}/>
+              <InboxLanding groups={chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)} name={chatScope==="direct"?"Direct messages":servers.current?.name??"Bridge"} onBrowse={()=>setDrawerOpen(true)} onSelect={(g,origin)=>{setConversationOrigin(origin??null);setGroup(g);setJump(null);nearBottom.current=true;setDrawerOpen(false);}}/>
             ) : (
               <>
+              <MotionStage identity={group?.id??"search"} style={{flex:1}} distance={18}>
               <ChatBackGesture enabled={!drawerOpen && !searching && !messageAction && !toolsOpen} onBack={()=>setDrawerOpen(true)}>
                 <View style={s.roomHeader}>
                 {searching ? <><Icon name="search" color={colors.muted}/><TextInput autoFocus accessibilityLabel="Search messages" placeholder={searchGroup?"Search this conversation":chatScope==="direct"?"Search direct messages":`Search ${servers.current?.name??"this server"}`} placeholderTextColor={colors.muted} value={searchText} onChangeText={setSearchText} style={{flex:1,minHeight:44,color:colors.foreground,fontFamily:"Geist",fontSize:16}} returnKeyType="search"/><ActionButton label="Close search" icon="close" onPress={()=>closeSearch(true)}/></> : group && <>
@@ -942,6 +960,7 @@ function Screen() {
                       onPress={() => setDrawerOpen(true)}
                     />
                   </GlassSurface>
+                  <ConversationMotion identity={group.id} origin={conversationOrigin}>
                   <GroupIcon
                     person={group.kind === "direct"}
                     name={group.name}
@@ -956,6 +975,7 @@ function Screen() {
                   >
                     {group.name}
                   </Body>
+                  </ConversationMotion>
                   <ActionButton
                     label="Search messages"
                     icon="search"
@@ -966,7 +986,7 @@ function Screen() {
                 </View>
                 {!!connectionIssue&&<View style={{paddingHorizontal:16,paddingVertical:5,flexDirection:"row",gap:8,alignItems:"center"}}><ActivityIndicator size="small" color={colors.muted}/><Body accessibilityLiveRegion="polite" style={{fontSize:12,color:colors.muted}}>{connectionIssue}</Body></View>}
                 <View style={{flex:1}}>
-                {searching&&<InlineSearch query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
+                {searching&&<InlineSearch sessionKey={token} query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
                 <FlatList
                   ref={scroll}
                   style={s.fill}
@@ -1031,23 +1051,23 @@ function Screen() {
                           }
                         />
                       )}
-                      {messagesLoading && !messages.length && (
+                      {(messagesLoading || messagesOwner!==token+":"+(group?.id??"")) && !visibleMessages.length && (
                         <LoadingRows chat />
                       )}
-                      {!messagesLoading &&
+                      {messagesOwner===token+":"+(group?.id??"") && !messagesLoading &&
                         !messageError &&
                         !messages.length && (
                           <View style={s.empty}>
-                            <Body>No messages yet</Body>
+                            <Body>{servers.current?.history && ["waiting","queued","running"].includes(servers.current.history.state)?"Bringing in your messages":"No messages yet"}</Body>
                             <Body style={s.note}>
-                              New messages from this chat will appear here.
+                              {servers.current?.history && ["waiting","queued","running"].includes(servers.current.history.state)?"Your history is still syncing. Messages will appear here as they arrive.":"New messages from this chat will appear here."}
                             </Body>
                           </View>
                         )}
-                      {!!messageError && (
+                      {messagesOwner===token+":"+(group?.id??"") && !!messageError && (
                         <View style={{ padding: 16, gap: 8 }}>
                           <Body style={{ color: colors.muted }}>
-                            {messageError}
+                            {messageAccessError?messageError:messages.length?"Reconnecting. Your messages are still here.":"Could not load messages yet. We are still trying."}
                           </Body>
                           <Button
                             secondary
@@ -1099,7 +1119,8 @@ function Screen() {
                 {showLatest && !searching && <View style={{position:"absolute",right:14,bottom:12}}><GlassSurface style={{borderRadius:24}}><ActionButton label={newMessages?`${newMessages} new messages. Jump to latest`:"Jump to latest message"} icon="down" onPress={jumpLatest}/></GlassSurface>{newMessages>0&&<Body style={{position:"absolute",right:0,top:-6,fontSize:10,backgroundColor:colors.foreground,color:colors.background,borderRadius:10,paddingHorizontal:5}}>{newMessages}</Body>}</View>}
                 </View>
                 </ChatBackGesture>
-                {group && !searching && <ChatComposer key={group.id}
+                </MotionStage>
+                {group && !searching && <MotionStage identity={group.id} distance={14}><ChatComposer key={group.id}
                   value={drafts[group.id] ?? ""}
                   busy={busy}
                   direct={group?.kind === "direct"}
@@ -1139,7 +1160,7 @@ function Screen() {
                     setDrafts(d=>({...d,[group.id]:text}));
                     setMentions(r=>({...r,[group.id]:[...editMentions(drafts[group.id]??"",text,r[group.id]??[]),{start,length,recipient:member.id,name:member.name}]}));
                   }}
-                />}
+                /></MotionStage>}
               </>
             )}
           </Drawer>
@@ -1234,6 +1255,7 @@ function Screen() {
             )}
         </AppSheet>
       </KeyboardAvoidingView>
+      <BridgeReveal ready={ready && (!token || !!me && (!me.linked || me.vaultLocked || servers.loaded))}/>
     </SafeAreaView>
   );
 }
