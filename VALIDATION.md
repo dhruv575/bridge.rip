@@ -6,7 +6,7 @@ Use CONTRIBUTING.md for the current commands. Tests use synthetic data and fake 
 
 - Root build: TypeScript and Vite web build.
 - Root tests: authorization, encryption, retention, deletion, membership changes, idempotent delivery, media, pairing, history/search and account isolation.
-- Desktop checks: Electron navigation, permissions, sandbox and transport policy using mocks.
+- Desktop checks: actual Electron launch against a local HTTP fixture; renderer Node isolation, sandbox preference and cross-origin navigation blocking. CI runs this on Windows with Electron installed.
 - Native: TypeScript, model/state tests and iOS bundle export.
 - `tests/onboarding-browser.mjs`: actual web onboarding, retry, server setup, returning-account flow and developer preview with mocked API responses.
 - `mobile/tests/*-review.mjs`: actual native components rendered in a browser fixture. These require a separate preview export; they are not physical iPhone tests.

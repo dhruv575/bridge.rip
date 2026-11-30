@@ -12,8 +12,9 @@ async function main() {
   const address = server.address();
   assert.equal(typeof address, "object");
   const origin = `http://127.0.0.1:${address.port}`;
-  const app = await electron.launch({ args: [path.join(__dirname, "../desktop/main.cjs")], env: { ...process.env, BRIDGE_URL: origin } });
+  let app;
   try {
+    app = await electron.launch({ args: [path.join(__dirname, "../desktop/main.cjs")], env: { ...process.env, BRIDGE_URL: origin } });
     const page = await app.firstWindow();
     await page.waitForLoadState("domcontentloaded");
     assert.deepEqual(await page.evaluate(() => window.runtime), { node: "undefined", process: "undefined" });
@@ -25,8 +26,8 @@ async function main() {
     await page.waitForTimeout(250);
     assert.equal(new URL(page.url()).origin, origin);
   } finally {
-    await app.close();
-    await new Promise((resolve) => server.close(resolve));
+    try { await app?.close(); }
+    finally { await new Promise((resolve) => server.close(resolve)); }
   }
 }
 
