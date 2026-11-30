@@ -1,7 +1,7 @@
 import {View} from "react-native";
 import {Body,Button} from "../packages/ui/src/native";
 import {colors} from "../packages/ui/src/native/tokens";
-import type {PendingSend} from "../src/chatStore";
+import type {PendingSend} from "../shared/chatStore";
 export function PendingMessage({pending:p,onRetry}:{pending:PendingSend;onRetry:()=>void}){
  return <View testID={"pending-"+p.id} style={{paddingVertical:12,paddingLeft:56,paddingRight:12,gap:5}}>
   {!!p.reply&&<Body numberOfLines={1} style={{color:colors.muted,fontSize:12}}>Reply to {p.reply.senderName||"Signal member"}: {p.reply.body}</Body>}

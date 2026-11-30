@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mentionAt,editMentions} from "../src/mentionRanges";
+import {mentionAt,editMentions} from "../shared/mentionRanges";
 test("mention triggers follow cursor boundaries and preserve Signal UTF-16 ranges",()=>{
  assert.deepEqual(mentionAt("hey @al later",7),{start:4,end:7,query:"al"});
  assert.equal(mentionAt("a@b.com",7),null);

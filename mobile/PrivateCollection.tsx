@@ -9,7 +9,7 @@ import {Body} from '../packages/ui/src/native';
 import {AppSheet,ActionButton} from './Ui';
 import {PrivateImage} from './PrivateImage';
 import {decodeNative,nativeMedia} from './vault';
-import type {Upload} from '../src/api';
+import type {Upload} from '../shared/types';
 import type {CollectionItem} from '../src/PrivateCollection';
 const input={color:'#f5f5f5',backgroundColor:'#282b30',borderRadius:14,padding:14,fontSize:16};
 export function PrivateCollection({server,token,group,request,onClose,onAttach,uploads}:{server:string;token:string;group:string;request:(path:string,data?:any,method?:string)=>Promise<any>;onClose:()=>void;onAttach:(file:Upload,credit?:string)=>void;uploads:Upload[]}){

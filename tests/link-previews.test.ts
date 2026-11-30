@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import Fastify from 'fastify';
 import { Store } from '../server/store.ts';
 import { parseOG, publicAddress, previewUrl, previewRoutes } from '../server/link-previews.ts';
-import { reconcileMessages } from '../src/messageState.ts';
-import type { Message } from '../src/api.ts';
-import { makeSecret, publicKey, open } from '../src/vaultCrypto.ts';
+import { reconcileMessages } from '../shared/messageState.ts';
+import type { Message } from '../shared/types.ts';
+import { makeSecret, publicKey, open } from '../shared/vaultCrypto.ts';
 
 test('encrypted preview fetches preserve authorization and return encrypted image and metadata', async()=>{
   const dir=mkdtempSync(join(tmpdir(),'coslack-private-og-')),store=new Store(dir),app=Fastify();

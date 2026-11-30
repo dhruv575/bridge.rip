@@ -1,13 +1,12 @@
+import { finishOnboarding } from "./onboarding";
 import { test, expect } from "@playwright/test";
-import { seal } from "../../src/vaultCrypto.ts";
+import { seal } from "../../shared/vaultCrypto.ts";
 
 test("search and library share encrypted history and render decrypted preview images", async ({page}) => {
   test.setTimeout(60000);
   await page.goto("/");
   await page.getByRole("button",{name:"Connect Signal",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Build your first server"})).toBeVisible({timeout:15000});
-  await page.getByRole("checkbox",{name:"Bridge builders"}).check();
-  await page.getByRole("button",{name:"Open inbox"}).click();
+  await finishOnboarding(page, ["Bridge builders"]);
   await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
   const me=await (await page.request.get("/api/me")).json();
   await page.request.post("/api/messages",{data:{group:"builders",body:"coslackpreview https://example.com/preview",requestId:crypto.randomUUID()}});
@@ -20,11 +19,11 @@ test("search and library share encrypted history and render decrypted preview im
   await page.route("**/api/vault/messages?**",async route=>{
     downloads++; await new Promise(resolve=>setTimeout(resolve,1200)); await route.continue();
   });
-  const downloading=page.waitForRequest(r=>r.url().includes("/api/vault/search-page"));
+  const downloading=page.waitForRequest(r=>r.url().includes("/api/vault/messages"));
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
   await page.getByRole("searchbox",{name:"Search messages"}).fill("coslackpreview");
-  await downloading;
   await page.getByRole("button",{name:"Library",exact:true}).click();
+  await downloading;
   const card=page.locator('.resource-row .link-preview');
   await expect(card).toContainText("Encrypted preview title");
   await expect.poll(()=>card.locator("img").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);

@@ -16,8 +16,8 @@ import { ActionButton, AppSheet, Icon, LoadingRows } from "./Ui";
 import { GlassMenu, MenuItem } from "./GlassMenu";
 import { selectionFeedback } from "./haptics";
 import { saveServerWithDeadline } from "./serverSave";
-import type { Group } from "../src/api";
-import type { ServerInput, useServers } from "../src/useServers";
+import type { Group } from "../shared/types";
+import type { ServerInput, useServers } from "../shared/useServers";
 export type ServerDraft = ServerInput & { id?: string; requestId: string };
 export function ServerEditor({
   initial,

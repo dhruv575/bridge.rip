@@ -1,13 +1,12 @@
+import { finishOnboarding } from "./onboarding";
 import { test, expect } from "@playwright/test";
-import { unwrapSecret, publicKey } from "../../src/vaultCrypto";
+import { unwrapSecret, publicKey } from "../../shared/vaultCrypto";
 
 test("desktop settings pairs a phone session and cancels unused codes", async ({ page, request, browser }) => {
   test.setTimeout(60000);
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Signal", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Build your first server" })).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
-  await page.getByRole("button", { name: "Open inbox" }).click();
+  await finishOnboarding(page, ["Bridge builders"]);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-disclosure summary").filter({hasText:"Connect your phone"}).click();
   await page.getByRole("button", { name: "Generate pairing code", exact: true }).click();

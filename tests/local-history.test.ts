@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearLocalHistory, localHistoryQuery } from "../src/localHistory.ts";
+import { clearLocalHistory, localHistoryQuery } from "../shared/localHistory.ts";
 
 test("inline conversation search uses exact channel identity even with identical titles",async()=>{
   clearLocalHistory();

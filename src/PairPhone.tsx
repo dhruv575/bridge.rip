@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button } from "@bridge/ui/Button";
 import QRCode from "qrcode";
-import { pairingQrPayload } from "./pairingCode";
+import { pairingQrPayload } from "../shared/pairingCode";
 import { api } from "./api";
-import { makeSecret, wrapSecret } from "./vaultCrypto";
+import { makeSecret, wrapSecret } from "../shared/vaultCrypto";
 import { currentVaultSecret } from "./webVault";
 
 export function PairPhone() {

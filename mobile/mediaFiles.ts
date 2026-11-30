@@ -67,4 +67,4 @@ export async function shareMedia(
     await removeMedia(uri);
   }
 }
-export {previewSlot} from "./mediaJobs";
+export {previewSlot} from "../shared/mediaJobs";

@@ -1,6 +1,6 @@
 import type {ConversationOrigin} from "./ConversationMotion";
-import { historyLabel } from "../src/historyStatus";
-import type { HistoryStatus } from "../src/useServers";
+import { historyLabel } from "../shared/historyStatus";
+import type { HistoryStatus } from "../shared/useServers";
 import { useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { Body } from "../packages/ui/src/native";
@@ -8,8 +8,8 @@ import { colors } from "../packages/ui/src/native/tokens";
 import { Icon, ActionButton } from "./Ui";
 import { GlassSurface } from "./GlassSurface";
 import { initials } from "../packages/ui/src/initials";
-import { avatarColor } from "../src/avatarColor";
-import type { Group } from "../src/api";
+import { avatarColor } from "../shared/avatarColor";
+import type { Group } from "../shared/types";
 export function ChannelGuide({
   history,
   name,

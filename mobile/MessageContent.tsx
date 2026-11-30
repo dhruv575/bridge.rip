@@ -8,7 +8,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Body, Button } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
-import type { Message } from "../src/api";
+import type { Message } from "../shared/types";
 const safe = (v: string) => {
   try {
     const u = new URL(v);

@@ -5,8 +5,8 @@ import { Body } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
 import { GlassSurface } from "./GlassSurface";
 import { ActionButton, Icon } from "./Ui";
-import type { Member, Message, Upload } from "../src/api";
-import { mentionAt } from "../src/mentionRanges";
+import type { Member, Message, Upload } from "../shared/types";
+import { mentionAt } from "../shared/mentionRanges";
 import { saveServerWithDeadline } from "./serverSave";
 import { selectionFeedback } from "./haptics";
 

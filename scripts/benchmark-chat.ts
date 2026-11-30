@@ -1,7 +1,7 @@
 import {performance} from "node:perf_hooks";
-import {makeSecret,publicKey,seal,unlockTree} from "../src/vaultCrypto.ts";
-import {createVaultDecoder} from "../src/vaultDecoder.ts";
-import {mergeMessageDelta} from "../src/messageDelta.ts";
+import {makeSecret,publicKey,seal,unlockTree} from "../shared/vaultCrypto.ts";
+import {createVaultDecoder} from "../shared/vaultDecoder.ts";
+import {mergeMessageDelta} from "../shared/messageDelta.ts";
 const secret=makeSecret(),recipient=publicKey(secret);
 const messages=Array.from({length:200},(_,i)=>({id:String(i),body:seal("A representative message with enough text to exercise decryption and rendering.",recipient,`body:${i}`),timestamp:i,sender:"sender"}));
 const measure=(fn:()=>void)=>{const start=performance.now();fn();return Math.round((performance.now()-start)*100)/100;};

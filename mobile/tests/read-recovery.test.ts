@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {recoverRead} from "../../src/readRecovery";
+import {recoverRead} from "../../shared/readRecovery";
 test("a transient first read recovers without publishing an error or empty value",async()=>{
  let attempts=0;const delays:number[]=[];
  const rows=await recoverRead(async()=>{if(++attempts===1)throw Object.assign(Error("gateway"),{status:503});return ["chat"];},()=>true,async ms=>{delays.push(ms);});

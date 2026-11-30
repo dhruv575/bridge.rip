@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Body, Button } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
-import { parsePairingCode } from "../src/pairingCode";
+import { parsePairingCode } from "../shared/pairingCode";
 
 export function PairingScanner({ onCode, onCancel }: { onCode: (code: string) => void; onCancel: () => void }) {
   const [permission, requestPermission, refreshPermission] = useCameraPermissions();

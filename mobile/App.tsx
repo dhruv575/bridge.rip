@@ -1,23 +1,23 @@
 import {Onboarding} from "./Onboarding";
-import {sendPending} from "../src/sendPending";
+import {sendPending} from "../shared/sendPending";
 import {nativeChats} from "./chatStorage";
-import type {PendingSend} from "../src/chatStore";
+import type {PendingSend} from "../shared/chatStore";
 import {PendingMessage} from "./PendingMessage";
 import {ConversationMotion,type ConversationOrigin} from "./ConversationMotion";
 import {CHAT_NAVIGATION_LANE} from "./chatGestureLayout";
-import {recoverRead,isTransientReadError} from "../src/readRecovery";
+import {recoverRead,isTransientReadError} from "../shared/readRecovery";
 import {MotionStage} from "./Motion";
 import { messageAttention } from "./messagePresentation";
 import {PrivateCollection} from "./PrivateCollection";
 import {ChatBackGesture} from "./ChatBackGesture";
 import {BridgeSplash,BridgeReveal} from "./BridgeSplash";
 import {InboxLanding} from "./InboxLanding";
-import {useReadReceipt} from "../src/useReadReceipt";
+import {useReadReceipt} from "../shared/useReadReceipt";
 import type { ComponentRef } from "react";
-import { mergeMessageDelta, type MessageDelta } from "../src/messageDelta";
+import { mergeMessageDelta, type MessageDelta } from "../shared/messageDelta";
 import { InlineSearch } from "./InlineSearch";
 import { GlassMenu, MenuItem } from "./GlassMenu";
-import { belongsToServer, serverConversations } from "../src/serverScope";
+import { belongsToServer, serverConversations } from "../shared/serverScope";
 import { MessageBubble } from "./MessageBubble";
 import { ChannelGuide } from "./ChannelGuide";
 import { GlassSurface } from "./GlassSurface";
@@ -25,7 +25,7 @@ import { loadSessionSnapshot } from "./sessionBootstrap";
 import { MediaGallery } from "./MediaGallery";
 import { Drawer } from "react-native-drawer-layout";
 import { useWindowDimensions } from "react-native";
-import { fetchWithDeadline } from "./request";
+import { fetchWithDeadline } from "../shared/request";
 import { ChatComposer } from "./ChatComposer";
 import { SwipeMessage } from "./SwipeMessage";
 import { LoadingRows, AppSheet, ActionButton, Icon } from "./Ui";
@@ -37,11 +37,11 @@ import {
 } from "react-native-keyboard-controller";
 import * as ImagePicker from "expo-image-picker";
 import { PairingScanner } from "./PairingScanner";
-import { parsePairingCode } from "../src/pairingCode";
+import { parsePairingCode } from "../shared/pairingCode";
 import { PrivateImage } from "./PrivateImage";
 import { NativeServers } from "./Servers";
-import { useServers } from "../src/useServers";
-import { avatarColor } from "../src/avatarColor";
+import { useServers } from "../shared/useServers";
+import { avatarColor } from "../shared/avatarColor";
 import {
   prepareNativeVault,
   decodeNative,
@@ -49,23 +49,25 @@ import {
   saveNativeSecret,
   clearNativeVault,
 } from "./vault";
-import { publicKey, unwrapSecret } from "../src/vaultCrypto";
-import { localHistoryQuery } from "../src/localHistory";
-import {searchHistoryQuery,warmSearch,setSearchActive} from "../src/searchHistory";
+import { publicKey, unwrapSecret } from "../shared/vaultCrypto";
+import { localHistoryQuery } from "../shared/localHistory";
+import {searchHistoryQuery,warmSearch,setSearchActive} from "../shared/searchHistory";
 import { initials } from "../packages/ui/src/initials";
 import { NativeWorkspace } from "./WorkspaceTools";
 import { NativeMessageActions } from "./MessageActions";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
-import { editMentions } from "../src/mentionRanges";
+import { editMentions } from "../shared/mentionRanges";
 import { MessageContent } from "./MessageContent";
-import { decodeResponse } from "../src/api";
+import { decodeResponse } from "../shared/response";
+import { useNotifications } from "./notifications";
+import { handleNotificationAction } from "../shared/notificationActions";
 import type {
   Message as SharedMessage,
   Upload,
   Member,
   Mention,
-} from "../src/api";
+} from "../shared/types";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import {
   Alert,
@@ -96,7 +98,7 @@ const SERVER =
 const TOKEN_STORE = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 } as const;
-type Group = import("../src/api").Group;
+type Group = import("../shared/types").Group;
 type Message = SharedMessage;
 type Me = {
   selfIds?: string[];
@@ -669,6 +671,31 @@ function Screen() {
     setMentions(m=>({...m,[id]:[]}));setDrafts(d=>({...d,[id]:d[id]===body?"":d[id]}));
     void deliver(p);
   }
+  useNotifications({
+    account: me?.id, credential: token, group: !drawerOpen && !workspace && !searching ? group?.id : undefined,
+    ready: !!me?.linked && !me.vaultLocked && ready && groups.length > 0,
+    unread: groups.reduce((sum, chat) => sum + (chat.unread ?? 0), 0),
+    request, onError: setError,
+    onResponse: async response => {
+      const credential = token;
+      if (!me) return;
+      await handleNotificationAction({
+        identifier: response.notification.request.identifier, action: response.actionIdentifier,
+        data: response.notification.request.content.data, text: response.userText,
+      }, {
+        account: me.id, current: () => activeCredential.current === credential,
+        request, store: nativeChats,
+        digest: value => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value),
+        open: message => {
+          const destination = groups.find(chat => chat.id === message.groupId);
+          if (!destination) throw Error("This conversation is no longer available.");
+          setGroup(destination); setDrawerOpen(false); setWorkspace(false); closeSearch(); setConversationOrigin(null);
+        },
+        publish: pending => { setPendingOwner(credential); setPendingSends(pending); },
+        deliver,
+      });
+    },
+  });
   return (
     <SafeAreaView style={s.safe}>
       <StatusBar style="light" />
@@ -1226,6 +1253,7 @@ function Screen() {
         >
           {workspace && (
             <NativeWorkspace
+              account={me!.id}
               initialView={toolView}
               onSignOut={() =>
                 Alert.alert(

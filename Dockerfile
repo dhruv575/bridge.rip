@@ -22,6 +22,7 @@ RUN ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
 COPY tsconfig.json vite.config.ts index.html ./
 COPY server ./server
 COPY src ./src
+COPY shared ./shared
 COPY public ./public
 COPY scripts/start-private.sh ./scripts/start-private.sh
 COPY scripts/check-signal-runtime.ts ./scripts/check-signal-runtime.ts

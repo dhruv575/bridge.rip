@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
-import type {Group} from "./api";
-import type {ServerInput} from "./useServers";
+import type {Group} from "../shared/types";
+import type {ServerInput} from "../shared/useServers";
 
 export const demoChats: Group[] = ["Weekend plans", "The dinner club", "Design friends", "Family", "Book club"].map((name,i)=>({id:`demo-${i}`,name,kind:"group"}));
 export type FirstServerSource = {load:()=>Promise<Group[]>;save:(value:ServerInput)=>Promise<unknown>;requestId:()=>string};

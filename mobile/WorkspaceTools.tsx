@@ -13,8 +13,10 @@ import { colors } from "../packages/ui/src/native/tokens";
 import { ActivityIndicator } from "react-native";
 import { MessageContent } from "./MessageContent";
 import { nativeSecret } from "./vault";
+import { NotificationPreferences } from "./NotificationPreferences";
 export function NativeWorkspace({
   request,
+  account,
   initialView = "Library",
   onSignOut,
   token,
@@ -24,6 +26,7 @@ export function NativeWorkspace({
   onJump,
 }: {
   initialView?: string;
+  account: string;
   onSignOut: () => void;
   request: (path: string, data?: unknown, method?: string) => Promise<any>;
   token: string;
@@ -311,6 +314,7 @@ export function NativeWorkspace({
           ))}
         {view === "Settings" && (
           <>
+            <NotificationPreferences account={account} request={request}/>
             <View
               style={{
                 backgroundColor: colors.surfaceSubtle,

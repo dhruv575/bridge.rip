@@ -1,12 +1,11 @@
+import { finishOnboarding } from "./onboarding";
 import {test,expect} from "@playwright/test";
 test("search returns to its origin and stays bounded to the selected chat or server",async({page})=>{
  test.setTimeout(60000);
  await page.goto("/");await page.getByRole("button",{name:"Connect Signal",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Build your first server"})).toBeVisible({timeout:15000});
- await page.getByRole("checkbox",{name:"Bridge builders"}).check();
- await page.getByRole("checkbox",{name:"San Francisco"}).check();
- await page.getByRole("button",{name:"Open inbox"}).click();
+ await finishOnboarding(page, ["Bridge builders","San Francisco"]);
  await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
+ await page.getByRole("log").evaluate(el => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event("scroll")); });
  await expect(page.locator(".channel-row.has-unread")).toHaveCount(0,{timeout:10000});
  await page.request.post("/api/messages",{data:{group:"builders",body:"scopedneedle builders",requestId:crypto.randomUUID()}});
  await page.request.post("/api/messages",{data:{group:"sf",body:"scopedneedle sf",requestId:crypto.randomUUID()}});
@@ -26,6 +25,11 @@ test("search returns to its origin and stays bounded to the selected chat or ser
 
  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
  await expect(page.getByRole("searchbox",{name:"Search messages"})).toBeVisible();
+ await page.getByRole("button",{name:"Close search"}).click();
+ await expect(page.getByRole("textbox",{name:"Message",exact:true})).toBeInViewport();
+ await page.getByRole("button",{name:"Back to chats",exact:true}).click();
+ await expect(page.locator(".slack-sidebar")).toBeInViewport();
+ await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
  await page.getByRole("button",{name:"Close search"}).click();
  await expect(page.locator(".slack-sidebar")).toBeInViewport();
 });

@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { Body } from "../packages/ui/src/native";
 import { PrivateImage } from "./PrivateImage";
-import type { Message } from "../src/api";
+import type { Message } from "../shared/types";
 export function MediaGallery({
   photos,
   server,

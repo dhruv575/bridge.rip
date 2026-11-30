@@ -3,8 +3,8 @@ import type {ConversationOrigin} from "./ConversationMotion";
 import {ScrollView,View,Pressable} from "react-native";
 import {Body} from "../packages/ui/src/native";
 import {colors} from "../packages/ui/src/native/tokens";
-import {conversationSuggestions} from "../src/conversationSuggestions";
-import type {Group} from "../src/api";
+import {conversationSuggestions} from "../shared/conversationSuggestions";
+import type {Group} from "../shared/types";
 import {ActionButton,Icon} from "./Ui";
 import {BrandMark} from "./BrandMark";
 export function InboxLanding({groups,name,onSelect,onBrowse}:{groups:Group[];name:string;onSelect:(g:Group,origin?:ConversationOrigin)=>void;onBrowse:()=>void}) {

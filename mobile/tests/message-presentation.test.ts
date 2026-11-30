@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { groupsWithPrevious, messageAttention } from "../messagePresentation";
-import type { Message } from "../../src/api";
+import type { Message } from "../../shared/types";
 const base: Message = {id:"incoming",sender:"peer",senderName:"You",body:"@Dhruv see this",timestamp:10000,outgoing:0,expires:null};
 test("attention matches Signal aliases, never display names or arbitrary text",()=>{
   assert.equal(messageAttention(base,["self"]),null);

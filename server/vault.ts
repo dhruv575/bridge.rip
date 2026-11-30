@@ -1,4 +1,4 @@
-import { seal, PREFIX, publicKey, makeSecret, open } from "../src/vaultCrypto.ts";
+import { seal, PREFIX, publicKey, makeSecret, open } from "../shared/vaultCrypto.ts";
 import type { Store } from "./store.ts";
 import { createHmac, randomBytes } from "node:crypto";
 

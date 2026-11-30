@@ -5,7 +5,7 @@ import { Button } from "@bridge/ui/Button";
 import { TextField } from "@bridge/ui/Field";
 import { Tooltip } from "@bridge/ui/Tooltip";
 import { Icon } from "./Icons";
-import type { Message } from "./api";
+import type { Message } from "../shared/types";
 import { Emoji } from "./Emoji";
 export function QuotedMessage({
   message,

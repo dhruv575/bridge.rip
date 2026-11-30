@@ -1,3 +1,4 @@
+import { finishOnboarding } from "./onboarding";
 import { test, expect } from "@playwright/test";
 test("passwordless linking, private chat selection, messaging and mobile back navigation", async ({
   page,
@@ -16,14 +17,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .click();
   await expect(page.getByAltText("Signal linking QR code")).toBeVisible();
   await page.screenshot({ path: "test-results/qr-desktop.png" });
-  await expect(
-    page.getByRole("heading", { name: "Build your first server" }),
-  ).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
-  await page.getByRole("checkbox", { name: "San Francisco" }).check();
-  await page.getByRole("checkbox", { name: "Design & product" }).check();
-  await page.screenshot({ path: "test-results/choose-desktop.png" });
-  await page.getByRole("button", { name: "Open inbox" }).click();
+  await finishOnboarding(page, ["Bridge builders","San Francisco","Design & product"]);
   await expect(page.getByAltText("Photo shared in chat")).toBeVisible();
   await expect
     .poll(() =>
@@ -113,6 +107,8 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .click();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
   const first = page.getByRole("log").locator("article.message").first();
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => first.getByAltText("Photo shared in chat").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await first.hover();
   await first.getByRole("button", { name: "React to message" }).click();
   await page
@@ -234,13 +230,18 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(
     page.getByRole("button", { name: "Connect Signal", exact:true }),
   ).toBeVisible();
-  // Starting with an empty server must remain valid after a reload.
+  // First setup requires a chat; the completed server survives reload.
   await page.getByRole("button", {name:"Connect Signal",exact:true}).click();
-  await expect(page.getByRole("heading", {name:"Build your first server"})).toBeVisible({timeout:15000});
-  await page.getByRole("button", {name:"Open inbox",exact:true}).click();
+  await expect(page.getByRole("heading", { name: "Create a server" })).toBeVisible({ timeout: 15000 });
+  await page.getByLabel("Server name", { exact: true }).fill("My server");
+  await page.getByRole("button", { name: "Choose chats", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Create server/ })).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Bridge builders$/ }).check();
+  await page.getByRole("button", { name: /^Create server/ }).click();
+  await page.getByRole("button", { name: "Open server", exact: true }).click();
   await expect(page.getByRole("heading", {name:"My server",exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", {name:"My server",exact:true})).toBeVisible();
-  await expect(page.getByRole("heading", {name:"Build your first server"})).toHaveCount(0);
+  await expect(page.getByRole("heading", {name:"Create a server"})).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -10,7 +10,7 @@ import { Body, Button, TextField } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
 
 import { selectionFeedback, successFeedback, reactionOpenFeedback, errorFeedback } from "./haptics";
-import type { Message } from "../src/api";
+import type { Message } from "../shared/types";
 export function NativeMessageActions({
   message: m,
   bubbleAnchor,

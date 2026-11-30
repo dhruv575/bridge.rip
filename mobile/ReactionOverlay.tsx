@@ -9,7 +9,7 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {GlassSurface} from "./GlassSurface";
 import {Body} from "../packages/ui/src/native";
 import {ActionButton} from "./Ui";
-import type {Message} from "../src/api";
+import type {Message} from "../shared/types";
 import Animated,{useSharedValue,useAnimatedStyle,withSpring,withTiming,cancelAnimation,ReduceMotion} from "react-native-reanimated";
 export function ReactionOverlay({visible,onClose,onDismiss,anchor,reactions,selected,onSelect,busy,onReact,error,children}:{visible:boolean;onClose:()=>void;onDismiss?:()=>void;anchor:RefObject<ComponentRef<typeof View>|null>;reactions:NonNullable<Message["reactions"]>;selected:string|null;onSelect:(v:string|null)=>void;busy:boolean;error?:string;onReact:(emoji:string,remove:boolean)=>void;children:ReactNode}) {
  const {width,height}=useWindowDimensions(),insets=useSafeAreaInsets();

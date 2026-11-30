@@ -1,12 +1,12 @@
 import {useRetainedRead} from "./useRetainedRead";
-import {searchScopeKey,searchScopeParams} from "../src/searchScope";
+import {searchScopeKey,searchScopeParams} from "../shared/searchScope";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import { Body } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
 import { EmptyState, Icon, LoadingRows } from "./Ui";
-import type { Message } from "../src/api";
-import {subscribeSearch} from "../src/searchHistory";
+import type { Message } from "../shared/types";
+import {subscribeSearch} from "../shared/searchHistory";
 
 export function InlineSearch({ query, group, groups, request, onSelect, sessionKey = "" }: {
   query: string; group?: string; groups?:string[]; sessionKey?:string;

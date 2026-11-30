@@ -2,7 +2,7 @@ import {useState} from "react";
 import {View,Text,useWindowDimensions} from "react-native";
 import {SafeAreaInsetsContext} from "react-native-safe-area-context";
 import {MessageBubble} from "../MessageBubble";
-import type {Message} from "../../src/api";
+import type {Message} from "../../shared/types";
 export function ReactionReview(){
  const query=new URLSearchParams(globalThis.location?.search),{height}=useWindowDimensions();
  const [active,setActive]=useState(false),[revision,setRevision]=useState(0);

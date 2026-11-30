@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@bridge/ui/Button";
 import { TextField } from "@bridge/ui/Field";
 import { currentVaultSecret, saveWebSecret } from "./webVault";
-import { publicKey } from "./vaultCrypto";
+import { publicKey } from "../shared/vaultCrypto";
 
 export function VaultUnlock({ id, expected }: { id:string; expected:string }) {
   const [key,setKey] = useState(""), [error,setError] = useState("");

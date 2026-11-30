@@ -3,13 +3,13 @@ import React, {useRef,useMemo} from "react";
 import { Image, Pressable, View } from "react-native";
 import { Body } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
-import { avatarColor } from "../src/avatarColor";
+import { avatarColor } from "../shared/avatarColor";
 import { SwipeMessage } from "./SwipeMessage";
 import { MessageContent } from "./MessageContent";
 import { MediaGallery } from "./MediaGallery";
 import { NativeMessageActions } from "./MessageActions";
 import { groupsWithPrevious } from "./messagePresentation";
-import type { Message } from "../src/api";
+import type { Message } from "../shared/types";
 
 function MessageBubbleContent({message:m,previous,direct,focused,attention,token,server,onReply,onHold,onClose,active,request,onRefresh,onError,onPerson,onQuote}: {
   message: Message;

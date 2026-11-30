@@ -1,19 +1,19 @@
 import {Onboarding} from "./Onboarding";
 import {BrandMark} from "./BrandMark";
-import { fetchWithDeadline } from "./request";
-import {warmSearch,setSearchActive} from "./searchHistory";
-import { mergeMessageDelta, type MessageDelta } from "./messageDelta";
+import { fetchWithDeadline } from "../shared/request";
+import {warmSearch,setSearchActive} from "../shared/searchHistory";
+import { mergeMessageDelta, type MessageDelta } from "../shared/messageDelta";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@bridge/ui/Button";
 import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { LoadingRows } from "./LoadingRows";
-import { reconcileMessages } from "./messageState";
+import { reconcileMessages } from "../shared/messageState";
 import { api, decodeResponse, type Group, type Message, type Member, type Upload } from "./api";
 import { ConnectView, InboxView } from "./Views";
 import { WorkspaceTools, type WorkspaceView } from "./WorkspaceTools";
 import { HistoryImport } from "./HistoryImport";
 import { VaultUnlock } from "./VaultControls";
-import { useServers } from "./useServers";
+import { useServers } from "../shared/useServers";
 import { ServerPicker } from "./ServerPicker";
 type Me = {
   id: string;

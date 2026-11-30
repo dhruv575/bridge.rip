@@ -1,4 +1,4 @@
-import {serverConversations} from "../src/serverScope";
+import {serverConversations} from "../shared/serverScope";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import * as Crypto from "expo-crypto";
@@ -7,8 +7,8 @@ import { colors } from "../packages/ui/src/native/tokens";
 import { Icon, ActionButton } from "./Ui";
 import { selectionFeedback } from "./haptics";
 import { ServerEditor, type ServerDraft } from "./ServerEditor";
-import type { useServers } from "../src/useServers";
-import type { Group } from "../src/api";
+import type { useServers } from "../shared/useServers";
+import type { Group } from "../shared/types";
 export function NativeServers({
   model,
   groups,

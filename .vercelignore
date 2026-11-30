@@ -1,7 +1,4 @@
 mobile/*
-# Root typechecks include tests for these dependency-free native helpers.
-!mobile/mediaDismissPolicy.ts
-!mobile/mediaJobs.ts
 .tools/
 .data/
 .env*

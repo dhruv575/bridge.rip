@@ -1,4 +1,4 @@
-import {captureMediaDismiss,commitMediaDismiss} from "./mediaDismissPolicy";
+import {captureMediaDismiss,commitMediaDismiss} from "../shared/mediaDismissPolicy";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View, Animated, PanResponder, AccessibilityInfo } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

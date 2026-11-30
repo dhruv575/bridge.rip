@@ -7,7 +7,7 @@ import { historySyncRoutes } from "./history-sync.ts";
 import { previewRoutes } from "./link-previews.ts";
 import { pairingRoutes } from "./pairing.ts";
 import { encryptedBytes } from "./vault.ts";
-import { nacl, decodeBase64 } from "../src/vaultCrypto.ts";
+import { nacl, decodeBase64 } from "../shared/vaultCrypto.ts";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
@@ -34,6 +34,7 @@ import { serverRoutes } from "./servers.ts";
 import { engagementRoutes } from "./engagement.ts";
 import { reactionSummary, quoteSummary } from "./message-context.ts";
 import { historyBatch, importHistory } from "./history.ts";
+import { PushDelivery, notificationRoutes } from "./notifications.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -50,13 +51,14 @@ export async function createApp(options: {
 }) {
   if (options.allowLegacyStorageForTests && process.env.NODE_ENV === "production") throw Error("Plaintext test mode is forbidden in production");
   const store = new Store(options.dir, options.allowLegacyStorageForTests);
+  const pushDelivery = new PushDelivery(store);
   const selfIdentities = new Map<string, { account: string; ids: string[] }>();
   let closing = false;
   const mediaTasks = new Map<string, Promise<void>>();
   const receive = (user: string, event: any) => {
     if(event?.envelope?.syncMessage?.readMessages){ingestReadSync(store,user,event);if(!event.envelope.dataMessage&&!event.envelope.syncMessage.sentMessage)return;}
     const task = (mediaTasks.get(user) ?? Promise.resolve())
-      .then(() => receiveMedia(store, user, event))
+      .then(() => receiveMedia(store, user, event, id => pushDelivery.enqueue(user, id, event)))
       .catch(() => {});
     mediaTasks.set(user, task);
     void task.finally(() => {
@@ -66,6 +68,7 @@ export async function createApp(options: {
   const signal = options.signal ?? new Signal(options.dir, receive);
   const readSync=new ReadSync(store,signal,user=>{const owner=store.user(user);return owner?refresh(owner):Promise.reject(Error("Account unavailable"));});
   const readTimer=setInterval(()=>void readSync.flush().catch(()=>{}),2000);readTimer.unref();
+  const pushTimer=setInterval(()=>void pushDelivery.flush().catch(()=>{}),2000);pushTimer.unref();
   const app = Fastify({ logger: false, bodyLimit: 32000, trustProxy: false });
   const origin =
     options.origin ?? process.env.PUBLIC_ORIGIN ?? "http://localhost:4310";
@@ -207,6 +210,7 @@ export async function createApp(options: {
     );
   }
   fileRoutes(app, store, refresh);
+  notificationRoutes(app, store);
   collectionRoutes(app, store);
   catalogRoutes(app, store);
   pairingRoutes(app, store);
@@ -1204,9 +1208,11 @@ export async function createApp(options: {
     clearInterval(interval);
     clearInterval(maintain);
     clearInterval(readTimer);
+    clearInterval(pushTimer);
     signal.close();
     await readSync.close();
     await Promise.allSettled(mediaTasks.values());
+    await pushDelivery.close();
     store.db.close();
   });
   return { app, store, signal };

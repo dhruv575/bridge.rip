@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchWithDeadline } from "../request";
+import { fetchWithDeadline } from "../../shared/request";
 import { loadSessionSnapshot } from "../sessionBootstrap";
 
 test("first snapshot resolves own UUID after the group refresh", async()=>{

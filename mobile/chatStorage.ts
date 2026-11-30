@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
-import {ChatStore} from "../src/chatStore";
+import {ChatStore} from "../shared/chatStore";
 let current:ChatStore|undefined;
 let generation=0;
 let writes=Promise.resolve();

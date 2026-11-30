@@ -61,11 +61,12 @@ function pointers(
   for (const v of Object.values(value)) pointers(v, found, depth + 1);
   return found;
 }
-export async function receiveMedia(store: Store, user: string, event: any) {
+export async function receiveMedia(store: Store, user: string, event: any, onMessage?: (id: string) => void) {
   const ids = pointers(event);
   try {
     const messageId = ingest(store, user, event);
     if (!messageId) return;
+    onMessage?.(messageId);
     const m =
       event.envelope?.dataMessage ?? event.envelope?.syncMessage?.sentMessage;
     for (const a of (Array.isArray(m?.attachments) ? m.attachments : []).slice(

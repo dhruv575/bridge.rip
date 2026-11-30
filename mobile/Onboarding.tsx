@@ -26,7 +26,7 @@ import {
   serverArtwork,
 } from "../src/serverArtwork";
 import { saveServerWithDeadline } from "./serverSave";
-import type { useServers } from "../src/useServers";
+import type { useServers } from "../shared/useServers";
 
 const ink = "#f3f1eb",
   muted = "#a3a3a3",

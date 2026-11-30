@@ -1,8 +1,8 @@
-import { createVaultDecoder } from "./vaultDecoder";
-import {clearSearchHistory} from "./searchHistory";
+import { createVaultDecoder } from "../shared/vaultDecoder";
+import {clearSearchHistory} from "../shared/searchHistory";
 import {installWebSearchCache} from "./webSearchCache";
-import { makeSecret, publicKey, open, unlockTree, decodeBase64 } from "./vaultCrypto";
-import { clearLocalHistory } from "./localHistory";
+import { makeSecret, publicKey, open, unlockTree, decodeBase64 } from "../shared/vaultCrypto";
+import { clearLocalHistory } from "../shared/localHistory";
 
 let secret = "";
 let owner = "";

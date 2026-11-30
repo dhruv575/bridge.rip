@@ -1,4 +1,4 @@
-import {configureSearchStorage} from "./searchHistory";
+import {configureSearchStorage} from "../shared/searchHistory";
 export function installWebSearchCache(owner:string,secret:string,isCurrent:()=>boolean){
  const key=crypto.subtle.digest("SHA-256",new TextEncoder().encode("Bridge search cache v1\0"+secret)).then(bytes=>crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["encrypt","decrypt"]));
  const db=()=>new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open("bridge-search",1);r.onupgradeneeded=()=>r.result.createObjectStore("snapshots");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});

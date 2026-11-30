@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {createApp} from "../server/app.ts";
-import {serverConversations} from "../src/serverScope.ts";
+import {serverConversations} from "../shared/serverScope.ts";
 
 test("automatic history jobs are server-scoped, leased, idempotent and cannot read account content",async t=>{
  const dir=mkdtempSync(join(tmpdir(),"bridge-history-sync-"));

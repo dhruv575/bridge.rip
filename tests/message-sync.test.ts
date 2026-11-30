@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createApp} from "../server/app.ts";
-import {mergeMessageDelta} from "../src/messageDelta.ts";
+import {mergeMessageDelta} from "../shared/messageDelta.ts";
 test("bounded sync preserves updates, deletions, expiry, pagination and authorization",async t=>{
  const dir=mkdtempSync(join(tmpdir(),"bridge-delta-"));let joined=true;
  const {app,store}=await createApp({dir,allowLegacyStorageForTests:true,signal:{close(){},async call(_u,method){return method==="listGroups"?[{id:"a",name:"A",isMember:joined,members:[{uuid:"alice"}]}]:[];}}});

@@ -1,13 +1,11 @@
+import { finishOnboarding } from "./onboarding";
 import { test, expect } from "@playwright/test";
 
 test("servers organize shared channels, persist, edit and delete without losing history", async ({ page }) => {
   test.setTimeout(90000);
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Signal", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Build your first server" })).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
-  await page.getByRole("checkbox", { name: "San Francisco" }).check();
-  await page.getByRole("button", { name: "Open inbox" }).click();
+  await finishOnboarding(page, ["Bridge builders","San Francisco"]);
   await expect(page.getByRole("button", {name:"Open server channels",exact:true})).toBeVisible();
   await expect(page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Home",exact:true})).toHaveCount(0);
   await expect(page.getByRole("navigation", {name:"Workspace navigation"}).getByRole("button", {name:"Settings",exact:true})).toHaveCount(0);

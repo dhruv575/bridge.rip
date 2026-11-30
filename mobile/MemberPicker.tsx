@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
 import { Body } from "../packages/ui/src/native";
 import { colors } from "../packages/ui/src/native/tokens";
-import type { Member } from "../src/api";
+import type { Member } from "../shared/types";
 import { AppSheet, EmptyState, Icon, LoadingRows } from "./Ui";
 import { saveServerWithDeadline } from "./serverSave";
 

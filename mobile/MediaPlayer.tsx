@@ -20,7 +20,7 @@ import {
   removeMedia,
   shareMedia,
 } from "./mediaFiles";
-import type { SharedFile } from "../src/api";
+import type { SharedFile } from "../shared/types";
 const clock = (n: number) =>
   `${Math.floor(Math.max(0, n) / 60)}:${String(Math.floor(Math.max(0, n) % 60)).padStart(2, "0")}`;
 export function VideoViewer({

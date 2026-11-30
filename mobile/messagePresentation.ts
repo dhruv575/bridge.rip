@@ -1,4 +1,4 @@
-import type { Message } from "../src/api";
+import type { Message } from "../shared/types";
 
 const identity = (value: string) => value.trim().replace(/^aci:/i, "").toLowerCase();
 

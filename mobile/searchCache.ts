@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
-import {configureSearchStorage} from "../src/searchHistory";
+import {configureSearchStorage} from "../shared/searchHistory";
 export function installNativeSearchCache(owner:string,secret:string,isCurrent:()=>boolean){
  const key=Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,"Bridge search cache v1\0"+secret,{encoding:Crypto.CryptoEncoding.HEX}).then(hex=>Crypto.AESEncryptionKey.import(hex,"hex"));
  const aad=(scope:string)=>new TextEncoder().encode("bridge-search-v1:"+owner+":"+scope);

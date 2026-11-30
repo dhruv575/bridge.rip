@@ -9,7 +9,7 @@ import {GlassMenu,MenuItem} from "../GlassMenu";
 import {ActionButton} from "../Ui";
 import {ConversationMotion,type ConversationOrigin} from "../ConversationMotion";
 import {InboxLanding} from "../InboxLanding";
-import type {Group} from "../../src/api";
+import type {Group} from "../../shared/types";
 const groups:Group[]=[{id:"one",name:"Weekend people",kind:"group",preview:"See you Saturday",updated:1},{id:"two",name:"Design studio",kind:"group",preview:"New ideas",updated:2}];
 export function MotionReview(){
  const [query,setQuery]=useState("first"),[account,setAccount]=useState("A"),[replay,setReplay]=useState(0),[selected,setSelected]=useState<Group|null>(null),[origin,setOrigin]=useState<ConversationOrigin|null>(null),[menu,setMenu]=useState(false),[scope,setScope]=useState(0);

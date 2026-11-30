@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {ChatStore,type PendingSend} from "../src/chatStore.ts";
-import {mergeMessageDelta} from "../src/messageDelta.ts";
-import type {Message} from "../src/api.ts";
+import {ChatStore,type PendingSend} from "../shared/chatStore.ts";
+import {mergeMessageDelta} from "../shared/messageDelta.ts";
+import type {Message} from "../shared/types.ts";
 const message=(id:string,expires:number|null=null):Message=>({id,sender:"a",body:"private text",timestamp:Date.now(),outgoing:0,expires});
 const pending:PendingSend={id:"stable-request",group:"g",body:"hello",uploads:[],mentions:[],created:Date.now(),state:"sending"};
 test("chat archive restores bounded history and reconciles deletion before reuse",async()=>{
@@ -38,7 +38,7 @@ test("failed durable enqueue cannot leave a second phantom send and old owners c
 
 
 test("pending send publishes confirmation directly, never fetches history, and retries the same ID",async()=>{
- const {sendPending}=await import("../src/sendPending.ts");
+ const {sendPending}=await import("../shared/sendPending.ts");
  let disk:any,requests:any[]=[],confirmed:any,updates=0;
  const store=new ChatStore({read:async()=>disk,write:async v=>{disk=structuredClone(v);}});
  await store.enqueue(pending);
@@ -50,7 +50,7 @@ test("pending send publishes confirmation directly, never fetches history, and r
  assert.equal(requests.length,2);assert.equal(requests[0].requestId,requests[1].requestId);assert.ok(updates>=4);
 });
 test("late send confirmation cannot update another account",async()=>{
- const {sendPending}=await import("../src/sendPending.ts");
+ const {sendPending}=await import("../shared/sendPending.ts");
  const store=new ChatStore({read:async()=>undefined,write:async()=>{}});await store.enqueue(pending);
  let current=true,confirmed=false;
  await sendPending(pending,store,async()=>{current=false;return {timestamp:1,message:message("m")};},()=>current,()=>{},()=>{confirmed=true;});

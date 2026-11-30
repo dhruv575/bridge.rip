@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePairingCode, pairingQrPayload } from "../src/pairingCode.ts";
-import { makeSecret, wrapSecret, unwrapSecret } from "../src/vaultCrypto.ts";
+import { parsePairingCode, pairingQrPayload } from "../shared/pairingCode.ts";
+import { makeSecret, wrapSecret, unwrapSecret } from "../shared/vaultCrypto.ts";
 
 test("QR and paste preserve the transfer key without a network URL", () => {
   const transferKey = makeSecret();

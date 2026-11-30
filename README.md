@@ -1,6 +1,23 @@
 # Bridge
 
-A standalone, passwordless inbox for your selected Signal groups. React web app, Electron desktop shell, Expo/React Native iOS client, and a Node 24/Fastify backend. The clients and backend build from this repository alone.
+**Turn your Signal groups into an organized workspace.**
+
+Bridge is for communities and teams whose conversations already live in Signal but need a calmer way to find channels, follow replies, search history and catch up. Group related chats into servers, use the same connection on your laptop and iPhone, and keep Signal as the messaging network.
+
+- Organize existing groups and eligible DMs into workspaces.
+- Find messages and shared files with search that runs on your device.
+- Reply, react and share photos/files across web, desktop and iOS.
+- Self-host the linked endpoint when you want to control the infrastructure.
+
+<img src="docs/images/chat-preview.png" width="340" alt="Bridge conversation showing replies, reactions and highlighted mentions" />
+
+*Real chat components rendered in a browser with synthetic demo messages; this is not a physical iPhone capture.*
+
+**Privacy first decision:** the Bridge server is a linked Signal device and can read live messages. Encrypted history does not remove that trust. Read the [trust model](#trust-model) or [privacy options and scaling plan](docs/PRIVACY_AND_SCALING.md) before linking.
+
+[Self-host](docs/SELF_HOSTING.md) ? [Contribute](CONTRIBUTING.md) ? [Architecture](docs/SYSTEM_AND_INVARIANTS.md) ? [Shared code](shared/README.md)
+
+The React web app, Electron shell, Expo/React Native client and Node/Fastify backend build from this repository alone.
 
 Contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md). Security reporting: [SECURITY.md](SECURITY.md). Fork and hosting setup: [SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
@@ -8,11 +25,11 @@ Deployment and current iOS release status: [deployment guide](docs/DEPLOYMENT.md
 
 ## Status and boundaries
 
-Bridge supports multiple servers sharing Signal channels, eligible DMs, encrypted retained history, text/photos/files, reactions/replies, local search and Library, QR device pairing, and native media/gesture controls. Calls and background push notifications are not implemented. Bridge tracks read positions and synchronizes supported Signal read events. Browser and mobile clients synchronize while open. Automatic history jobs use a configured Windows Signal Desktop source; they cannot recover content missing from that installation, and historical attachment bytes are not restored.
+Bridge supports multiple servers sharing Signal channels, eligible DMs, encrypted retained history, text/photos/files, reactions/replies, local search and Library, QR device pairing, and native media/gesture controls. Calls are not implemented. Push delivery and notification actions require the new native 0.1.3 runtime and configured push credentials; existing 0.1.2 binaries cannot gain them through OTA. Replies unlock/open Bridge to send using its protected session. Bridge tracks read positions and synchronizes supported Signal read events. Browser and mobile clients synchronize while open. Automatic history jobs use a configured Windows Signal Desktop source; they cannot recover content missing from that installation, and historical attachment bytes are not restored.
 
 See [the system architecture and invariants](docs/SYSTEM_AND_INVARIANTS.md) for the current security boundaries, data flow, history jobs, synchronization, UI contracts and regression coverage.
 
-Automated tests use a fake Signal transport and do not prove delivery through Signal. `scripts/signal-smoke.ts` exercises the real executable and Signal provisioning service without linking an account or sending a message. A full round trip requires the account owner to scan a QR and explicitly choose a test group.
+Automated tests use a fake Signal transport and do not prove delivery through Signal. `scripts/signal-smoke.ts` exercises the real executable and Signal provisioning service without linking an account or sending a message. Real-account round-trip testing is not part of the automated suite. Synthetic tests cover authorization, durable queues, provider failures, reconnect/sync and idempotent sends without messaging ordinary chats.
 
 ## Trust model
 
@@ -48,7 +65,7 @@ Run `railway up --service bridge --detach`, then verify that exact deployment re
 - **macOS:** Run `npm ci && npm run desktop:mac` on a Mac. Distribution requires Apple signing/notarization credentials; a Windows build is not macOS validation.
 - **iOS:** `npm ci --prefix mobile`, then `npm start --prefix mobile`. The hosted backend is configured by default; override `EXPO_PUBLIC_BRIDGE_URL` at build time. Connect through Signal, with no separate login. `npm run export --prefix mobile` validates bundling, not installation. Run EAS build on an authorized Expo/Apple account to produce a signed IPA/TestFlight build. No Apple submission is made by these scripts.
 
-The desktop backend defaults to the pilot Railway URL. Override with `BRIDGE_URL` or a `server.json` containing `{"url":"https://your-server"}` in Electron’s app user-data directory. No user password is embedded in the binary.
+The desktop shell retains the legacy `https://coslack.co` origin for installed-session compatibility. Override with `BRIDGE_URL` or a `server.json` containing `{"url":"https://your-server"}` in Electron’s app user-data directory. No user password is embedded in the binary.
 
 ## Validation
 

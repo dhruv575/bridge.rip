@@ -1,8 +1,8 @@
 import {installNativeChats,closeNativeChats} from "./chatStorage";
-import {createVaultDecoder} from "../src/vaultDecoder";
-import {clearSearchHistory} from "../src/searchHistory";
+import {createVaultDecoder} from "../shared/vaultDecoder";
+import {clearSearchHistory} from "../shared/searchHistory";
 import {installNativeSearchCache} from "./searchCache";
-import { fetchWithDeadline } from "./request";
+import { fetchWithDeadline } from "../shared/request";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
 import {
@@ -12,8 +12,8 @@ import {
   unlockTree,
   open,
   decodeBase64,
-} from "../src/vaultCrypto";
-import { clearLocalHistory } from "../src/localHistory";
+} from "../shared/vaultCrypto";
+import { clearLocalHistory } from "../shared/localHistory";
 nacl.setPRNG((target, length) => target.set(Crypto.getRandomBytes(length)));
 const options = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,

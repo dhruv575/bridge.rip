@@ -4,7 +4,7 @@ import {Body,Button} from "../../packages/ui/src/native";
 import {PendingMessage} from "../PendingMessage";
 import {MediaGallery} from "../MediaGallery";
 import {MediaPlayer} from "../MediaPlayer";
-import type {PendingSend} from "../../src/chatStore";
+import type {PendingSend} from "../../shared/chatStore";
 export function DeliveryReview(){
  const [pending,setPending]=useState<PendingSend>({id:"preview",group:"g",body:"I'll bring the prototype.",uploads:[{id:"attachment",name:"Design notes.pdf",mime:"application/pdf",size:100}],mentions:[],created:Date.now(),state:"sending"});
  return <ScrollView contentContainerStyle={{padding:16,gap:16}}>

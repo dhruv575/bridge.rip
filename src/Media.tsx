@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@bridge/ui/Button";
 import { Icon } from "./Icons";
 import { SharedFiles } from "./RichMessage";
-import type { SharedFile, Message } from "./api";
+import type { SharedFile, Message } from "../shared/types";
 
 // Group identity is distinct from the person avatar.
 export function GroupPicture({

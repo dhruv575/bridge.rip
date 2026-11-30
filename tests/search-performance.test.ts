@@ -1,9 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {clearSearchHistory,configureSearchStorage,searchHistoryQuery,subscribeSearch,setSearchActive} from "../src/searchHistory.ts";
-import {createVaultDecoder} from "../src/vaultDecoder.ts";
-import {makeSecret,publicKey,seal} from "../src/vaultCrypto.ts";
-import {mergeMessageDelta} from "../src/messageDelta.ts";
+import {clearSearchHistory,configureSearchStorage,searchHistoryQuery,subscribeSearch,setSearchActive} from "../shared/searchHistory.ts";
+import {createVaultDecoder} from "../shared/vaultDecoder.ts";
+import {makeSecret,publicKey,seal} from "../shared/vaultCrypto.ts";
+import {mergeMessageDelta} from "../shared/messageDelta.ts";
 
 test("search returns recent matches before the archive, resumes only while observed, and scopes requests",async()=>{
  clearSearchHistory();let pages=0,change!:()=>void;const update=new Promise<void>(r=>change=r);

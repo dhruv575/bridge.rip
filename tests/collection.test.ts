@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {Store} from '../server/store.ts';
 import {collectionRoutes} from '../server/collection.ts';
-import {makeSecret,publicKey,open,unlockTree} from '../src/vaultCrypto.ts';
+import {makeSecret,publicKey,open,unlockTree} from '../shared/vaultCrypto.ts';
 test('private collection encrypts content, isolates owners, retries safely, and deletes stored media',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'bridge-collection-')),store=new Store(dir),app=Fastify();
  const user=store.addDevice(),other=store.addDevice(),token=store.issueSession(user),otherToken=store.issueSession(other),secret=makeSecret();store.vault.migrate(user,publicKey(secret));

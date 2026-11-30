@@ -1,4 +1,4 @@
-import {serverConversations} from "./serverScope";
+import {serverConversations} from "../shared/serverScope";
 import { BrandMark } from "./BrandMark";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { CheckboxField, TextField } from "@bridge/ui/Field";
 import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { api, type Group } from "./api";
 import { Icon } from "./Icons";
-import type { useServers } from "./useServers";
+import type { useServers } from "../shared/useServers";
 
 export function ServerPicker({ model, groups, onSelect, editRequest = 0 }: { model: ReturnType<typeof useServers>; groups: Group[]; onSelect: (id: string) => void; editRequest?: number }) {
   const [editing, setEditing] = useState<{ requestId?:string; id?: string; name: string; icon?: string | null; channels: string[] } | null>(null);

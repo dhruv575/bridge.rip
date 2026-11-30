@@ -7,8 +7,8 @@ import {Store} from "../server/store.ts";
 import {createApp} from "../server/app.ts";
 import {ingest} from "../server/ingest.ts";
 import {saveFile} from "../server/files.ts";
-import {seal,open,makeSecret,publicKey,wrapSecret,unwrapSecret,unlockTree} from "../src/vaultCrypto.ts";
-import {localHistoryQuery} from "../src/localHistory.ts";
+import {seal,open,makeSecret,publicKey,wrapSecret,unwrapSecret,unlockTree} from "../shared/vaultCrypto.ts";
+import {localHistoryQuery} from "../shared/localHistory.ts";
 
 test("NaCl envelopes reject tampering, wrong keys and context substitution; transfer keys never need the server",()=>{
   const secret=makeSecret(), transfer=makeSecret();

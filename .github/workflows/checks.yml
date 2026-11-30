@@ -27,6 +27,7 @@ jobs:
       - run: npm run build-storybook
       - run: npx playwright install --with-deps chromium
       - run: node tests/onboarding-browser.mjs
+      - run: npm run test:browser
   desktop:
     runs-on: windows-latest
     timeout-minutes: 10

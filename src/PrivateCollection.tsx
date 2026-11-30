@@ -2,7 +2,7 @@ import {CatalogGallery} from "./CatalogGallery";
 import {useEffect,useRef,useState} from 'react';
 import {api,decodeResponse} from './api';
 import {decodeVaultResponse,privateBlob} from './webVault';
-import {fetchWithDeadline} from './request';
+import {fetchWithDeadline} from '../shared/request';
 import {PrivateImage} from './PrivateMedia';
 import {Icon} from './Icons';
 import './private-collection.css';

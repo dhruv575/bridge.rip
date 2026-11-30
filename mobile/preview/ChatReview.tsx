@@ -8,7 +8,7 @@ import {MessageBubble} from "../MessageBubble";
 import {ChatComposer} from "../ChatComposer";
 import {ActionButton} from "../Ui";
 import {messageAttention} from "../messagePresentation";
-import type {Message} from "../../src/api";
+import type {Message} from "../../shared/types";
 
 const stamp=new Date(2026,10,24,15,41).getTime();
 const rows:Message[]=[

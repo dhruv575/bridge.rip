@@ -1,10 +1,10 @@
-import {searchScopeKey,searchScopeParams} from "./searchScope";
+import {searchScopeKey,searchScopeParams} from "../shared/searchScope";
 import {useEffect,useState} from "react";
 import {HighlightedEmojiText} from "./Emoji";
 import {api,type Message} from "./api";
 import {Icon} from "./Icons";
 import {LoadingRows} from "./LoadingRows";
-import {subscribeSearch} from "./searchHistory";
+import {subscribeSearch} from "../shared/searchHistory";
 export function InlineSearch({query,group,groups,onSelect}:{query:string;group?:string;groups?:string[];onSelect:(id:string)=>void}){
  const scope=searchScopeKey(group,groups);
  const [data,setData]=useState<{messages:(Message&{groupName?:string})[];total:number;hasMore:boolean;indexing?:boolean;indexed?:number}|null>(null),[error,setError]=useState(""),[offset,setOffset]=useState(0),[retry,setRetry]=useState(0);

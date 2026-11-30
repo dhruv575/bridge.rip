@@ -1,14 +1,14 @@
 import {PrivateCollection} from "./PrivateCollection";
-import { mentionAt } from "./mentionRanges";
-import {conversationSuggestions} from "./conversationSuggestions";
-import {useReadReceipt} from "./useReadReceipt";
+import { mentionAt } from "../shared/mentionRanges";
+import {conversationSuggestions} from "../shared/conversationSuggestions";
+import {useReadReceipt} from "../shared/useReadReceipt";
 import {api} from "./api";
 import {ChatMessageContent} from "./ChatMessageContent";
 import { InlineSearch } from "./InlineSearch";
 import { IconMenu } from "./IconMenu";
-import { historyLabel } from "./historyStatus";
-import type { HistoryStatus } from "./useServers";
-import { belongsToServer, type ServerScope } from "./serverScope";
+import { historyLabel } from "../shared/historyStatus";
+import type { HistoryStatus } from "../shared/useServers";
+import { belongsToServer, type ServerScope } from "../shared/serverScope";
 import { LoadingRows } from "./LoadingRows";
 import type { ReactNode } from "react";
 import { MessageActions, QuotedMessage } from "./MessageActions";
@@ -34,7 +34,7 @@ import type {
   Mention,
   Upload,
   SendOptions,
-} from "./api";
+} from "../shared/types";
 type Draft = {
   body: string;
   mentions: Mention[];

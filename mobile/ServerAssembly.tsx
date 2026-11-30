@@ -11,7 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import type { Group } from "../src/api";
+import type { Group } from "../shared/types";
 const ink = "#f3f1eb",
   muted = "#a3a3a3";
 function Label({ style, ...props }: React.ComponentProps<typeof Text>) {

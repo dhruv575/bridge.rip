@@ -3,7 +3,7 @@ import { decodeVaultResponse } from "./webVault";
 import { SkeletonBlock } from "@bridge/ui/SkeletonBlock";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { Button } from "@bridge/ui/Button";
-import type { Message, SharedFile } from "./api";
+import type { Message, SharedFile } from "../shared/types";
 import { Icon } from "./Icons";
 import { HighlightedEmojiText } from "./Emoji";
 export function safeLink(value: string) {
@@ -16,7 +16,7 @@ export function safeLink(value: string) {
     return null;
   }
 }
-export { editMentions } from "./mentionRanges";
+export { editMentions } from "../shared/mentionRanges";
 export function RichText({
   message,
   onPerson,

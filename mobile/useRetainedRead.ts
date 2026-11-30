@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {recoverRead,isTransientReadError} from "../src/readRecovery";
+import {recoverRead,isTransientReadError} from "../shared/readRecovery";
 
 /** Retain only within an authorized surface. Old query results are explicitly stale. */
 export function useRetainedRead<T>(scope:string,key:string,read:()=>Promise<T>,revision=0) {

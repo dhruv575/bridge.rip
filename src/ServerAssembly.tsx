@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Group } from "./api";
+import type { Group } from "../shared/types";
 import "./serverAssembly.css";
 export function ServerAssembly({
   icon,

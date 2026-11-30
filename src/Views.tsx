@@ -7,7 +7,7 @@ import { CheckboxField, TextAreaField, TextField } from "@bridge/ui/Field";
 import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { BrandMark } from "./BrandMark";
 import { useEffect, useRef, useState } from "react";
-import type { Group, Message } from "./api";
+import type { Group, Message } from "../shared/types";
 import { Icon } from "./Icons";
 export function ConnectView({
   link,

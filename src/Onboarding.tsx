@@ -2,7 +2,7 @@ import { ServerAssembly } from "./ServerAssembly";
 import { useEffect, useRef, useState } from "react";
 import { GroupPicture } from "./Media";
 import { useFirstServer } from "./useFirstServer";
-import type { useServers } from "./useServers";
+import type { useServers } from "../shared/useServers";
 import { PairPhone } from "./PairPhone";
 import "./onboarding.css";
 import {

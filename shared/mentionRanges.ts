@@ -1,4 +1,4 @@
-import type { Mention } from "./api";
+import type { Mention } from "./types";
 export function editMentions(
   before: string,
   after: string,
@@ -34,5 +34,7 @@ export function editMentions(
 export function mentionAt(text: string, start: number, end = start) {
   if (start !== end) return null;
   const match = /(?:^|\s)@([^\s@]*)$/.exec(text.slice(0, start));
-  return match ? { start: start - match[1].length - 1, end: start, query: match[1] } : null;
+  return match
+    ? { start: start - match[1].length - 1, end: start, query: match[1] }
+    : null;
 }

@@ -1,9 +1,9 @@
-import {parsePairingCode} from "./pairingCode";
+import {parsePairingCode} from "../shared/pairingCode";
 import {useState} from "react";
 import {Button} from "@bridge/ui/Button";
 import {TextField} from "@bridge/ui/Field";
 import {rawApi} from "./api";
-import {publicKey,unwrapSecret} from "./vaultCrypto";
+import {publicKey,unwrapSecret} from "../shared/vaultCrypto";
 import {saveWebSecret} from "./webVault";
 export function PairExisting({onCancel}:{onCancel:()=>void}){
  const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
