@@ -54,10 +54,14 @@ export function GlassMenu({
     }
     let alive=true;
     Keyboard.dismiss();
-    if(anchor?.current)anchor.current.measureInWindow((x,y,w,h)=>{if(alive){setPoint({x:x+w,y:y+h});setPresent(true);}});
-    else setPresent(true);
+    const measure=()=>{
+      if(anchor?.current)anchor.current.measureInWindow((x,y,w,h)=>{if(alive){setPoint({x:x+w,y:y+h});setPresent(true);}});
+      else setPresent(true);
+    };
+    measure();
+    const hidden=Keyboard.addListener("keyboardDidHide",measure);
     progress.set(withTiming(1,{duration:240,reduceMotion:ReduceMotion.System}));
-    return()=>{alive=false;};
+    return()=>{alive=false;hidden.remove();};
   }, [visible]);
   const panelWidth = Math.min(320, width - 32),
     maxHeight = Math.max(180, height - keyboard - insets.top - insets.bottom - 32);

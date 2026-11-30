@@ -237,7 +237,7 @@ function Screen() {
   const visibleMessages=messagesOwner===token+":"+(group?.id??"")?messages:[];
   const newestFirst=useMemo(()=>[...visibleMessages].reverse(),[visibleMessages]);
   const searchOrigin=useRef(false);
-  function openSearch(scope?:string){if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
+  function openSearch(scope?:string){setConversationOrigin(null);if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
   function closeSearch(restore=false){Keyboard.dismiss();setSearching(false);setSearchText("");if(restore)setDrawerOpen(searchOrigin.current);}
   function jumpLatest(){setJump(null);nearBottom.current=true;dragging.current=false;setShowLatest(false);setNewMessages(0);scroll.current?.scrollToOffset({offset:0,animated:true});}
   function openSearchMessage(m:SharedMessage){const target=groups.find(g=>g.id===m.groupId);if(!target)return;closeSearch();nearBottom.current=false;setJump({id:m.id,group:m.groupId!,timestamp:m.timestamp});setGroup(target);}
@@ -578,6 +578,7 @@ function Screen() {
     }
   }
   async function openDirect(recipient: string) {
+    setConversationOrigin(null);
     const result = await request("/direct", { recipient });
     const gs = await request("/groups");
     setGroups(gs);
