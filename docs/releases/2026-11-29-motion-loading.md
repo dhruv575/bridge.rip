@@ -24,6 +24,15 @@ No native dependencies, app version, runtime or backend behavior changed. Server
 
 ## Publication
 
-Prepared for one compatible iOS production update on runtime `0.1.2`. Publication receipt will be recorded after EAS and update-endpoint verification.
+Published exactly one compatible iOS production update on runtime `0.1.2` at `2026-11-30T02:49:09.003Z` (November 29 Pacific).
+
+- Source: `d64a400be3ecfba611a6d98a3bd82e0e8016b321`, clean working tree, pushed to `main`.
+- Group: `46360ac4-2ab2-47e2-9a45-fcec791d694f`.
+- iOS update: `01a22a5b-308b-7c28-825b-efa3b6d98f63`.
+- EAS production channel independently read back active/unpaused, correct group, runtime, source and production environment.
+- Device update endpoint returned HTTP 200 and the exact update/project/runtime at `2026-11-30T02:50:16.943Z`, using the required multipart update protocol.
+- Local receipts: `.tools/motion-ota-result.json`, `.tools/motion-ota-channel.json`, `.tools/motion-ota-endpoint.json`. Publication is verified; installation on a specific phone is not.
+
+No second OTA or new binary was published. No manual Railway or Vercel deployment was performed.
 
 Rollback target: update group `33ddc82a-1cba-4968-a84a-3650c176123d` (November 24, runtime `0.1.2`).

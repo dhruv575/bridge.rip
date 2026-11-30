@@ -1,6 +1,6 @@
 # Deployment and release baseline
 
-Last checked: November 24, 2026. Historical release notes describe events at the time; this file is the current operational reference. Local source is not proof of what a device has installed.
+Last OTA check: November 29, 2026; binary/Apple checks remain dated November 24 below. Historical release notes describe events at the time; this file is the current operational reference. Local source is not proof of what a device has installed.
 
 ## Services
 
@@ -29,7 +29,11 @@ The legacy `coslack.co` domain exists for older clients/sessions. Browser cookie
 - Native dependencies, plugins, permissions or native configuration changes require an app-version bump and new binary. An unchanged app version does not automatically prove native compatibility.
 - Compatible JavaScript/assets can ship through OTA. A backend or Vercel deployment does not publish an iOS update.
 
-## Verified release state
+## Current OTA
+
+Production is active and serves iOS update group `46360ac4-2ab2-47e2-9a45-fcec791d694f`, runtime `0.1.2`, from clean source `d64a400be3ecfba611a6d98a3bd82e0e8016b321`. Published November 29 Pacific (`2026-11-30T02:49:09Z`), it includes the split splash, onboarding/chat/menu/workspace motion and loading continuity. Channel readback and the device update endpoint independently confirmed exact update `01a22a5b-308b-7c28-825b-efa3b6d98f63`. No new binary. See [motion and loading release](releases/2026-11-29-motion-loading.md) for checks, known stale web tests, device-verification limits and rollback target.
+
+## Verified binary and prior release state
 
 Read-only EAS and App Store Connect checks on November 24:
 
@@ -41,7 +45,7 @@ Read-only EAS and App Store Connect checks on November 24:
 
 Build 13 EAS ID: `21589de1-9b9d-45e0-9628-d78496ee462f`; Apple build ID: `0a6d9695-50ab-49d6-b961-9644eafcc52f`. Minimum iOS version reported by Apple: 16.4.
 
-The active production channel points to the production branch. Latest iOS update group: `33ddc82a-1cba-4968-a84a-3650c176123d`, runtime `0.1.2`, message "Approved sidebar onboarding with Bridge icon family and custom uploads," published November 24 from clean source `f641e240a02623a4cc7140444b081f53088cb240`. The production update endpoint returned exact update `01a20f61-109e-7326-8d7c-8bd5fc1720d3`. Vercel deployment `dpl_35JHHF6uGDQwYxQL5iQ5pxnnYVBm` is READY and aliased to bridge.rip; the live mock flow and same-origin API health passed. Railway remains at deployment `1062bffa-73a1-4215-8d20-98bc7a43c155`. This establishes publication, not installation on a specific phone. See [approved onboarding release](releases/2026-11-24-approved-onboarding.md).
+At the November 24 check, the production channel pointed to the production branch with iOS update group: `33ddc82a-1cba-4968-a84a-3650c176123d`, runtime `0.1.2`, message "Approved sidebar onboarding with Bridge icon family and custom uploads," published November 24 from clean source `f641e240a02623a4cc7140444b081f53088cb240`. The production update endpoint returned exact update `01a20f61-109e-7326-8d7c-8bd5fc1720d3`. Vercel deployment `dpl_35JHHF6uGDQwYxQL5iQ5pxnnYVBm` is READY and aliased to bridge.rip; the live mock flow and same-origin API health passed. Railway remains at deployment `1062bffa-73a1-4215-8d20-98bc7a43c155`. This establishes publication, not installation on a specific phone. See [approved onboarding release](releases/2026-11-24-approved-onboarding.md).
 
 Earlier releases were uploaded from a dirty working tree. Their recorded commit `1ede3d83ac997e4b4f9df33c8f9bdf4165612ffa` does not reproduce the complete release. The repository baseline preserves the current source; it is not asserted to be byte-identical to those artifacts.
 
