@@ -1,8 +1,8 @@
 # Open-source preparation
 
-The repository remains private. Contribution infrastructure is prepared, but an open-source license has not been applied: permission to redistribute the inherited UI code and artwork is awaiting the owner's confirmation. MIT is the proposed permissive license. Do not describe the repository as open source until the license decision is complete.
+The owner confirmed permission to release the inherited UI code and artwork under MIT. The root LICENSE now applies to Bridge source, including packages/ui; third-party components retain their own licenses as recorded in THIRD_PARTY_NOTICES.md.
 
-The UI now lives in `packages/ui` as `@bridge/ui`, with no private-repository sync command or external image-CDN rewriting. Existing component behavior, CSS values, SVG geometry and fonts are preserved. Installed-app identifiers are intentionally retained for upgrade continuity; forks should follow SELF_HOSTING.md. Historical commits still contain predecessor names and code. No history rewrite or visibility change was performed.
+The UI now lives in `packages/ui` as `@bridge/ui`, with no private-repository sync command or external image-CDN rewriting. Existing component behavior, CSS values, SVG geometry and fonts are preserved. Installed-app identifiers are intentionally retained for upgrade continuity; forks should follow SELF_HOSTING.md. Historical commits still contain predecessor names and code. No history rewrite was performed.
 
 ## Observed validation
 
@@ -15,3 +15,7 @@ The UI now lives in `packages/ui` as `@bridge/ui`, with no private-repository sy
 - `npm audit --omit=dev` reported zero findings. Full audit reported 11 existing Electron/build-tool findings, including two high severity; SECURITY.md records the desktop implications.
 
 The GitHub Checks workflow tests clean checkouts without account credentials and has read-only permissions. Native and web production releases are separate operations; this preparation does not publish an OTA or deploy the backend.
+
+## License and publication
+
+MIT licensing was finalized after the owner confirmed redistribution rights. Package metadata declares MIT; third-party font notices remain intact. Public release retains the audited Git history and installed-app identifiers. The complete pre-license CI run passed at [af7ae54](https://github.com/dhruv575/bridge.rip/actions/runs/46362687924).

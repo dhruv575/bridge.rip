@@ -5,5 +5,5 @@
   "main": "main.cjs",
   "description": "A focused inbox for your community’s Signal groups",
   "author": "Bridge",
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

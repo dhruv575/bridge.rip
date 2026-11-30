@@ -91,5 +91,6 @@
   "bugs": {
     "url": "https://github.com/dhruv575/bridge.rip/issues"
   },
-  "homepage": "https://bridge.rip"
+  "homepage": "https://bridge.rip",
+  "license": "MIT"
 }

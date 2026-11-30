@@ -120,3 +120,7 @@ Link Signal in Coslack on your computer, then open **Settings → Connect your p
 Codes expire after five minutes, work once, and are stored only as hashes. Generating another code invalidates the previous code from that session; Cancel code or signing out of the issuing session also invalidates it. Redemption requires explicit consent and is rate limited. Each phone receives its own 30-day session token in SecureStore. Signing out revokes only that session; the Signal worker and MCP tokens stay active while another unexpired session exists. Revoke the linked device in Signal to disconnect the shared Signal connection entirely.
 
 This flow requires the updated backend/web deployment and an updated native build. It uses no new native modules. Standalone QR linking remains available when Signal is on another device.
+
+## License
+
+Bridge is licensed under the [MIT License](LICENSE), including the local shared UI. Bundled fonts and external dependencies retain their respective licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
