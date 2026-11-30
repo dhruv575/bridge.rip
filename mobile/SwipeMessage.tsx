@@ -33,7 +33,6 @@ export function SwipeMessage({
     ticked = useSharedValue(false);
   const reduced = useReducedMotion();
   const pan = usePanGesture({
-    hitSlop: { left: -24 },
     activeOffsetX: 16,
     failOffsetY: [-10, 10],
     failOffsetX: -8,

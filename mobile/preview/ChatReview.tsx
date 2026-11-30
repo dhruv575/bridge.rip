@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {ChatNavigationLane} from "../ChatNavigationLane";
 import {ScrollView,View} from "react-native";
 import {Body} from "../../vendor/cosign-ui/src/native";
 import {MessageBubble} from "../MessageBubble";
@@ -20,7 +21,7 @@ export function ChatReview(){
  const [draft,setDraft]=useState(""),[reply,setReply]=useState<Message|undefined>(),[active,setActive]=useState<string|null>(null);
  return <View style={{flex:1,backgroundColor:"#101012"}}>
   <View style={{height:64,flexDirection:"row",alignItems:"center",paddingHorizontal:8,gap:4,borderBottomWidth:1,borderBottomColor:"#ffffff10"}}><ActionButton label="Back" icon="back" onPress={()=>{}}/><Body style={{flex:1,fontSize:17,fontFamily:"GeistSemibold"}}>Weekend plans</Body><ActionButton label="Search" icon="search" onPress={()=>{}}/></View>
-  <ScrollView contentContainerStyle={{paddingBottom:20}}>{rows.map((m,i)=><MessageBubble key={m.id} message={m} previous={rows[i-1]} next={rows[i+1]} direct={false} attention={messageAttention(m,["self"])} token="" server="" active={active===m.id} onHold={()=>setActive(m.id)} onClose={()=>setActive(null)} onReply={()=>setReply(m)} onRefresh={async()=>{}} request={async()=>({})} onError={()=>{}} onPerson={()=>{}} onQuote={()=>setReply(rows[2])}/>)}</ScrollView>
+  <ChatNavigationLane><ScrollView contentContainerStyle={{paddingBottom:20}}>{rows.map((m,i)=><MessageBubble key={m.id} message={m} previous={rows[i-1]} next={rows[i+1]} direct={false} attention={messageAttention(m,["self"])} token="" server="" active={active===m.id} onHold={()=>setActive(m.id)} onClose={()=>setActive(null)} onReply={()=>setReply(m)} onRefresh={async()=>{}} request={async()=>({})} onError={()=>{}} onPerson={()=>{}} onQuote={()=>setReply(rows[2])}/>)}</ScrollView></ChatNavigationLane>
   <ChatComposer value={draft} onChange={setDraft} onSend={()=>{setDraft("");setReply(undefined);}} onAttach={()=>{}} onCollection={()=>{}} reply={reply} onCancelReply={()=>setReply(undefined)} uploads={[]} onRemove={()=>{}} busy={false} direct={false} placeholder="Message Weekend plans" loadMembers={async()=>[{id:"maya",name:"Maya Chen"},{id:"sam",name:"Sam Park"}]} onInsertMention={text=>setDraft(text)}/>
  </View>;
 }

@@ -1,4 +1,6 @@
 import {ConversationMotion,type ConversationOrigin} from "./ConversationMotion";
+import {ChatNavigationLane} from "./ChatNavigationLane";
+import {CHAT_NAVIGATION_LANE} from "./chatGestureLayout";
 import {recoverRead,isTransientReadError} from "../src/readRecovery";
 import {MotionStage} from "./Motion";
 import {Onboarding} from "./Onboarding";
@@ -909,7 +911,8 @@ function Screen() {
               width: Math.max(280, width - 40),
               backgroundColor: colors.background,
             }}
-            swipeEdgeWidth={32}
+            swipeEdgeWidth={CHAT_NAVIGATION_LANE}
+            swipeEnabled={!searching && !messageAction && !toolsOpen && !workspace && !collectionOpen}
             renderDrawerContent={() => (
               <View style={{ flex: 1, flexDirection: "row" }}>
                 <NativeServers
@@ -988,6 +991,7 @@ function Screen() {
                 {!!connectionIssue&&<View style={{paddingHorizontal:16,paddingVertical:5,flexDirection:"row",gap:8,alignItems:"center"}}><ActivityIndicator size="small" color={colors.muted}/><Body accessibilityLiveRegion="polite" style={{fontSize:12,color:colors.muted}}>{connectionIssue}</Body></View>}
                 <View style={{flex:1}}>
                 {searching&&<InlineSearch sessionKey={token} query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
+                <ChatNavigationLane>
                 <FlatList
                   ref={scroll}
                   style={s.fill}
@@ -1117,6 +1121,7 @@ function Screen() {
                     />
                   )}
                 />
+                </ChatNavigationLane>
                 {showLatest && !searching && <View style={{position:"absolute",right:14,bottom:12}}><GlassSurface style={{borderRadius:24}}><ActionButton label={newMessages?`${newMessages} new messages. Jump to latest`:"Jump to latest message"} icon="down" onPress={jumpLatest}/></GlassSurface>{newMessages>0&&<Body style={{position:"absolute",right:0,top:-6,fontSize:10,backgroundColor:colors.foreground,color:colors.background,borderRadius:10,paddingHorizontal:5}}>{newMessages}</Body>}</View>}
                 </View>
                 </ChatBackGesture>

@@ -16,6 +16,19 @@ try {
   await p.goto(base+'/?view=chat-review');
   await expect(p.getByLabel('Message',{exact:true})).toBeVisible();
   await p.evaluate(()=>document.fonts.ready);
+  const lane=await p.getByTestId('chat-navigation-lane').boundingBox();
+  const surface=await p.getByTestId('chat-transcript-surface').boundingBox();
+  if(!lane||!surface||lane.width!==32||lane.x!==0||surface.x!==32)throw Error('Navigation lane must reserve exactly the left 32 points');
+  const first=await p.getByTestId('message-bubble-1').boundingBox();
+  if(!first||first.x<lane.x+lane.width)throw Error('Message handler overlaps navigation lane');
+  const gestureY=first.y+first.height/2;
+  await p.mouse.move(16,gestureY);await p.mouse.down();await p.waitForTimeout(450);await p.mouse.up();
+  await expect(p.getByTestId('reaction-strip')).toHaveCount(0);
+  await p.mouse.move(16,gestureY);await p.mouse.down();await p.mouse.move(110,gestureY,{steps:12});await p.mouse.up();
+  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toHaveCount(0);
+  const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:110,y:gestureY}]});for(let x=120;x<=200;x+=10){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:gestureY}]});await p.waitForTimeout(20);}await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect(p.getByRole('button',{name:'Cancel reply',exact:true})).toBeVisible();
+  await p.getByRole('button',{name:'Cancel reply',exact:true}).click();
   await expect(p.getByTestId('message-row-4')).toHaveCSS('border-left-color','rgb(233, 180, 71)');
   await expect(p.getByTestId('message-row-5')).toHaveCSS('border-left-color','rgb(233, 180, 71)');
   await expect(p.getByTestId('message-row-6')).toHaveCSS('border-left-color','rgba(0, 0, 0, 0)');
@@ -39,5 +52,5 @@ try {
   if(errors.length)throw Error(errors.join('\n'));
   await p.close();
  }
- console.log('Three widths: mention/reply highlights, restored compact composer, draft/send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
+ console.log('Three widths: reserved 32-point lane, no edge reply/hold capture, message swipe-to-reply, mention/reply highlights, restored compact composer, draft/send state, attachment menu, reaction overlay passed. Browser-rendered native components; not an iPhone test.');
 }finally{await browser.close();server.close();}
