@@ -31,7 +31,7 @@ The legacy `coslack.co` domain exists for older clients/sessions. Browser cookie
 
 ## Current OTA
 
-Production is active and serves iOS update group `6e2a8318-9934-4a4f-9049-9da004aaf9e4`, runtime `0.1.2`, from clean source `ce44b49b91f017edd13db6f392356962fa4e9a3c`. Published November 29 Pacific (`2026-11-30T03:55:50Z`), it includes encrypted local chats, pending sends, faster foreground sync and lightweight media on top of the earlier motion/navigation changes. Channel and device endpoint confirmed exact update `01a22a98-3eb1-71fa-b55e-81166f82bed2`. Backend deployment `1dee2ae3-ad96-476e-975a-dac114c1c486` succeeded in us-west2 before OTA publication; health and unauthenticated endpoint checks passed. See [local chats release](releases/2026-11-29-local-chats.md) for checks, limits and rollback. No new binary.
+Production is active and serves iOS update group `69b66414-f5b1-4029-8a8d-0e224fc95cec`, runtime `0.1.2`, from clean source `fe17b1ce6261112f01883b37159b5c277400d71c`. Published November 29 Pacific (`2026-11-30T04:19:49Z`), it restores transcript alignment, assigns existing-avatar-column gesture ownership, and removes Try onboarding. Channel and device endpoint confirmed exact update `01a22aae-32aa-7cd6-b6ae-9f6d3faafd67`. Vercel `dpl_ET4u2hWfnbaenDPG6EpsM2a21Z1r` is Ready and aliased to bridge.rip; live mocked browser flow and same-origin API health passed. Backend remains `1dee2ae3-ad96-476e-975a-dac114c1c486`. See [avatar gesture correction](releases/2026-11-29-avatar-gestures.md) for checks and limits. No new binary.
 
 ## Verified binary and prior release state
 
