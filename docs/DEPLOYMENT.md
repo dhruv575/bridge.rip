@@ -31,6 +31,8 @@ The legacy `coslack.co` domain exists for older clients/sessions. Browser cookie
 
 ## Current OTA
 
+Backend update after this OTA: `458846fa-ee3d-4478-a07b-57ce5f5d79e3` succeeded November 29 Pacific (`2026-11-30T04:37:32Z`) from `429ba5b`, fixing self-mention labels and refreshing cached affected messages. Direct and proxied health passed. See [self mentions](releases/2026-11-29-self-mentions.md). OTA remains unchanged.
+
 Production is active and serves iOS update group `69b66414-f5b1-4029-8a8d-0e224fc95cec`, runtime `0.1.2`, from clean source `fe17b1ce6261112f01883b37159b5c277400d71c`. Published November 29 Pacific (`2026-11-30T04:19:49Z`), it restores transcript alignment, assigns existing-avatar-column gesture ownership, and removes Try onboarding. Channel and device endpoint confirmed exact update `01a22aae-32aa-7cd6-b6ae-9f6d3faafd67`. Vercel `dpl_ET4u2hWfnbaenDPG6EpsM2a21Z1r` is Ready and aliased to bridge.rip; live mocked browser flow and same-origin API health passed. Backend remains `1dee2ae3-ad96-476e-975a-dac114c1c486`. See [avatar gesture correction](releases/2026-11-29-avatar-gestures.md) for checks and limits. No new binary.
 
 ## Verified binary and prior release state
