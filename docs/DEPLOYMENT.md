@@ -29,7 +29,11 @@ The legacy `coslack.co` domain exists for older clients/sessions. Browser cookie
 - Native dependencies, plugins, permissions or native configuration changes require an app-version bump and new binary. An unchanged app version does not automatically prove native compatibility.
 - Compatible JavaScript/assets can ship through OTA. A backend or Vercel deployment does not publish an iOS update.
 
-## Current OTA
+## November 30 reliability release
+
+Backend `ffad44bd-bb86-4e72-9a90-7bb73489c477` is SUCCESS and Vercel `dpl_CNxbWRzHSWwFBADzWv1zdet8bmHQ` is Ready on bridge.rip. Windows desktop 0.1.1 is published. iOS 0.1.3 build 15 adds native notification support and requires installation of the new binary; no OTA was published for this release. See [validation and release receipts](releases/2026-11-30-reliability-validation.md) for Apple availability and limitations. The older runtime 0.1.2 OTA below remains compatible with older binaries.
+
+## Prior runtime 0.1.2 OTA
 
 Backend update after this OTA: `458846fa-ee3d-4478-a07b-57ce5f5d79e3` succeeded November 29 Pacific (`2026-11-30T04:37:32Z`) from `429ba5b`, fixing self-mention labels and refreshing cached affected messages. Direct and proxied health passed. See [self mentions](releases/2026-11-29-self-mentions.md). OTA remains unchanged.
 
