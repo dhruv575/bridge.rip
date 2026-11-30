@@ -31,7 +31,7 @@ The legacy `coslack.co` domain exists for older clients/sessions. Browser cookie
 
 ## Current OTA
 
-Production is active and serves iOS update group `fda5a30f-892d-4324-b572-059f579a4ee3`, runtime `0.1.2`, from source `2d0391af183ead791346e78139115faa156c95c2`. Published November 29 Pacific (`2026-11-30T03:09:55Z`), it adds the reserved left chat navigation lane on top of the motion/loading release. Channel and device endpoint confirmed exact update `01a22a6e-3757-735d-b890-efd3a3e893d3`. EAS dirty flag reflects the release note written during publication; application code was committed and unchanged. See [chat lane release](releases/2026-11-29-chat-lane.md) for validation and rollback. No new binary.
+Production is active and serves iOS update group `6e2a8318-9934-4a4f-9049-9da004aaf9e4`, runtime `0.1.2`, from clean source `ce44b49b91f017edd13db6f392356962fa4e9a3c`. Published November 29 Pacific (`2026-11-30T03:55:50Z`), it includes encrypted local chats, pending sends, faster foreground sync and lightweight media on top of the earlier motion/navigation changes. Channel and device endpoint confirmed exact update `01a22a98-3eb1-71fa-b55e-81166f82bed2`. Backend deployment `1dee2ae3-ad96-476e-975a-dac114c1c486` succeeded in us-west2 before OTA publication; health and unauthenticated endpoint checks passed. See [local chats release](releases/2026-11-29-local-chats.md) for checks, limits and rollback. No new binary.
 
 ## Verified binary and prior release state
 
