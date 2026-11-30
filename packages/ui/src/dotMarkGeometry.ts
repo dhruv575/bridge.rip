@@ -3,4 +3,3 @@ export const dotMarkLayers = [["M124.5 147C136.926 147 147 136.926 147 124.5C147
 // Interleave both rings so typing never traces a circular outline. Stable ranks
 // keep existing dots in place across edits and avoid render-time randomness.
 export const dotMarkArrivalRanks = [[0], [2, 9, 5, 12, 1, 7], [14, 4, 17, 10, 6, 16, 3, 13, 8, 18, 11, 15]];
-
