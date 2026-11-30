@@ -34,3 +34,52 @@ test("bounded sync preserves updates, deletions, expiry, pagination and authoriz
  joined=false;assert.equal((await sync(rest.cursor)).statusCode,403);
  const revoked=(await vault("changes?cursor="+beforeRevoke.cursor)).json();assert.equal(revoked.messages.length,0);assert.ok(revoked.removed.length>0);
 });
+
+test("long poll wakes on local changes and rechecks membership and session",async t=>{
+ const dir=mkdtempSync(join(tmpdir(),"bridge-wait-"));let joined=true,calls=0;
+ const {app,store}=await createApp({dir,allowLegacyStorageForTests:true,signal:{close(){},async call(_u,method){if(method==="listGroups"){calls++;return [{id:"a",name:"A",isMember:joined}];}return [];}}});
+ t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true});});
+ const owner=store.addDevice();store.db.prepare("UPDATE users SET account='+10000000000'").run();
+ store.db.prepare("INSERT INTO selected_groups VALUES(?,?,?)").run(owner,"a","A");const token=store.issueSession(owner);
+ const get=(url:string)=>app.inject({url,headers:{authorization:"Bearer "+token}});
+ const first=(await get("/api/messages/sync?group=a")).json();
+ const inbox=(await get("/api/updates")).json();
+ const inboxWait=get("/api/updates?cursor="+inbox.cursor+"&wait=2000").then(r=>r);
+ const before=calls,start=Date.now();
+ const pending=get("/api/messages/sync?group=a&cursor="+first.cursor+"&wait=2000").then(r=>r);
+ await new Promise(r=>setTimeout(r,80));
+ store.db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?,0,NULL)").run("m",owner,"a","alice","Arrived",Date.now());
+ const response=await pending;
+ assert.equal(response.statusCode,200);assert.equal(response.json().messages[0].body,"Arrived");
+ const inboxChanged=(await inboxWait).json();assert.ok(inboxChanged.cursor>inbox.cursor);assert.deepEqual(Object.keys(inboxChanged),["cursor"]);
+ assert.ok(Date.now()-start<1800);assert.equal(calls-before,2);
+ const cursor=response.json().cursor;assert.equal((await get("/api/groups")).json()[0].cursor,cursor);
+ const revoke=get("/api/messages/sync?group=a&cursor="+cursor+"&wait=350").then(r=>r);
+ await new Promise(r=>setTimeout(r,80));joined=false;
+ assert.equal((await revoke).statusCode,403);
+ joined=true;await get("/api/groups");
+ const current=(await get("/api/messages/sync?group=a")).json().cursor;
+ const expired=get("/api/messages/sync?group=a&cursor="+current+"&wait=350").then(r=>r);
+ await new Promise(r=>setTimeout(r,80));store.db.prepare("DELETE FROM sessions WHERE user_id=?").run(owner);
+ assert.equal((await expired).statusCode,401);
+});
+
+test("send receipts recover confirmation after a backend restart without resending",async t=>{
+ const dir=mkdtempSync(join(tmpdir(),"bridge-receipt-"));let sends=0;
+ const signal={close(){},async call(_u:string,method:string){if(method==="listGroups")return [{id:"a",name:"A",isMember:true}];if(method==="send"){sends++;return {timestamp:Date.now()};}return [];}};
+ let current=await createApp({dir,allowLegacyStorageForTests:true,signal});
+ t.after(async()=>{await current.app.close();rmSync(dir,{recursive:true,force:true});});
+ const owner=current.store.addDevice();current.store.db.prepare("UPDATE users SET account='+10000000000'").run();
+ current.store.db.prepare("INSERT INTO selected_groups VALUES(?,?,?)").run(owner,"a","A");
+ const token=current.store.issueSession(owner),requestId="c3d582d5-41fc-42af-a8b0-f374e795a68b";
+ const headers={authorization:"Bearer "+token};
+ const sent=await current.app.inject({url:"/api/messages",method:"POST",headers,payload:{group:"a",body:"Saved confirmation",requestId}});
+ assert.equal(sent.statusCode,200);
+ const id=sent.json().message.id;
+ await current.app.close();current=await createApp({dir,allowLegacyStorageForTests:true,signal});
+ const receipt=await current.app.inject({url:"/api/messages/status?group=a&requestId="+requestId,headers});
+ assert.equal(receipt.statusCode,200);assert.equal(receipt.json().state,"sent");assert.equal(receipt.json().message.id,id);assert.equal(sends,1);
+ current.store.db.prepare("DELETE FROM messages WHERE id=?").run(id);
+ const removed=(await current.app.inject({url:"/api/messages/status?group=a&requestId="+requestId,headers})).json();
+ assert.equal(removed.state,"sent");assert.equal(removed.message,null);
+});

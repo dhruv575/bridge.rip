@@ -1,3 +1,4 @@
+import {waitForChange} from "./changeWait.ts";
 import { ownSignalIds } from "./self-identity.ts";
 import {catalogRoutes} from "./catalog.ts";
 import {collectionRoutes} from "./collection.ts";
@@ -435,6 +436,20 @@ export async function createApp(options: {
       }
     },
   );
+  app.get("/api/updates",async(req,reply)=>{
+    const {cursor,wait}=z.object({cursor:z.coerce.number().int().nonnegative().optional(),wait:z.coerce.number().int().min(0).max(15000).default(0)}).parse(req.query);
+    const revision=()=>Number(store.db.prepare("SELECT revision FROM vault_versions WHERE user_id=?").get(req.user.id)?.revision??0);
+    const canceled=new AbortController(),cancel=()=>canceled.abort();
+    reply.raw.on("close",cancel);
+    try{if(cursor!==undefined)await waitForChange(()=>closing||revision()!==cursor,canceled.signal,wait);}
+    finally{reply.raw.off("close",cancel);}
+    if(closing||canceled.signal.aborted)return reply.code(204).send();
+    if(!store.session(req.headers.authorization?.slice(7)??req.cookies.session??""))return fail(401,"Connect Signal to continue");
+    return {cursor:revision()};
+  });
+  function chatCursor(user:string,group:string){
+    return Math.max(Number(store.db.prepare("SELECT revision FROM message_change_floors WHERE user_id=? AND group_id=?").get(user,group)?.revision??0),Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_changes WHERE user_id=? AND group_id=?").get(user,group)?.n??0));
+  }
   app.get("/api/groups", async (req) => {
     await refresh(req.user);
     store.prune();
@@ -468,6 +483,7 @@ export async function createApp(options: {
       .map((g) => ({
         ...g,
         ...(unread.get(g.id)??{unread:0}),
+        cursor:chatCursor(req.user.id,g.id),
         ...store.db
           .prepare(
             "SELECT body AS preview,timestamp AS updated FROM messages WHERE user_id=? AND group_id=? ORDER BY timestamp DESC LIMIT 1",
@@ -639,7 +655,7 @@ export async function createApp(options: {
           .get(user, m.sender)?.id +
         "/avatar",
       photos: store.db
-        .prepare("SELECT id,width,height FROM photos WHERE message_id=?")
+        .prepare("SELECT p.id,p.width,p.height,f.id AS originalId,f.mime AS originalMime,t.photo_id AS thumbnailId FROM photos p LEFT JOIN files f ON f.photo_id=p.id LEFT JOIN photo_thumbnails t ON t.photo_id=p.id WHERE p.message_id=?")
         .all(m.id as string)
         .filter(
           (p) =>
@@ -647,13 +663,26 @@ export async function createApp(options: {
               (preview: any) => preview.imageId === p.id,
             ),
         )
-        .map((p) => ({ ...p, url: "/api/photos/" + p.id })),
+        .map((p) => ({ ...p, url: "/api/photos/" + p.id, originalUrl:p.originalId?"/api/files/"+p.originalId:undefined,thumbnailUrl:p.thumbnailId?"/api/photos/"+p.id+"/thumbnail":undefined })),
     };
   }
-  app.get("/api/messages/sync",async req=>{
-    const {group,cursor}=z.object({group:groupId,cursor:z.coerce.number().int().nonnegative().optional()}).parse(req.query);
+  app.get("/api/messages/sync",async (req,reply)=>{
+    const {group,cursor,wait}=z.object({group:groupId,cursor:z.coerce.number().int().nonnegative().optional(),wait:z.coerce.number().int().min(0).max(15000).default(0)}).parse(req.query);
     await refresh(req.user);if(!store.permitted(req.user.id,group))return fail(403,"This conversation is unavailable");
-    store.prune();void refreshNames(req.user).catch(()=>{});
+    store.prune();
+    if(wait && cursor!==undefined && cursor===chatCursor(req.user.id,group)){
+      const canceled=new AbortController();
+      const cancel=()=>canceled.abort();
+      reply.raw.on("close",cancel);
+      try {await waitForChange(()=>closing||!store.permitted(req.user.id,group)||chatCursor(req.user.id,group)!==cursor,canceled.signal,wait);}
+      finally {reply.raw.off("close",cancel);}
+      if(closing||canceled.signal.aborted)return reply.code(204).send();
+      if(!store.session(req.headers.authorization?.slice(7)??req.cookies.session??""))return fail(401,"Connect Signal to continue");
+      await refresh(req.user);
+      if(!store.permitted(req.user.id,group))return fail(403,"This conversation is unavailable");
+      store.prune();
+    }
+    void refreshNames(req.user).catch(()=>{});
     const floor=Number(store.db.prepare("SELECT revision FROM message_change_floors WHERE user_id=? AND group_id=?").get(req.user.id,group)?.revision??0);
     const latest=Math.max(floor,Number(store.db.prepare("SELECT COALESCE(MAX(revision),0) n FROM message_changes WHERE user_id=? AND group_id=?").get(req.user.id,group)!.n));
     const reset=cursor===undefined||cursor>latest||cursor<floor;
@@ -853,6 +882,41 @@ export async function createApp(options: {
     if (encryptedBytes(photo.data as Uint8Array)) return { encrypted: Buffer.from(photo.data as Uint8Array).toString(), context: `photo:${(req.params as any).id}`, mime: "image/webp" };
     return reply.type("image/webp").send(Buffer.from(photo.data as Uint8Array));
   });
+  app.get("/api/photos/:id/thumbnail", async (req, reply) => {
+    const { id } = z
+      .object({ id: z.string().regex(/^[a-f0-9]{64}$/) })
+      .parse(req.params);
+    const owner = store.db
+      .prepare(
+        "SELECT m.group_id FROM photos p JOIN messages m ON m.id=p.message_id WHERE p.id=? AND m.user_id=?",
+      )
+      .get(id, req.user.id);
+    if (!owner) return fail(404, "Photo unavailable");
+    await refresh(req.user);
+    store.prune();
+    if (!store.permitted(req.user.id, String(owner.group_id)))
+      return fail(404, "Photo unavailable");
+    const photo = store.db
+      .prepare(
+        "SELECT t.data FROM photos p JOIN photo_thumbnails t ON t.photo_id=p.id JOIN messages m ON m.id=p.message_id WHERE p.id=? AND m.user_id=?",
+      )
+      .get(id, req.user.id);
+    if (!photo) return fail(404, "Photo unavailable");
+    reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    if (encryptedBytes(photo.data as Uint8Array)) return { encrypted: Buffer.from(photo.data as Uint8Array).toString(), context: `photo:${(req.params as any).id}:thumbnail`, mime: "image/webp" };
+    return reply.type("image/webp").send(Buffer.from(photo.data as Uint8Array));
+  });
+  app.get("/api/messages/status",async req=>{
+    const {requestId,group}=z.object({requestId:z.uuid(),group:groupId}).parse(req.query);
+    await refresh(req.user);store.prune();
+    if(!store.permitted(req.user.id,group))return fail(403,"Conversation unavailable");
+    const send=store.db.prepare("SELECT state,timestamp FROM sends WHERE user_id=? AND request_id=?").get(req.user.id,requestId);
+    if(!send)return {state:"missing"};
+    const receipt=store.db.prepare("SELECT message_id,group_id FROM send_receipts WHERE user_id=? AND request_id=?").get(req.user.id,requestId);
+    if(send.state!=="sent"||!receipt||receipt.group_id!==group)return {state:"unconfirmed"};
+    const message=store.db.prepare("SELECT * FROM messages WHERE id=? AND user_id=? AND group_id=?").get(receipt.message_id,req.user.id,group);
+    return {state:"sent",timestamp:send.timestamp,message:message?presentMessage(req.user.id,message):null};
+  });
   app.post("/api/messages", async (req) => {
     const input = z
       .object({
@@ -910,7 +974,8 @@ export async function createApp(options: {
           409,
           "Delivery unconfirmed. Check Signal before sending again.",
         );
-      return { timestamp: existing.timestamp };
+      const prior=store.db.prepare("SELECT * FROM messages WHERE user_id=? AND group_id=? AND outgoing=1 AND timestamp=?").get(req.user.id,input.group,existing.timestamp);
+      return { timestamp: existing.timestamp, message:prior?presentMessage(req.user.id,prior):null };
     }
     const quote = input.replyTo
       ? store.db
@@ -1081,6 +1146,7 @@ export async function createApp(options: {
         },
       },
     });
+    store.db.prepare("INSERT OR REPLACE INTO send_receipts VALUES(?,?,?,?)").run(req.user.id,input.requestId,input.group,id??null);
     if (id)
       for (const f of uploads)
         await saveFile(
@@ -1093,7 +1159,8 @@ export async function createApp(options: {
         );
     for (const f of uploads)
       store.db.prepare("DELETE FROM uploads WHERE id=?").run(f!.id);
-    return { timestamp: result.timestamp };
+    const sent=id?store.db.prepare("SELECT * FROM messages WHERE id=? AND user_id=?").get(id,req.user.id):undefined;
+    return { timestamp: result.timestamp, message:sent?presentMessage(req.user.id,sent):null };
   });
   if (existsSync(resolve("dist")))
     await app.register(staticFiles, { root: resolve("dist") });

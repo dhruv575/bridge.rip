@@ -85,6 +85,11 @@ test("photos are private, sanitized, deleted with messages, and unselected/view-
   assert.equal(messages.length, 1);
   assert.equal(messages[0].photos.length, 1);
   const url = messages[0].photos[0].url;
+  const thumbnail=await get(messages[0].photos[0].thumbnailUrl);
+  assert.equal(thumbnail.statusCode,200);
+  assert.equal((await get(messages[0].photos[0].thumbnailUrl,otherToken)).statusCode,404);
+  const original=await get(messages[0].photos[0].originalUrl);
+  assert.deepEqual(original.rawPayload,png);
   const response = await get(url);
   assert.equal(response.statusCode, 200);
   assert.equal(response.headers["content-type"], "image/webp");
@@ -117,6 +122,8 @@ test("photos are private, sanitized, deleted with messages, and unselected/view-
     }),
   );
   assert.equal((await get(url)).statusCode, 404);
+  assert.equal((await get(messages[0].photos[0].thumbnailUrl)).statusCode,404);
+  assert.equal(store.db.prepare("SELECT COUNT(*) n FROM photo_thumbnails").get()!.n,0);
   assert.equal(
     store.db.prepare("SELECT COUNT(*) AS n FROM photos").get()?.n,
     0,
@@ -143,4 +150,11 @@ test("photos are private, sanitized, deleted with messages, and unselected/view-
   await assert.rejects(() =>
     normalizePhoto(Buffer.from('<svg onload="alert(1)"/>')),
   );
+});
+
+test("attachment previews are bounded while originals are retained separately",async()=>{
+ const original=await sharp({create:{width:2400,height:1600,channels:3,background:"#268acf"}}).png().toBuffer();
+ const preview=await normalizePhoto(original,640,68);
+ assert.equal(preview.width,640);assert.ok(preview.height<=640);assert.ok(preview.data.length<original.length);
+ assert.equal((await sharp(original).metadata()).width,2400);
 });

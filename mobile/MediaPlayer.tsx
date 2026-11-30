@@ -3,15 +3,12 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
-  Image,
-  Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 import { useEvent } from "expo";
-import { createVideoPlayer, useVideoPlayer, VideoView } from "expo-video";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Body, Button } from "../vendor/cosign-ui/src/native";
 import { EmptyState, Icon } from "./Ui";
@@ -22,7 +19,6 @@ import {
   temporaryMedia,
   removeMedia,
   shareMedia,
-  previewSlot,
 } from "./mediaFiles";
 import type { SharedFile } from "../src/api";
 const clock = (n: number) =>
@@ -207,75 +203,9 @@ export function MediaPlayer({
   const [opened, setOpened] = useState(false),
     [uri, setUri] = useState(""),
     [error, setError] = useState(""),
-    [retry, setRetry] = useState(0),
-    [poster, setPoster] = useState(""),
-    [previewing, setPreviewing] = useState(false),
-    [previewEpoch, setPreviewEpoch] = useState(0);
+    [retry, setRetry] = useState(0);
   const video = file.mime.startsWith("video/");
-  useEffect(() => {
-    let alive = true;
-    setPoster("");
-    if (!video || Platform.OS === "web" || !Number.isFinite(file.size) || file.size <= 0 || file.size > 25 * 1024 * 1024) return;
-    setPreviewing(true);
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") {
-        alive = false;
-        setPoster("");
-        setPreviewing(false);
-      } else setPreviewEpoch((n) => n + 1);
-    });
-    const timer = setTimeout(
-      () =>
-        void previewSlot(async () => {
-          if (!alive) return;
-          let local = "",
-            saved = "";
-          let player: ReturnType<typeof createVideoPlayer> | undefined;
-          let rendered: {release:()=>void}|undefined;
-          try {
-            local = await temporaryMedia(server, file.url, token, file.name);
-            if (!alive) return;
-            player = createVideoPlayer(local);
-            const [thumb] = await Promise.race([
-              player.generateThumbnailsAsync(0, {
-                maxWidth: 480,
-                maxHeight: 640,
-              }),
-              new Promise<never>((_, reject) =>
-                setTimeout(() => reject(Error("Preview timed out")), 15000),
-              ),
-            ]);
-            if (!alive) return;
-            const image =
-              await ImageManipulator.manipulate(thumb).renderAsync();
-            rendered=image;
-            const result = await image.saveAsync({
-              format: SaveFormat.JPEG,
-              compress: 0.7,
-              base64: true,
-            });
-            saved = result.uri;
-            if (alive) {
-              setPoster("data:image/jpeg;base64," + result.base64);
-            }
-          } catch {
-            /* Original remains available if thumbnail extraction fails. */
-          } finally {
-            rendered?.release();
-            player?.release();
-            await removeMedia(local);
-            await removeMedia(saved);
-            if (alive) setPreviewing(false);
-          }
-        }),
-      450,
-    );
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-      sub.remove();
-    };
-  }, [file.id, file.url, server, token, previewEpoch]);
+  // Do not download an entire video just to generate a transcript poster.
   useEffect(() => {
     if (!opened) return;
     let alive = true,
@@ -314,20 +244,9 @@ export function MediaPlayer({
           onPress={() => setOpened(true)}
           style={[styles.poster, { aspectRatio: 3 / 4 }]}
         >
-          {!!poster && (
-            <Image
-              source={{ uri: poster }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-            />
-          )}
           <View style={styles.center}>
             <GlassSurface style={{ borderRadius: 32, padding: 16 }}>
-              {previewing && !poster ? (
-                <ActivityIndicator />
-              ) : (
-                <Icon name="play" size={30} />
-              )}
+              <Icon name="play" size={30} />
             </GlassSurface>
           </View>
           <View style={styles.videoLabel}>

@@ -5,6 +5,9 @@ export async function fetchWithDeadline(
   timeout = 20_000,
 ): Promise<Response> {
   const controller = new AbortController();
+  const abort=()=>controller.abort();
+  if(init.signal?.aborted)controller.abort();
+  init.signal?.addEventListener("abort",abort,{once:true});
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -32,5 +35,6 @@ export async function fetchWithDeadline(
     ]);
   } finally {
     clearTimeout(timer);
+    init.signal?.removeEventListener("abort",abort);
   }
 }

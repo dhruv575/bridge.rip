@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 export function extendSchema(db: DatabaseSync) {
+  db.exec("CREATE TABLE IF NOT EXISTS send_receipts(user_id TEXT NOT NULL,request_id TEXT NOT NULL,group_id TEXT NOT NULL,message_id TEXT,PRIMARY KEY(user_id,request_id));");
+  db.exec("CREATE TABLE IF NOT EXISTS photo_thumbnails(photo_id TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,data BLOB NOT NULL);");
   db.exec("CREATE INDEX IF NOT EXISTS messages_search_recent ON messages(user_id,timestamp DESC,id DESC); CREATE INDEX IF NOT EXISTS messages_search_group ON messages(user_id,group_id,timestamp DESC,id DESC);");
   db.exec("CREATE TABLE IF NOT EXISTS server_migrations(user_id TEXT PRIMARY KEY);");
   db.exec(`CREATE TABLE IF NOT EXISTS servers(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,name TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(id,user_id));

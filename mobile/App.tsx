@@ -1,3 +1,7 @@
+import {sendPending} from "../src/sendPending";
+import {nativeChats} from "./chatStorage";
+import type {PendingSend} from "../src/chatStore";
+import {PendingMessage} from "./PendingMessage";
 import {ConversationMotion,type ConversationOrigin} from "./ConversationMotion";
 import {ChatNavigationLane} from "./ChatNavigationLane";
 import {CHAT_NAVIGATION_LANE} from "./chatGestureLayout";
@@ -211,6 +215,9 @@ function Screen() {
   const [privacy, setPrivacy] = useState(false);
   const [connectionIssue,setConnectionIssue]=useState("");
   const [messagesOwner,setMessagesOwner]=useState("");
+  const [pendingSends,setPendingSends]=useState<PendingSend[]>([]);
+  const [pendingOwner,setPendingOwner]=useState("");
+  const sendingIds=useRef(new Set<string>());
   const messageCache = useRef(new Map<string, Message[]>());
   const [messageAccessError,setMessageAccessError]=useState(false);
   const [messageError, setMessageError] = useState("");
@@ -237,6 +244,7 @@ function Screen() {
   const jumpIndex=useRef<number|null>(null);
   const outgoingIds=useMemo(()=>new Set(messages.filter(m=>m.outgoing).map(m=>m.id)),[messages]);
   const visibleMessages=messagesOwner===token+":"+(group?.id??"")?messages:[];
+  const currentTranscript=useRef(visibleMessages);currentTranscript.current=visibleMessages;
   const newestFirst=useMemo(()=>[...visibleMessages].reverse(),[visibleMessages]);
   const searchOrigin=useRef(false);
   function openSearch(scope?:string){setConversationOrigin(null);if(!searching)searchOrigin.current=drawerOpen;setSearchGroup(scope);setSearchText("");setSearching(true);setDrawerOpen(false); }
@@ -255,10 +263,7 @@ function Screen() {
   const [original, setOriginal] = useState<Message | null>(null);
   const historyStart = useRef<number | null>(null);
   const [hasOlder, setHasOlder] = useState(false);
-  const requestId = useRef<{ body: string; group: string; id: string } | null>(
-      null,
-    ),
-    currentGroup = useRef(group?.id),
+  const currentGroup = useRef(group?.id),
     scroll = useRef<FlatList<Message>>(null),
     nearBottom = useRef(true);
   currentGroup.current = group?.id;
@@ -267,6 +272,7 @@ function Screen() {
     data?: unknown,
     method = data ? "POST" : "GET",
     credential = token,
+    signal?:AbortSignal,
   ): Promise<any> {
     if (method === "GET" && /^\/search(\?|$)/.test(path))return searchHistoryQuery(path,p=>request(p,undefined,"GET",credential));
     if (method === "GET" && /^\/library(\?|$)/.test(path))
@@ -282,12 +288,13 @@ function Screen() {
       throw new Error("Server must use HTTPS");
     const response = await fetchWithDeadline(base.origin + "/api" + path, {
       method,
+      signal,
       headers: {
         "Content-Type": "application/json",
         ...(credential ? { Authorization: "Bearer " + credential } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
-    });
+    },path.includes("wait=")?35000:20000);
     if (response.status === 401 && credential === activeCredential.current) {
       clearNativeVault();
       await SecureStore.deleteItemAsync("bridge-token", TOKEN_STORE);
@@ -368,20 +375,35 @@ function Screen() {
   }, []);
   useEffect(() => {
     messageCache.current.clear();
+    setPendingSends([]);
+    setPendingOwner(token);
     setFirstSetup(false);
     setDrafts({});
     setUploads({});
     setMentions({});
     setReplies({});
   }, [token]);
+  useEffect(()=>{
+    const store=nativeChats();if(!store||!me?.linked||me.vaultLocked)return;
+    let alive=true;
+    void store.ready.then(async()=>{
+      await store.retain(groups.map(g=>g.id));
+      if(alive&&group&&!groups.some(g=>g.id===group.id)){setGroup(null);setMessages([]);messageCache.current.delete(group.id);}
+      if(alive){setPendingOwner(token);setPendingSends(store.pending());}
+    }).catch(()=>{});
+    return()=>{alive=false;};
+  },[token,me?.id,me?.linked,me?.vaultLocked,groups]);
   useEffect(() => {
     if (!token) return;
     let alive = true,
       running = false;
+    let cursor:number|undefined,timer:ReturnType<typeof setTimeout>|undefined,controller:AbortController|undefined;
     const tick = async () => {
       if (AppState.currentState !== "active" || running) return;
-      running = true;
+      running = true;controller=new AbortController();
+      let delay=me?.linked?500:3000;
       try {
+        if(me?.linked&&!me.vaultLocked){const update=await request("/updates?wait=15000"+(cursor===undefined?"":"&cursor="+cursor),undefined,"GET",token,controller.signal);if(!alive)return;cursor=update.cursor;}
         const snapshot = await recoverRead(() => loadSessionSnapshot<Me, Group>(request), () => alive);
         if (!alive) return;
         if (snapshot.groups) {
@@ -389,26 +411,28 @@ function Screen() {
         }
         setMe(previous=>JSON.stringify(previous)===JSON.stringify(snapshot.me)?previous:snapshot.me);setConnectionIssue("");
       } catch (e) {
-        if (alive) setConnectionIssue("Reconnecting to Signal");
+        delay=3000;
+        if (alive&&AppState.currentState==="active"&&(e as Error).name!=="AbortError") setConnectionIssue("Reconnecting to Signal");
       } finally {
         running = false;
+        if(alive)timer=setTimeout(()=>void tick(),delay);
       }
     };
     void tick();
-    const timer = setInterval(() => void tick(), me?.linked ? 15000 : 3000);
     const foreground = AppState.addEventListener("change", (state) => {
-      if (state === "active") void tick();
+      clearTimeout(timer);if (state === "active") void tick();else controller?.abort();
     });
     return () => {
       alive = false;
       foreground.remove();
-      clearInterval(timer);
+      clearTimeout(timer);controller?.abort();
     };
   }, [token, loadRevision, me?.linked]);
   useEffect(() => {
     positioned.current=false;dragging.current=false;lastTail.current=undefined;setNewMessages(0);setShowLatest(false);
     nearBottom.current=!(jump && jump.group===group?.id);
-    const cached = group ? messageCache.current.get(group.id) : undefined;
+    const saved = group ? nativeChats()?.snapshot(group.id) : undefined;
+    const cached = saved && groups.find(g=>g.id===group?.id)?.cursor===saved.cursor ? saved.messages : undefined;
     setMessagesOwner(token+":"+(group?.id??""));
     setMessageAction(null);
     setMessages(
@@ -418,47 +442,73 @@ function Screen() {
     setMessagesLoading(!!group && !cached);
     historyStart.current =
       jump && jump.group === group?.id ? jump.timestamp : null;
-    setHasOlder(!!jump && jump.group === group?.id);
+    setHasOlder((!!jump && jump.group === group?.id)||!!saved?.hasOlder);
     if (!group) return;
     let alive = true;
-    const id = group!.id;
-    let running = false;
-    let syncCursor:number|undefined;
-    const tick = async () => {
-      if (AppState.currentState !== "active" || running) return;
-      running = true;
-      const start = historyStart.current;
-      try {
-        const delta:MessageDelta=await recoverRead(() => request("/messages/sync?group="+encodeURIComponent(id)+(syncCursor===undefined?"":"&cursor="+syncCursor)), () => alive);
+    const id = group.id, credential=token, store=nativeChats();
+    let running=false, syncCursor:number|undefined, seed:Message[]|undefined, first=true;
+    let timer:ReturnType<typeof setTimeout>|undefined, controller:AbortController|undefined;
+    const tick=async()=>{
+      if(!alive||AppState.currentState!=="active"||running)return;
+      running=true;controller=new AbortController();
+      let delay=0;
+      try{
+        if(first){
+          await store?.ready;
+          if(!alive)return;
+          const saved=store?.snapshot(id);
+          if(saved&&!jump){
+            seed=saved.messages;syncCursor=saved.cursor;setHasOlder(saved.hasOlder);
+            const authorized=groups.find(g=>g.id===id);
+            if(authorized?.cursor===saved.cursor){setMessages(seed);seed=undefined;setMessagesLoading(false);}
+          }
+          first=false;
+        }
+        const started=Date.now();
+        let delta:MessageDelta=await request("/messages/sync?group="+encodeURIComponent(id)+(syncCursor===undefined?"":"&cursor="+syncCursor)+(syncCursor===undefined||seed?"":"&wait=15000"),undefined,"GET",credential,controller.signal);
+        if(!alive)return;
+        delay=Math.max(0,500-(Date.now()-started));
+        let restored=seed;
+        if(delta.hasMore&&!restored)restored=currentTranscript.current;
+        while(delta.hasMore){
+          restored=mergeMessageDelta(restored??[],delta);
+          delta=await request("/messages/sync?group="+encodeURIComponent(id)+"&cursor="+delta.cursor,undefined,"GET",credential,controller.signal);
+          if(!alive)return;
+        }
         const context=syncCursor===undefined&&jump?.group===id?await request("/messages?group="+encodeURIComponent(id)+"&since="+jump.timestamp):undefined;
-        if(alive && start===historyStart.current){
-          syncCursor=delta.cursor;
-          if(delta.reset)setHasOlder(context?true:!!delta.hasOlder);
-          setMessages(previous=>{const ms=context??mergeMessageDelta(previous,delta);historyStart.current=ms[0]?.timestamp??null;messageCache.current.set(id,ms);if(messageCache.current.size>8)messageCache.current.delete(messageCache.current.keys().next().value!);return ms;});
-          if(!delta.reset&&delta.messages.some(m=>m.timestamp<(start??0)))setHasOlder(true);
-          setMessageError("");
+        if(!alive)return;
+        syncCursor=delta.cursor;
+        if(delta.reset)setHasOlder(context?true:!!delta.hasOlder);
+        const initial=restored;
+        seed=undefined;
+        setMessages(previous=>{
+          const ms=context??mergeMessageDelta(initial??previous,delta);
+          historyStart.current=ms[0]?.timestamp??null;
+          messageCache.current.set(id,ms);
+          if(messageCache.current.size>8)messageCache.current.delete(messageCache.current.keys().next().value!);
+          if(!jump&&store&&(initial||delta.reset||delta.messages.length||delta.removed.length))
+            void store.save(id,{cursor:delta.cursor,messages:ms,hasOlder:!!delta.hasOlder||ms.length>=100,updated:Date.now()}).catch(()=>{});
+          return ms;
+        });
+        setMessageError("");setMessageAccessError(false);
+      }catch(e){
+        if(alive&&AppState.currentState==="active"){
+          delay=3000;
+          if((e as Error).name==="AbortError")return;
+          if(!isTransientReadError(e)){setMessages([]);messageCache.current.delete(id);void store?.revoke(id).catch(()=>{});setPendingSends(rows=>rows.filter(p=>p.group!==id));}
+          setMessageAccessError(!isTransientReadError(e));setMessageError((e as Error).message);
         }
-      } catch (e) {
-        if (alive) {
-          if(!isTransientReadError(e)){setMessages([]);messageCache.current.delete(id);}
-          setMessageAccessError(!isTransientReadError(e));
-          setMessageError((e as Error).message);
-        }
-      } finally {
-        running = false;
-        if (alive) setMessagesLoading(false);
+      }finally{
+        running=false;
+        if(alive){setMessagesLoading(false);timer=setTimeout(()=>void tick(),delay);}
       }
     };
     void tick();
-    const timer = setInterval(() => void tick(), 3000);
-    const foreground = AppState.addEventListener("change", (state) => {
-      if (state === "active") void tick();
+    const foreground=AppState.addEventListener("change",state=>{
+      clearTimeout(timer);
+      if(state==="active")void tick();else controller?.abort();
     });
-    return () => {
-      alive = false;
-      foreground.remove();
-      clearInterval(timer);
-    };
+    return()=>{alive=false;clearTimeout(timer);controller?.abort();foreground.remove();};
   }, [group?.id, token, jump?.id, loadRevision]);
   useEffect(() => {
     const timer = setInterval(
@@ -587,43 +637,38 @@ function Screen() {
     setGroup(gs.find((g: Group) => g.id === result.id) ?? null);
     setDrawerOpen(false);
   }
+  async function deliver(p:PendingSend){
+    const credential=token,store=nativeChats();
+    if(!store||sendingIds.current.has(p.id))return;
+    sendingIds.current.add(p.id);
+    const publish=()=>{if(activeCredential.current===credential){setPendingOwner(credential);setPendingSends([...store.pending()]);}};
+    try{
+      await sendPending(p,store,async body=>{
+        if(p.state!=="sending"){
+          const receipt=await request("/messages/status?group="+encodeURIComponent(p.group)+"&requestId="+p.id,undefined,"GET",credential);
+          if(receipt.state==="sent")return receipt;
+          if(receipt.state==="unconfirmed")throw Object.assign(Error("Delivery is still unconfirmed. Check Signal before sending again."),{status:409});
+        }
+        return request("/messages",body,"POST",credential);
+      },()=>activeCredential.current===credential,publish,message=>{
+        if(message&&currentGroup.current===p.group)setMessages(previous=>[...previous.filter(m=>m.id!==message.id),message].sort((a,b)=>a.timestamp-b.timestamp||a.id.localeCompare(b.id)));
+        successFeedback();
+      });
+    }finally{sendingIds.current.delete(p.id);}
+  }
   async function send() {
-    if (!group) return;
-    const id = group.id,
-      body = drafts[id] ?? "";
-    if (!body.trim() && !uploads[id]?.length) return;
-    const contentKey = JSON.stringify([
-      body,
-      uploads[id]?.map((f) => f.id),
-      mentions[id],
-      replies[id]?.id,
-    ]);
-    const previous = requestId.current;
-    const send =
-      previous?.body === contentKey && previous.group === id
-        ? previous
-        : { body: contentKey, group: id, id: Crypto.randomUUID() };
-    requestId.current = send;
-    await request("/messages", {
-      group: id,
-      body,
-      requestId: send.id,
-      uploads: uploads[id]?.map((f) => f.id),
-      mentions: mentions[id],
-      replyTo: replies[id]?.id,
-    });
-    setReplies((r) => ({ ...r, [id]: undefined }));
-    setUploads((u) => ({ ...u, [id]: [] }));
-    setMentions((m) => ({ ...m, [id]: [] }));
-    requestId.current = null;
-    setDrafts((d) => ({ ...d, [id]: d[id] === body ? "" : d[id] }));
-    successFeedback();
-    const ms = await request(
-      "/messages?group=" +
-        encodeURIComponent(id) +
-        (historyStart.current ? "&since=" + historyStart.current : ""),
-    );
-    if (currentGroup.current === id) setMessages(ms);
+    if(!group)return;
+    const id=group.id,body=drafts[id]??"",store=nativeChats(),credential=token;
+    if(!body.trim()&&!uploads[id]?.length)return;
+    if(!store)throw Error("Unlock history before sending");
+    const p:PendingSend={id:Crypto.randomUUID(),group:id,body,uploads:uploads[id]??[],mentions:mentions[id]??[],reply:replies[id],created:Date.now(),state:"sending"};
+    // Show feedback immediately, but persist the idempotency key before networking.
+    setPendingOwner(credential);setPendingSends(rows=>[...rows,p]);
+    try{await store.enqueue(p);}catch(e){setPendingSends(rows=>rows.filter(row=>row.id!==p.id));throw e;}
+    if(activeCredential.current!==credential)return;
+    setReplies(r=>({...r,[id]:undefined}));setUploads(u=>({...u,[id]:[]}));
+    setMentions(m=>({...m,[id]:[]}));setDrafts(d=>({...d,[id]:d[id]===body?"":d[id]}));
+    void deliver(p);
   }
   return (
     <SafeAreaView style={s.safe}>
@@ -993,6 +1038,7 @@ function Screen() {
                 {searching&&<InlineSearch sessionKey={token} query={searchText} group={searchGroup} groups={searchGroup?undefined:(chatScope==="direct"?groups.filter(g=>g.kind==="direct"):serverConversations(groups,servers.current)).map(g=>g.id)} request={request} onSelect={openSearchMessage}/>}
                 <ChatNavigationLane>
                 <FlatList
+                  ListHeaderComponent={pendingOwner===token&&!messageAccessError?<View>{pendingSends.filter(p=>p.group===group?.id).map(p=><PendingMessage key={p.id} pending={p} onRetry={()=>void deliver(p)}/>)}</View>:undefined}
                   ref={scroll}
                   style={s.fill}
                   contentContainerStyle={s.messages}

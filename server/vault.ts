@@ -48,6 +48,7 @@ export class Vault {
         const meta = db.prepare("SELECT json FROM message_meta WHERE message_id=?").get(id);
         if (meta) db.prepare("UPDATE message_meta SET json=? WHERE message_id=?").run(JSON.stringify(this.metadata(user,id,JSON.parse(String(meta.json)))),id);
         for (const p of db.prepare("SELECT * FROM photos WHERE message_id=?").all(id)) db.prepare("UPDATE photos SET data=? WHERE id=?").run(this.bytes(user, `photo:${p.id}`, p.data as Uint8Array),p.id);
+        for (const p of db.prepare("SELECT t.* FROM photo_thumbnails t JOIN photos p ON p.id=t.photo_id WHERE p.message_id=?").all(id)) db.prepare("UPDATE photo_thumbnails SET data=? WHERE photo_id=?").run(this.bytes(user,`photo:${p.photo_id}:thumbnail`,p.data as Uint8Array),p.photo_id);
         for (const f of db.prepare("SELECT * FROM files WHERE message_id=?").all(id)) db.prepare("UPDATE files SET name=?,data=? WHERE id=?").run(this.text(user,`filename:${f.id}`,String(f.name)),this.bytes(user,`file:${f.id}`,f.data as Uint8Array),f.id);
         for (const r of db.prepare("SELECT * FROM reactions WHERE message_id=?").all(id)) db.prepare("UPDATE reactions SET emoji=? WHERE message_id=? AND reactor=?").run(this.text(user,`reaction:${id}:${r.reactor}`,String(r.emoji)),id,r.reactor);
       }

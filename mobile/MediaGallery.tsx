@@ -67,8 +67,8 @@ export function MediaGallery({
             overflow: "hidden",
           }}
         >
-          <PrivateImage
-            source={source(p.url)}
+          {p.url?<PrivateImage
+            source={source(p.thumbnailUrl ?? p.url)}
             style={{
               width: "100%",
               aspectRatio:
@@ -77,7 +77,7 @@ export function MediaGallery({
                   : 1,
             }}
             resizeMode="cover"
-          />
+          />:<View style={{height:140,alignItems:"center",justifyContent:"center"}}><Body>Open photo</Body></View>}
           {i === 3 && photos.length > 4 && (
             <View
               style={{
@@ -106,10 +106,10 @@ export function MediaGallery({
             const p = photos[index];
             void shareMedia(
               server,
-              p.url,
+              p.originalUrl ?? p.url,
               token,
-              p.id + ".jpg",
-              "image/jpeg",
+              p.id + (p.originalMime==="image/png"?".png":p.originalMime==="image/gif"?".gif":p.originalMime==="image/jpeg"?".jpg":".webp"),
+              p.originalMime ?? "image/webp",
             ).catch((e) => Alert.alert("Could not share", e.message));
           }}
         >
@@ -118,6 +118,9 @@ export function MediaGallery({
             pagingEnabled
             data={photos}
             initialScrollIndex={opened}
+            initialNumToRender={1}
+            maxToRenderPerBatch={1}
+            windowSize={3}
             keyExtractor={(p) => p.id}
             getItemLayout={(_, i) => ({
               length: width,
@@ -155,7 +158,7 @@ export function MediaGallery({
               >
                 <PrivateImage
                   accessibilityLabel="Full-size photo. Pinch to zoom."
-                  source={source(item.url)}
+                  source={source(item.id===photos[index]?.id?(item.originalUrl ?? item.url):item.url)}
                   style={{ width, height, backgroundColor: "#000" }}
                   resizeMode="contain"
                 />

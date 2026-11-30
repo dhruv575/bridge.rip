@@ -55,6 +55,7 @@ export async function decodeResponse<T = any>(response: Response): Promise<T> {
 }
 
 export type Group = {
+  cursor?:number;
   unread?:number;
   lastIncoming?:number;
   lastRead?:number;
@@ -117,7 +118,7 @@ export type Message = {
   timestamp: number;
   outgoing: number;
   expires: number | null;
-  photos?: { id: string; url: string; width: number; height: number }[];
+  photos?: { id: string; url: string; thumbnailUrl?:string; originalUrl?: string; originalMime?:string; width: number; height: number }[];
   mentions?: Mention[];
   textStyles?: { start: number; length: number; style: string }[];
   previews?: {

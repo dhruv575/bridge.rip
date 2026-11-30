@@ -36,6 +36,7 @@ export async function saveFile(
     ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mime)
   )
     photo = await normalizePhoto(bytes).catch(() => undefined);
+  const thumbnail=photo?await normalizePhoto(photo.data,640,68).catch(()=>undefined):undefined;
   const message = store.db
     .prepare("SELECT group_id,expires FROM messages WHERE id=? AND user_id=?")
     .get(messageId, user);
@@ -51,6 +52,7 @@ export async function saveFile(
     store.db
       .prepare("INSERT OR IGNORE INTO photos VALUES(?,?,?,?,?)")
       .run(photoId, messageId, store.vault.bytes(user, `photo:${photoId}`, photo.data), photo.width, photo.height);
+  if(thumbnail)store.db.prepare("INSERT OR IGNORE INTO photo_thumbnails VALUES(?,?)").run(photoId,store.vault.bytes(user,`photo:${photoId}:thumbnail`,thumbnail.data));
   store.db
     .prepare("INSERT OR IGNORE INTO files VALUES(?,?,?,?,?,?)")
     .run(id, messageId, store.vault.text(user, `filename:${id}`, file.name), file.mime, store.vault.bytes(user, `file:${id}`, bytes), photoId);

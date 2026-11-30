@@ -84,3 +84,14 @@ test("deadline wrapper preserves HTTP status and JSON errors", async (t) => {
   assert.equal(response.headers.get("retry-after"), "6");
   assert.deepEqual(await response.json(), { error: "slow down" });
 });
+
+test("foreground watcher cancellation aborts its underlying request",async t=>{
+ let aborted=false;
+ t.mock.method(globalThis,"fetch",async(_url:unknown,init:RequestInit)=>new Promise((_,reject)=>{
+  init.signal?.addEventListener("abort",()=>{aborted=true;reject(Object.assign(Error("Stopped"),{name:"AbortError"}));},{once:true});
+ }));
+ const controller=new AbortController();
+ const request=fetchWithDeadline("https://bridge.invalid",{signal:controller.signal},1000);
+ controller.abort();
+ await assert.rejects(request,/Stopped/);assert.equal(aborted,true);
+});

@@ -1,3 +1,4 @@
+import {installNativeChats,closeNativeChats} from "./chatStorage";
 import {createVaultDecoder} from "../src/vaultDecoder";
 import {clearSearchHistory} from "../src/searchHistory";
 import {installNativeSearchCache} from "./searchCache";
@@ -28,6 +29,7 @@ const mediaPending = new Map<
 >();
 let mediaBytes = 0;
 export function clearNativeVault() {
+  closeNativeChats();
   secret = "";
   owner = "";
   generation++;
@@ -39,10 +41,13 @@ export function clearNativeVault() {
   clearSearchHistory();
 }
 export async function saveNativeSecret(id: string, value: string) {
+  const epoch=generation;
   await SecureStore.setItemAsync("vault-" + id, value, options);
+  if(epoch!==generation)throw Error("History session changed");
   secret = value;
   owner = id;
   installNativeSearchCache(id,value,()=>owner===id&&secret===value);
+  installNativeChats(id,value,()=>owner===id&&secret===value);
 }
 export function nativeSecret() {
   if (!secret) throw Error("Unlock history first");
@@ -64,9 +69,12 @@ export function prepareNativeVault(
 async function prepare(me: any, register: (key: string) => Promise<unknown>) {
   if (owner !== me.id) {
     clearNativeVault();
-    secret = (await SecureStore.getItemAsync("vault-" + me.id, options)) ?? "";
+    const epoch=generation;
+    const stored = (await SecureStore.getItemAsync("vault-" + me.id, options)) ?? "";
+    if(epoch!==generation)throw Error("History session changed");
+    secret=stored;
     owner = me.id;
-    if(secret){const captured=secret;installNativeSearchCache(me.id,captured,()=>owner===me.id&&secret===captured);}
+    if(secret){const captured=secret;installNativeSearchCache(me.id,captured,()=>owner===me.id&&secret===captured);installNativeChats(me.id,captured,()=>owner===me.id&&secret===captured);}
   }
   if (!me.vaultKey) {
     if (!secret) await saveNativeSecret(me.id, makeSecret());

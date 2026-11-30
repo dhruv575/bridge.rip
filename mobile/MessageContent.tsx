@@ -144,7 +144,7 @@ export function MessageContent({
           context={{sender:message.outgoing?"You":message.senderName||message.sender,timestamp:message.timestamp,caption:message.body}}
           photos={message.files
             .filter((f) => f.mime.startsWith("image/") && !f.photoId)
-            .map((f) => ({ id: f.id, url: f.url, width: 1, height: 1 }))}
+            .map((f) => ({ id: f.id, url: "", originalUrl:f.url, originalMime:f.mime, width: 1, height: 1 }))}
         />
       )}
       {message.files

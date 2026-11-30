@@ -64,10 +64,23 @@ test("encrypted API never returns message plaintext and disables server search, 
   store.db.prepare("UPDATE users SET account=? WHERE id=?").run("+1111",user);
   await req("/api/groups","PUT",{ids:["group"]});
   const id=ingest(store,user,{account:"+1111",envelope:{sourceUuid:"sender",dataMessage:{timestamp:Date.now(),message:"API-PRIVATE-7218",groupInfo:{groupId:"group"}}}})!;
+  const sharp=(await import("sharp")).default;
+  const {saveFile}=await import("../server/files.ts");
+  const png=await sharp({create:{width:1200,height:900,channels:3,background:"#abcdef"}}).png().toBuffer();
+  await saveFile(store,user,id,png,"Original.png");
   const response=await req("/api/message/"+id);
   assert.equal(response.statusCode,200);
   assert.ok(!response.body.includes("API-PRIVATE-7218"));
   assert.equal(unlockTree(response.json(),secret).body,"API-PRIVATE-7218");
+  const photo=response.json().photos[0];
+  const thumbnail=(await req(photo.thumbnailUrl)).json();
+  assert.equal(thumbnail.context,"photo:"+photo.id+":thumbnail");
+  const thumbBytes=Buffer.from(open(thumbnail.encrypted,secret,thumbnail.context),"base64");
+  assert.equal((await sharp(thumbBytes).metadata()).width,640);
+  assert.throws(()=>open(thumbnail.encrypted,secret,"photo:"+photo.id));
+  const original=(await req(photo.originalUrl)).json();
+  assert.deepEqual(Buffer.from(open(original.encrypted,secret,original.context),"base64"),png);
+
   const changes=await req("/api/vault/changes?cursor=0");
   assert.equal(changes.statusCode,200);
   assert.ok(!changes.body.includes("API-PRIVATE-7218"));

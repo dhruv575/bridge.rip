@@ -18,7 +18,7 @@ export const isPhoto = (a: any) =>
   typeof a.id === "string" &&
   photoTypes.has(a.contentType) &&
   (!a.size || a.size <= MAX_PHOTO_BYTES);
-export async function normalizePhoto(bytes: Buffer) {
+export async function normalizePhoto(bytes: Buffer, edge = 2048, quality = 85) {
   if (!bytes.length || bytes.length > MAX_PHOTO_BYTES)
     throw new Error("Photo size unsupported");
   const { data, info } = await sharp(bytes, {
@@ -27,12 +27,12 @@ export async function normalizePhoto(bytes: Buffer) {
   })
     .rotate()
     .resize({
-      width: 2048,
-      height: 2048,
+      width: edge,
+      height: edge,
       fit: "inside",
       withoutEnlargement: true,
     })
-    .webp({ quality: 85 })
+    .webp({ quality })
     .toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 }

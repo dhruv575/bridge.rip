@@ -251,10 +251,13 @@ test("duplicate, expired, deleted and membership-revoked messages stay unavailab
 test("idempotent send and ambiguous delivery never resend automatically", async (t) => {
   const f = await fixture(t),
     input = { group: "approved", body: "test", requestId: randomUUID() };
-  assert.equal(
-    (await f.request("/api/messages", f.a, "POST", input)).statusCode,
-    200,
-  );
+  const sent=await f.request("/api/messages",f.a,"POST",input);
+  assert.equal(sent.statusCode,200);
+  assert.equal(sent.json().message.body,"test");
+  const repeated=await f.request("/api/messages",f.a,"POST",input);
+  assert.equal(repeated.json().message.id,sent.json().message.id);
+  const receipt=(await f.request("/api/messages/status?group=approved&requestId="+input.requestId)).json();
+  assert.equal(receipt.state,"sent");assert.equal(receipt.message.id,sent.json().message.id);
   assert.equal(
     (await f.request("/api/messages", f.a, "POST", input)).statusCode,
     200,
