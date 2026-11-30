@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@import "@cosign/ui/theme.css";
-@source "../vendor/cosign-ui/src";
+@import "@bridge/ui/theme.css";
+@source "../packages/ui/src";
 @font-face {
   font-family: Geist;
   src: url("/fonts/Geist-Regular.ttf") format("truetype");
@@ -163,7 +163,7 @@ p {
 }
 .qr-frame {
   border: 1px solid var(--line);
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   padding: 12px;
   margin: 12px 0 24px;
   background: #fff;
@@ -260,7 +260,7 @@ p {
   flex: 1;
   margin: 24px auto;
   border: 1px solid var(--line);
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   overflow: hidden;
 }
 .conversation-list {
@@ -314,7 +314,7 @@ p {
   width: 36px;
   height: 36px;
   border: 1px solid var(--line);
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   background: var(--surface-subtle);
   color: var(--muted);
 }
@@ -447,7 +447,7 @@ p {
 }
 .message.outgoing .message-content {
   padding: 12px 16px;
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   background: var(--surface);
 }
 .message.outgoing .message-meta {
@@ -458,7 +458,7 @@ p {
   align-items: flex-end;
   gap: 12px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   margin: 8px 24px 0;
   padding: 10px 12px;
 }

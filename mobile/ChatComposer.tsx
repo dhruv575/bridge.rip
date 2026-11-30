@@ -1,8 +1,8 @@
 import { GlassMenu, MenuItem } from "./GlassMenu";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { GlassSurface } from "./GlassSurface";
 import { ActionButton, Icon } from "./Ui";
 import type { Member, Message, Upload } from "../src/api";

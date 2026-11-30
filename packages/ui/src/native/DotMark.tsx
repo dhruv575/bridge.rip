@@ -2,8 +2,8 @@ import Svg, { G, Path } from "react-native-svg";
 import { Platform, type ColorValue } from "react-native";
 import { colors } from "./tokens";
 
-/** Vector paths from ../assets/cosignblack.svg, the web brand mark. */
-export function CosignMark({ size = 24, color = colors.foreground, layer }: { size?: number; color?: ColorValue; layer?: 0 | 1 | 2 }) {
+/** Shared dot-pattern geometry; kept identical across web and native. */
+export function DotMark({ size = 24, color = colors.foreground, layer }: { size?: number; color?: ColorValue; layer?: 0 | 1 | 2 }) {
   return <Svg width={size} height={size} viewBox="0 0 249 249" accessible={Platform.OS === "web" ? undefined : false} aria-hidden>
     <G opacity={layer === undefined || layer === 0 ? 1 : 0}>
     <Path d="M124.5 147C136.926 147 147 136.926 147 124.5C147 112.074 136.926 102 124.5 102C112.074 102 102 112.074 102 124.5C102 136.926 112.074 147 124.5 147Z" fill={color} />

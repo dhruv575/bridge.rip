@@ -3,11 +3,11 @@ import { historyLabel } from "../src/historyStatus";
 import type { HistoryStatus } from "../src/useServers";
 import { useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { Icon, ActionButton } from "./Ui";
 import { GlassSurface } from "./GlassSurface";
-import { initials } from "../vendor/cosign-ui/src/initials";
+import { initials } from "../packages/ui/src/initials";
 import { avatarColor } from "../src/avatarColor";
 import type { Group } from "../src/api";
 export function ChannelGuide({

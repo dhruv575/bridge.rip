@@ -7,7 +7,7 @@ import {useEffect,useState,useRef,type ReactNode,type RefObject,type ComponentRe
 import {Modal,Pressable,View,ScrollView,Keyboard,useWindowDimensions} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {GlassSurface} from "./GlassSurface";
-import {Body} from "../vendor/cosign-ui/src/native";
+import {Body} from "../packages/ui/src/native";
 import {ActionButton} from "./Ui";
 import type {Message} from "../src/api";
 import Animated,{useSharedValue,useAnimatedStyle,withSpring,withTiming,cancelAnimation,ReduceMotion} from "react-native-reanimated";

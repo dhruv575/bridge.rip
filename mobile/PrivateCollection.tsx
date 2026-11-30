@@ -5,7 +5,7 @@ import {Alert,FlatList,Pressable,TextInput,View,ActivityIndicator} from 'react-n
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Crypto from 'expo-crypto';
-import {Body} from '../vendor/cosign-ui/src/native';
+import {Body} from '../packages/ui/src/native';
 import {AppSheet,ActionButton} from './Ui';
 import {PrivateImage} from './PrivateImage';
 import {decodeNative,nativeMedia} from './vault';

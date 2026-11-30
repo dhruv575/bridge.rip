@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button } from "@cosign/ui/Button";
-import { TextField } from "@cosign/ui/Field";
+import { Button } from "@bridge/ui/Button";
+import { TextField } from "@bridge/ui/Field";
 import { currentVaultSecret, saveWebSecret } from "./webVault";
 import { publicKey } from "./vaultCrypto";
 

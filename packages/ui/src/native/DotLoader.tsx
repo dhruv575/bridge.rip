@@ -1,11 +1,11 @@
 import { useReducedMotion } from "./useReducedMotion";
 import { useEffect, useState } from "react";
 import { Animated, AppState, Easing, View, type ColorValue, type StyleProp, type ViewStyle } from "react-native";
-import { CosignMark } from "./CosignMark";
+import { DotMark } from "./DotMark";
 import { colors } from "./tokens";
 
 /** An outward pulse through the original logo's center and concentric rings. */
-export function CosignLoader({ size = 32, color = colors.foreground, style, accessibilityLabel = "Loading" }: {
+export function DotLoader({ size = 32, color = colors.foreground, style, accessibilityLabel = "Loading" }: {
   size?: number | "small" | "large"; color?: ColorValue; style?: StyleProp<ViewStyle>; accessibilityLabel?: string;
 }) {
   const pixels = size === "small" ? 18 : size === "large" ? 36 : size;
@@ -37,7 +37,7 @@ export function CosignLoader({ size = 32, color = colors.foreground, style, acce
       {rings.map((ring, index) => <Animated.View key={index} style={{ position: "absolute", inset: 0,
         opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
         transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }],
-      }}><CosignMark size={pixels} color={color} layer={index as 0 | 1 | 2} /></Animated.View>)}
+      }}><DotMark size={pixels} color={color} layer={index as 0 | 1 | 2} /></Animated.View>)}
     </View>
   </View>;
 }

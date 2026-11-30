@@ -1,0 +1,2 @@
+# Historical false positive: synthetic catalog test assertion, not a credential.
+32642f37594a96b526539bf7cd5da0864df715ea:tests/catalog.test.ts:generic-api-key:4

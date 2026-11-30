@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { Button } from "@cosign/ui/Button";
-import { TextField } from "@cosign/ui/Field";
-import { StatusMessage } from "@cosign/ui/StatusMessage";
+import { Button } from "@bridge/ui/Button";
+import { TextField } from "@bridge/ui/Field";
+import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { api } from "./api";
 
 export function HistoryImport({ onImported }: { onImported: () => void }) {

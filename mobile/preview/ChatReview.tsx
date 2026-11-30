@@ -3,7 +3,7 @@ import {Gesture,GestureDetector} from "react-native-gesture-handler";
 import {DrawerGestureContext} from "react-native-drawer-layout";
 import {scheduleOnRN} from "react-native-worklets";
 import {ScrollView,View} from "react-native";
-import {Body} from "../../vendor/cosign-ui/src/native";
+import {Body} from "../../packages/ui/src/native";
 import {MessageBubble} from "../MessageBubble";
 import {ChatComposer} from "../ChatComposer";
 import {ActionButton} from "../Ui";

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "bridge-desktop-"));
 const app = await electron.launch({
-  executablePath: resolve("release/win-unpacked/Cosign Bridge.exe"),
+  executablePath: resolve("release/win-unpacked/Coslack.exe"),
   args: ["--user-data-dir=" + dir],
 });
 try {

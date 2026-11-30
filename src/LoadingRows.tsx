@@ -1,4 +1,4 @@
-import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
+import { SkeletonBlock } from "@bridge/ui/SkeletonBlock";
 export function LoadingRows({ label = "Loading", kind = "messages", count = 5 }: { label?: string; kind?: string; count?: number }) {
   return <div className={"loading-rows loading-" + kind} role="status" aria-label={label} aria-busy="true">
     {Array.from({ length: count }, (_, index) => <div className="loading-row" key={index}>

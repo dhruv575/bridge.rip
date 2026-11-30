@@ -6,8 +6,8 @@ import React from "react";
 import { Image, Linking, View, StyleSheet } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { Body, Button } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body, Button } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import type { Message } from "../src/api";
 const safe = (v: string) => {
   try {

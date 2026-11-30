@@ -2,7 +2,7 @@ import {captureMediaDismiss,commitMediaDismiss} from "./mediaDismissPolicy";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View, Animated, PanResponder, AccessibilityInfo } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Body } from "../vendor/cosign-ui/src/native";
+import { Body } from "../packages/ui/src/native";
 import { GlassSurface } from "./GlassSurface";
 import { Icon } from "./Ui";
 import { selectionFeedback } from "./haptics";

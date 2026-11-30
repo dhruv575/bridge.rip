@@ -72,7 +72,7 @@ const { app, store } = await createApp({
         return [
           {
             id: "builders",
-            name: "Cosign builders",
+            name: "Bridge builders",
             isMember: true,
             members: [{ uuid: "Maya" }, { uuid: "Alex" }],
           },

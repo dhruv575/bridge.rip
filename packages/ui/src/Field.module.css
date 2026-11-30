@@ -10,7 +10,7 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--cosign-radius);
+  border-radius: var(--bridge-radius);
   background: var(--background);
   color: var(--foreground);
   padding: 10px 12px;
@@ -217,7 +217,7 @@ textarea.comfortable {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: var(--cosign-radius-small);
+  border-radius: var(--bridge-radius-small);
   background: var(--background);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }

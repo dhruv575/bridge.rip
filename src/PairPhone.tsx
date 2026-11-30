@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@cosign/ui/Button";
+import { Button } from "@bridge/ui/Button";
 import QRCode from "qrcode";
 import { pairingQrPayload } from "./pairingCode";
 import { api } from "./api";

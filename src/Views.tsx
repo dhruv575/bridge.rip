@@ -1,10 +1,10 @@
 import {PairExisting} from "./PairExisting";
 import { GroupPicture, Photos } from "./Media";
 import { Avatar } from "./PersonAvatar";
-import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
-import { Button } from "@cosign/ui/Button";
-import { CheckboxField, TextAreaField, TextField } from "@cosign/ui/Field";
-import { StatusMessage } from "@cosign/ui/StatusMessage";
+import { SkeletonBlock } from "@bridge/ui/SkeletonBlock";
+import { Button } from "@bridge/ui/Button";
+import { CheckboxField, TextAreaField, TextField } from "@bridge/ui/Field";
+import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { BrandMark } from "./BrandMark";
 import { useEffect, useRef, useState } from "react";
 import type { Group, Message } from "./api";

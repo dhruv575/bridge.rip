@@ -1,5 +1,5 @@
 "use client";
-import { publicMediaUrl } from "./publicMediaUrl";
+
 
 import {
   type ComponentType,
@@ -36,7 +36,7 @@ function NativeImage({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       {...props}
-      src={publicMediaUrl(props.src)}
+      src={props.src}
       alt={alt}
       className={`${fill ? "absolute inset-0 h-full w-full" : ""} ${className ?? ""}`}
       loading={priority ? "eager" : "lazy"}

@@ -20,7 +20,7 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { colors } from "./tokens";
-import { CosignLoader } from "./CosignLoader";
+import { DotLoader } from "./DotLoader";
 import Svg, { Circle, Path, Rect, Defs, LinearGradient, Stop } from "react-native-svg";
 const SheetInsetContext = createContext<number | null>(null);
 
@@ -162,7 +162,7 @@ export function Button({
     >
       {!busy && (back ? <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.foreground} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d="M19 12H5m6-6-6 6 6 6" /></Svg> : icon)}
       {busy && (
-        <CosignLoader size="small"
+        <DotLoader size="small"
           color={secondary && !danger ? colors.foreground : colors.background}
         />
       )}

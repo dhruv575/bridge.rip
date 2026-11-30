@@ -6,7 +6,7 @@ test("desktop settings pairs a phone session and cancels unused codes", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Signal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Build your first server" })).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Cosign builders" }).check();
+  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
   await page.getByRole("button", { name: "Open inbox" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator(".settings-disclosure summary").filter({hasText:"Connect your phone"}).click();
@@ -35,7 +35,7 @@ test("desktop settings pairs a phone session and cancels unused codes", async ({
   await destination.getByRole("button",{name:"Connect existing account",exact:true}).click();
   await destination.getByLabel("Pairing code",{exact:true}).fill(browserCode);
   await destination.getByRole("button",{name:"Continue",exact:true}).click();
-  await expect(destination.getByRole("heading",{name:"Cosign builders",exact:true,level:2})).toBeVisible();
+  await expect(destination.getByRole("heading",{name:"Bridge builders",exact:true,level:2})).toBeVisible();
   await expect(destination.getByRole("log").getByText("Anyone around for the demo night on Thursday?",{exact:true})).toBeVisible();
   expect((await fresh.cookies()).find(c=>c.name==="session")?.httpOnly).toBe(true);
   await fresh.close();
@@ -43,7 +43,7 @@ test("desktop settings pairs a phone session and cancels unused codes", async ({
   await page.getByRole("button",{name:"Show recovery key",exact:true}).click();
   const recovery=await page.locator(".settings-section code:not(.pairing-code)").innerText();
   await page.reload();
-  await expect(page.getByRole("heading",{name:"Cosign builders",exact:true,level:2})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Bridge builders",exact:true,level:2})).toBeVisible();
   await page.evaluate(()=>new Promise<void>((resolve,reject)=>{const r=indexedDB.deleteDatabase("coslack-vault");r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error);}));
   await page.reload();
   await expect(page.getByRole("heading",{name:"Unlock your history"})).toBeVisible();

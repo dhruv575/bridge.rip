@@ -1,12 +1,12 @@
 import { PrivateImage, PrivatePlayer, PrivateDownload } from "./PrivateMedia";
 import { easeOut, motionAllowed } from "./motion";
 import { useState, useEffect, useRef } from "react";
-import { Button } from "@cosign/ui/Button";
+import { Button } from "@bridge/ui/Button";
 import { Icon } from "./Icons";
 import { SharedFiles } from "./RichMessage";
 import type { SharedFile, Message } from "./api";
 
-// Group identity is distinct from Cosign's person/company Avatar contract.
+// Group identity is distinct from the person avatar.
 export function GroupPicture({
   src,
   small = false,

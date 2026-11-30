@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { Body, Button } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body, Button } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { selectionFeedback } from "./haptics";
 
 const paths = {

@@ -17,7 +17,7 @@ ENV JAVA_TOOL_OPTIONS="-Djava.library.path=/opt/signal-native -Dorg.sqlite.lib.p
 ENV SIGNAL_CLI_BIN=/opt/signal-cli-0.14.10/bin/signal-cli
 WORKDIR /app
 COPY package*.json ./
-COPY vendor ./vendor
+COPY packages ./packages
 RUN ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
 COPY tsconfig.json vite.config.ts index.html ./
 COPY server ./server

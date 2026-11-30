@@ -1,8 +1,8 @@
 import Animated,{useAnimatedRef} from "react-native-reanimated";
 import React, {useRef,useMemo} from "react";
 import { Image, Pressable, View } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { avatarColor } from "../src/avatarColor";
 import { SwipeMessage } from "./SwipeMessage";
 import { MessageContent } from "./MessageContent";

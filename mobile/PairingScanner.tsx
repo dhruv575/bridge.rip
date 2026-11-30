@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View } from "react-native";
 import { useEffect } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Body, Button } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body, Button } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { parsePairingCode } from "../src/pairingCode";
 
 export function PairingScanner({ onCode, onCancel }: { onCode: (code: string) => void; onCancel: () => void }) {

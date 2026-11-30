@@ -7,8 +7,8 @@ import {
   StyleSheet,
   type ImageProps,
 } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { nativeMedia } from "./vault";
 export function PrivateImage(props: ImageProps) {
   const source = props.source as {

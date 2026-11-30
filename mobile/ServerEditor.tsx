@@ -10,8 +10,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { Body, Button } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body, Button } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import { ActionButton, AppSheet, Icon, LoadingRows } from "./Ui";
 import { GlassMenu, MenuItem } from "./GlassMenu";
 import { selectionFeedback } from "./haptics";

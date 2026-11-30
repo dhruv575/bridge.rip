@@ -1,8 +1,8 @@
 import { PrivateImage, PrivatePlayer, PrivateDownload } from "./PrivateMedia";
 import { decodeVaultResponse } from "./webVault";
-import { SkeletonBlock } from "@cosign/ui/SkeletonBlock";
+import { SkeletonBlock } from "@bridge/ui/SkeletonBlock";
 import { Fragment, useState, useEffect, useRef } from "react";
-import { Button } from "@cosign/ui/Button";
+import { Button } from "@bridge/ui/Button";
 import type { Message, SharedFile } from "./api";
 import { Icon } from "./Icons";
 import { HighlightedEmojiText } from "./Emoji";

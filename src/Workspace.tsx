@@ -14,10 +14,10 @@ import type { ReactNode } from "react";
 import { MessageActions, QuotedMessage } from "./MessageActions";
 import type { WorkspaceView } from "./WorkspaceTools";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@cosign/ui/Button";
-import { TextAreaField, TextField } from "@cosign/ui/Field";
+import { Button } from "@bridge/ui/Button";
+import { TextAreaField, TextField } from "@bridge/ui/Field";
 import { Avatar } from "./PersonAvatar";
-import { StatusMessage } from "@cosign/ui/StatusMessage";
+import { StatusMessage } from "@bridge/ui/StatusMessage";
 import { MessageMedia } from "./Media";
 import { Icon } from "./Icons";
 import {

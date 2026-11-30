@@ -11,7 +11,7 @@ import {
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
 } from "expo-glass-effect";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { colors } from "../packages/ui/src/native/tokens";
 
 // Same material/availability strategy as Agent Comms. Never animate opacity on glass ancestors.
 export function GlassSurface({

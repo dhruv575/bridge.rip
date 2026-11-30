@@ -18,7 +18,7 @@ async function fixture(t: any) {
         return [
           {
             id: "approved",
-            name: "Cosign test",
+            name: "Bridge test",
             isMember: member,
             messageExpirationTime: 60,
           },
@@ -46,7 +46,7 @@ async function fixture(t: any) {
     store.db.prepare("UPDATE users SET account=? WHERE id=?").run(account, id);
     store.db
       .prepare("INSERT INTO selected_groups VALUES(?,?,?)")
-      .run(id, "approved", "Cosign test");
+      .run(id, "approved", "Bridge test");
   }
   const a = store.issueSession(alice),
     b = store.issueSession(bob);
@@ -291,7 +291,7 @@ test("Signal discovery tolerates null group titles and honors actual expiration 
   const groups = parseGroups([
     {
       id: "ready",
-      name: "Cosign",
+      name: "Bridge",
       isMember: true,
       isBlocked: false,
       messageExpirationTime: 60,

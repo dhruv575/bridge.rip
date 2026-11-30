@@ -13,7 +13,7 @@ import { Button, focusRing } from "./Button";
 import styles from "./Field.module.css";
 
 /** The bordered control box shared by every text-like input. */
-const fieldSurfaceClassName = "rounded-[var(--cosign-radius-small)] border border-line-strong bg-background/80 outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-muted hover:bg-background focus:border-foreground focus:bg-background focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--foreground)_10%,transparent)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
+const fieldSurfaceClassName = "rounded-[var(--bridge-radius-small)] border border-line-strong bg-background/80 outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-muted hover:bg-background focus:border-foreground focus:bg-background focus:shadow-[0_0_0_3px_color-mix(in_oklch,var(--foreground)_10%,transparent)] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
 const boxInputClassName = `${focusRing} ${fieldSurfaceClassName} min-h-10 w-full px-3 py-2.5 type-body-small`;
 export const inputClassName = `${boxInputClassName} mt-2`;
 const headerSearchBaseClassName =

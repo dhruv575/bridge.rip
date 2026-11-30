@@ -5,7 +5,7 @@ test("servers organize shared channels, persist, edit and delete without losing 
   await page.goto("/");
   await page.getByRole("button", { name: "Connect Signal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Build your first server" })).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Cosign builders" }).check();
+  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
   await page.getByRole("checkbox", { name: "San Francisco" }).check();
   await page.getByRole("button", { name: "Open inbox" }).click();
   await expect(page.getByRole("button", {name:"Open server channels",exact:true})).toBeVisible();
@@ -43,7 +43,7 @@ test("servers organize shared channels, persist, edit and delete without losing 
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   };
   await expect(page.getByRole("navigation", {name:"Servers"}).getByRole("button", {name:"My server",exact:true})).toBeVisible();
-  await create("Friends", ["Cosign builders"]);
+  await create("Friends", ["Bridge builders"]);
   await sidebar.getByRole("button", { name: "Add channels", exact: true }).first().click();
   await expect(page.getByRole("dialog", { name: "Edit server" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
@@ -55,7 +55,7 @@ test("servers organize shared channels, persist, edit and delete without losing 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", {name:"Add to message",exact:true})).toBeFocused();
   await expect(page.getByRole("button", {name:"Attach files",exact:true})).toHaveCount(0);
-  await create("Work", ["Cosign builders", "San Francisco", "Design & product"]);
+  await create("Work", ["Bridge builders", "San Francisco", "Design & product"]);
   await expect(sidebar.getByRole("button",{name:"Design & product",exact:true})).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "San Francisco", exact: true })).toBeVisible();
   await page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Friends",exact:true}).click();
@@ -73,8 +73,8 @@ test("servers organize shared channels, persist, edit and delete without losing 
   await dialog.getByRole("button", {name:"Remove icon",exact:true}).click();
   await expect(dialog.getByAltText("Server icon preview")).toHaveCount(0);
   await dialog.getByRole("textbox", { name: "Server name" }).fill("Close friends");
-  await dialog.getByText("Cosign builders", {exact:true}).click();
-  await expect(dialog.getByRole("checkbox", {name:"Cosign builders",exact:true})).not.toBeChecked();
+  await dialog.getByText("Bridge builders", {exact:true}).click();
+  await expect(dialog.getByRole("checkbox", {name:"Bridge builders",exact:true})).not.toBeChecked();
   await dialog.getByRole("button", { name: "Save server" }).click();
   await expect(sidebar.getByText("No channels yet.", { exact: false })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -87,7 +87,7 @@ test("servers organize shared channels, persist, edit and delete without losing 
   await dialog.getByRole("button", { name: "Delete server", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("navigation",{name:"Servers"}).getByRole("button",{name:"Work",exact:true}).click();
-  await expect(sidebar.getByRole("button", { name: "Cosign builders", exact: true })).toBeVisible();
-  await sidebar.getByRole("button", { name: "Cosign builders", exact: true }).click();
+  await expect(sidebar.getByRole("button", { name: "Bridge builders", exact: true })).toBeVisible();
+  await sidebar.getByRole("button", { name: "Bridge builders", exact: true }).click();
   await expect(page.getByText("Anyone around for the demo night on Thursday?", { exact: true })).toBeVisible();
 });

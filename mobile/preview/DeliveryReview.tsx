@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {ScrollView,View} from "react-native";
-import {Body,Button} from "../../vendor/cosign-ui/src/native";
+import {Body,Button} from "../../packages/ui/src/native";
 import {PendingMessage} from "../PendingMessage";
 import {MediaGallery} from "../MediaGallery";
 import {MediaPlayer} from "../MediaPlayer";

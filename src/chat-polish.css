@@ -274,7 +274,7 @@
     transform: none;
   }
 }
-/* Adapted from Cosign PostImages / ProductContentSections: a bounded, manual media rail. */
+/* A bounded, manual media rail. */
 .media-rail.message-photos {
   display: flex;
   gap: 4px;

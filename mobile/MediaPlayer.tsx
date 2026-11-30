@@ -10,7 +10,7 @@ import {
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { Body, Button } from "../vendor/cosign-ui/src/native";
+import { Body, Button } from "../packages/ui/src/native";
 import { EmptyState, Icon } from "./Ui";
 import { GlassMenu } from "./GlassMenu";
 import { GlassSurface } from "./GlassSurface";

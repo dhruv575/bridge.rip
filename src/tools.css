@@ -1,4 +1,4 @@
-/* Cosign owns colors, typography and controls; workspace geometry is local. */
+/* Bridge shared colors, typography and controls. */
 .site-header {
   color: var(--foreground);
   border-bottom: 1px solid var(--line);
@@ -609,7 +609,7 @@
   }
 }
 
-/* Workspace pages share a quiet editorial hierarchy with Cosign profiles. */
+/* Workspace pages share a quiet editorial hierarchy. */
 .tools-page { max-width: 940px; padding: 38px 40px 56px; }
 .tools-header { align-items: flex-start; gap: 18px; margin-bottom: 30px; }
 .tools-title { flex: 1; min-width: 0; }

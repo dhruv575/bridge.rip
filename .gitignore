@@ -2,6 +2,14 @@ node_modules/
 dist/
 release/
 .env*
+
+# Keep the documented non-secret template available to fresh clones.
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.pem
+*.key
 !.env.example
 .data/
 .tools/
@@ -25,3 +33,5 @@ storybook-static/
 .vercel/
 .vercel
 .env*
+
+!.env.example

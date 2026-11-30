@@ -52,7 +52,7 @@ import {
 import { publicKey, unwrapSecret } from "../src/vaultCrypto";
 import { localHistoryQuery } from "../src/localHistory";
 import {searchHistoryQuery,warmSearch,setSearchActive} from "../src/searchHistory";
-import { initials } from "../vendor/cosign-ui/src/initials";
+import { initials } from "../packages/ui/src/initials";
 import { NativeWorkspace } from "./WorkspaceTools";
 import { NativeMessageActions } from "./MessageActions";
 import * as DocumentPicker from "expo-document-picker";
@@ -85,10 +85,10 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import * as SecureStore from "expo-secure-store";
 import * as Crypto from "expo-crypto";
-import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
+import { Body, Button, TextField } from "../packages/ui/src/native";
 import { BrandMark } from "./BrandMark";
 import { ActivityIndicator } from "react-native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { colors } from "../packages/ui/src/native/tokens";
 import Svg, { Path } from "react-native-svg";
 const SERVER =
   process.env.EXPO_PUBLIC_BRIDGE_URL ??

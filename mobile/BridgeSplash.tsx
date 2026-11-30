@@ -5,7 +5,7 @@ import {scheduleOnRN} from "react-native-worklets";
 import Svg,{Path,Defs,ClipPath,Rect} from "react-native-svg";
 import {brandPath} from "../src/brand";
 import {BrandMark} from "./BrandMark";
-import {colors} from "../vendor/cosign-ui/src/native/tokens";
+import {colors} from "../packages/ui/src/native/tokens";
 import {useMotionPreference} from "./Motion";
 export function BridgeSplash(){
  return <View accessibilityLabel="Opening Bridge" style={{flex:1,backgroundColor:colors.background,alignItems:"center",justifyContent:"center"}}><BrandMark size={88}/></View>;

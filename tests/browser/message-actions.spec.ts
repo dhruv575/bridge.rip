@@ -11,7 +11,7 @@ async function openInbox(page: Page) {
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
-      name: "Cosign builders",
+      name: "Bridge builders",
       exact: true,
       level: 2,
       includeHidden: true,
@@ -28,7 +28,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   const row = page.locator("article.message").last(),
     toolbar = row.locator(".message-action-row");
   await page
-    .getByRole("heading", { name: "Cosign builders", exact: true, level: 2 })
+    .getByRole("heading", { name: "Bridge builders", exact: true, level: 2 })
     .hover();
   await expect(toolbar).toHaveCSS("opacity", "0");
   const before = await row.boundingBox();
@@ -45,7 +45,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "location",
   );
-  await page.getByRole("heading", { name: "Cosign builders", exact: true, level: 2 }).hover();
+  await page.getByRole("heading", { name: "Bridge builders", exact: true, level: 2 }).hover();
   await expect(toolbar).toHaveCSS("opacity", "0");
   await row.hover();
   const react = row.getByRole("button", { name: "React to message" });
@@ -69,7 +69,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   await page.keyboard.press("e");
   await expect(picker).toHaveAttribute("data-keyboard", "true");
   await page
-    .getByRole("heading", { name: "Cosign builders", exact: true, level: 2 })
+    .getByRole("heading", { name: "Bridge builders", exact: true, level: 2 })
     .click();
   await expect(picker).toHaveCount(0);
   await row.focus();
@@ -108,7 +108,7 @@ test("message actions overlay without reflow, support keyboard, dismissal and sh
   await expect(picker).toHaveCSS("transition-duration", "0s");
   await page.keyboard.press("Escape");
   const input = page.getByRole("textbox", { name: "Message", exact: true });
-  await expect(input).toHaveAttribute("placeholder", "Message Cosign builders");
+  await expect(input).toHaveAttribute("placeholder", "Message Bridge builders");
   expect((await input.boundingBox())!.height).toBeLessThan(45);
   await input.fill("One\nTwo\nThree");
   expect((await input.boundingBox())!.height).toBeGreaterThan(55);
@@ -161,7 +161,7 @@ test("touch screens expose an explicit action toggle and keep picker inside the 
   try {
     await openInbox(page);
     await page
-      .getByRole("button", { name: "Cosign builders", exact: true })
+      .getByRole("button", { name: "Bridge builders", exact: true })
       .click();
     const row = page.locator("article.message").last();
     await row
@@ -204,7 +204,7 @@ test("desktop reactions are compact attached pills and wrap without colliding wi
  const bar=await row.locator(".reaction-bar").boundingBox(),bubble=await row.locator(".slack-message-content").boundingBox();
  expect(bar!.y+bar!.height).toBeGreaterThan(bubble!.y+bubble!.height);
  expect(bar!.y+bar!.height).toBeLessThan((await next.boundingBox())!.y);
- await page.getByRole("heading",{name:"Cosign builders",exact:true}).hover();
+ await page.getByRole("heading",{name:"Bridge builders",exact:true}).hover();
  await page.screenshot({path:"test-results/desktop-reactions.png"});
  await row.hover();await row.getByRole("button",{name:"React to message",exact:true}).click();
  await expect(page.getByRole("dialog",{name:"Choose a reaction"})).toBeVisible();
@@ -291,7 +291,7 @@ test("search expands in the existing header and glass retains readable controls"
   await expect(page.getByRole('button',{name:'Search conversation',exact:true})).toBeVisible();
   await expect(composer).toHaveValue('Unsent draft');
   await page.setViewportSize({width:393,height:852});
-  await page.getByRole('button',{name:'Cosign builders',exact:true}).click();
+  await page.getByRole('button',{name:'Bridge builders',exact:true}).click();
   await page.getByRole('button',{name:'Search conversation',exact:true}).click();
   await expect(input).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

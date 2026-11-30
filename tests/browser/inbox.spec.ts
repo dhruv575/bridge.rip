@@ -19,7 +19,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(
     page.getByRole("heading", { name: "Build your first server" }),
   ).toBeVisible({ timeout: 15000 });
-  await page.getByRole("checkbox", { name: "Cosign builders" }).check();
+  await page.getByRole("checkbox", { name: "Bridge builders" }).check();
   await page.getByRole("checkbox", { name: "San Francisco" }).check();
   await page.getByRole("checkbox", { name: "Design & product" }).check();
   await page.screenshot({ path: "test-results/choose-desktop.png" });
@@ -43,7 +43,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
   await expect(page.getByAltText("Full-size chat photo")).toHaveCount(0);
 
   await expect(
-    page.getByRole("heading", { name: "Cosign builders" }),
+    page.getByRole("heading", { name: "Bridge builders" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Family/ })).toHaveCount(0);
   await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
@@ -109,7 +109,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
       .getByRole("button", { name: "Maya", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Cosign builders", exact: true })
+    .getByRole("button", { name: "Bridge builders", exact: true })
     .click();
   await page.screenshot({ path: "test-results/inbox-desktop.png" });
   const first = page.getByRole("log").locator("article.message").first();
@@ -208,7 +208,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     .getByRole("textbox", { name: "Message", exact: true })
     .fill("A draft to keep");
   await page.getByRole("button", { name: /San Francisco/ }).click();
-  await page.getByRole("button", { name: /Cosign builders/ }).click();
+  await page.getByRole("button", { name: /Bridge builders/ }).click();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toHaveValue("A draft to keep");
@@ -218,7 +218,7 @@ test("passwordless linking, private chat selection, messaging and mobile back na
     page.getByRole("heading", { name: "My server", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/inbox-mobile-list.png" });
-  await page.getByRole("button", { name: /Cosign builders/ }).click();
+  await page.getByRole("button", { name: /Bridge builders/ }).click();
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeVisible();

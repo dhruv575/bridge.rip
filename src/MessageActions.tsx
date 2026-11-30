@@ -1,9 +1,9 @@
 import { confirmReaction } from "./motion";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@cosign/ui/Button";
-import { TextField } from "@cosign/ui/Field";
-import { Tooltip } from "@cosign/ui/Tooltip";
+import { Button } from "@bridge/ui/Button";
+import { TextField } from "@bridge/ui/Field";
+import { Tooltip } from "@bridge/ui/Tooltip";
 import { Icon } from "./Icons";
 import type { Message } from "./api";
 import { Emoji } from "./Emoji";

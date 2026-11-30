@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import styles from "./CosignLoader.module.css";
+import styles from "./DotLoader.module.css";
 
 // The original brand mark, grouped into its center and two rings as on native.
-import { cosignMarkLayers as layers, cosignMarkArrivalRanks as arrivalRanks } from "./cosignMarkGeometry";
+import { dotMarkLayers as layers, dotMarkArrivalRanks as arrivalRanks } from "./dotMarkGeometry";
 
 /** Decorative by default: the surrounding status or button supplies its label. */
-export function CosignLoader({ size = 32, settled = false, gatherProgress }: { size?: number; settled?: boolean; gatherProgress?: number }) {
+export function DotLoader({ size = 32, settled = false, gatherProgress }: { size?: number; settled?: boolean; gatherProgress?: number }) {
   const joined = gatherProgress === undefined ? undefined : Math.floor(Math.max(0, Math.min(1, gatherProgress)) * 18);
   const [paused, setPaused] = useState(false);
   useEffect(() => {

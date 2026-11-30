@@ -110,7 +110,7 @@ export function mcpRoutes(
           ? params.protocolVersion
           : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "cosign-bridge", version: "0.4.0" },
+        serverInfo: { name: "bridge", version: "0.4.0" },
       });
     if (method === "ping") return wrap({});
     if (method === "tools/list") return wrap({ tools: defs });

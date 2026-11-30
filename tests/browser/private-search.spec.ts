@@ -6,9 +6,9 @@ test("search and library share encrypted history and render decrypted preview im
   await page.goto("/");
   await page.getByRole("button",{name:"Connect Signal",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Build your first server"})).toBeVisible({timeout:15000});
-  await page.getByRole("checkbox",{name:"Cosign builders"}).check();
+  await page.getByRole("checkbox",{name:"Bridge builders"}).check();
   await page.getByRole("button",{name:"Open inbox"}).click();
-  await expect(page.getByRole("heading",{name:"Cosign builders",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
   const me=await (await page.request.get("/api/me")).json();
   await page.request.post("/api/messages",{data:{group:"builders",body:"coslackpreview https://example.com/preview",requestId:crypto.randomUUID()}});
   const pixel="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";

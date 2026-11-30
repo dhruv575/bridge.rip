@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,FlatList,Linking,Pressable,TextInput,View} from 'react-native';
-import {Body} from '../vendor/cosign-ui/src/native';
+import {Body} from '../packages/ui/src/native';
 import {PrivateImage} from './PrivateImage';
 import type {CatalogPage,CatalogEntry} from '../src/CatalogGallery';
 export function CatalogGallery({server,token,request,onPick,busy}:{server:string;token:string;request:(path:string)=>Promise<any>;onPick:(item:CatalogEntry)=>void;busy:boolean}){

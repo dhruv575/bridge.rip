@@ -7,7 +7,7 @@
 - User selected abstract logo option 03: split disc. `src/brand.ts` owns the geometry shared by web, native, and generated assets.
 - Product display name is Bridge. Stable App Store bundle ID, Expo slug/project, keychain entries, and IndexedDB names intentionally retain their old identifiers to preserve installed-app updates and history access.
 - `src/dark.css` owns the web palette; the vendored native token export is fixed to dark colors. Do not overwrite the native palette with a generic UI sync without preserving this customization.
-- Removed Cosign marks/loaders from product screens and public assets. Internal library imports and provenance are not product branding.
+- Removed predecessor branding from product screens and public assets.
 - Native updates include dark surfaces, differentiated message bubbles, compact chat navigation, account actions in Settings, and searchable server editing with photo icons.
 
 ## Hosting

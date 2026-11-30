@@ -23,7 +23,7 @@ test("history is account-scoped, idempotent, paginated without timestamp gaps, a
       close() {},
       async call(_u, method) {
         if (method === "listGroups")
-          return [{ id: "group", name: "Cosign", isMember: true }];
+          return [{ id: "group", name: "Bridge", isMember: true }];
         if (method === "listContacts") {
           profileReady = true;
           return [0, 1, 2].map((i) => ({
@@ -49,7 +49,7 @@ test("history is account-scoped, idempotent, paginated without timestamp gaps, a
     .run("+10000000001", user);
   store.db
     .prepare("INSERT INTO selected_groups VALUES(?,?,?)")
-    .run(user, "group", "Cosign");
+    .run(user, "group", "Bridge");
   const token = store.issueSession(user),
     other = store.issueSession(store.addDevice());
   const request = (url: string, payload?: unknown, auth = token) =>

@@ -1,5 +1,5 @@
 {
-  "name": "cosign-bridge",
+  "name": "bridge",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,12 +18,12 @@
     "desktop": "electron desktop/main.cjs",
     "desktop:win": "electron-builder --win nsis",
     "desktop:mac": "electron-builder --mac dmg",
-    "ui:sync": "node scripts/sync-cosign-ui.mjs",
     "storybook": "storybook dev -p 6010",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "check:repository": "node scripts/check-repository.mjs"
   },
   "dependencies": {
-    "@cosign/ui": "file:vendor/cosign-ui",
+    "@bridge/ui": "file:packages/ui",
     "@fastify/cookie": "^11.0.2",
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/static": "^10.1.10",
@@ -83,5 +83,13 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dhruv575/bridge.rip.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dhruv575/bridge.rip/issues"
+  },
+  "homepage": "https://bridge.rip"
 }

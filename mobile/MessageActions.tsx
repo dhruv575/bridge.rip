@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Crypto from "expo-crypto";
-import { Body, Button, TextField } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body, Button, TextField } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 
 import { selectionFeedback, successFeedback, reactionOpenFeedback, errorFeedback } from "./haptics";
 import type { Message } from "../src/api";

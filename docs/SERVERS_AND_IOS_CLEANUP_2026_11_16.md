@@ -1,4 +1,4 @@
-# Server navigation and iOS cleanup — 2026-11-16
+# Server navigation and iOS cleanup ï¿½ 2026-11-16
 
 ## Model
 - The existing workspace migrates once into **My server**, retaining its channels and encrypted history. Existing named servers remain intact.
@@ -9,7 +9,7 @@
 - The desktop and mobile web rail selects servers. The React Native source has the same rail and unrestricted channel selection; no native binary release is claimed.
 
 ## References and cleanup
-Reviewed the IOS thread identified through Agent Comms (01a1d72d-9c9a-7083-9ae8-d4269441f763), its user attachments from November 14–15 (76 images and sampled video frames), and the iOS implementation audit and shared MessageComposer source in cosign-ios-feed. Private reference images remain only in ignored local test artifacts.
+Reviewed the supplied UI references and implementation audit. Private reference images remain in ignored local test artifacts.
 
 Applied the relevant patterns: persistent server identity, full-width selectable rows, searchable channel sheets with a fixed action area, mobile bottom-sheet geometry, retained content during dismissal, dim/blur backdrops, a compact contextual composer menu, softer reaction surfaces, aligned search controls, useful loading/empty/error states, and plain-language settings. CSS glass is a web approximation, not native Liquid Glass.
 

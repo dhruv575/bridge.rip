@@ -10,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
+import { Body } from "../packages/ui/src/native";
 import { PrivateImage } from "./PrivateImage";
 import type { Message } from "../src/api";
 export function MediaGallery({

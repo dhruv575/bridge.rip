@@ -1,6 +1,6 @@
 import {View} from "react-native";
-import {Body,Button} from "../vendor/cosign-ui/src/native";
-import {colors} from "../vendor/cosign-ui/src/native/tokens";
+import {Body,Button} from "../packages/ui/src/native";
+import {colors} from "../packages/ui/src/native/tokens";
 import type {PendingSend} from "../src/chatStore";
 export function PendingMessage({pending:p,onRetry}:{pending:PendingSend;onRetry:()=>void}){
  return <View testID={"pending-"+p.id} style={{paddingVertical:12,paddingLeft:56,paddingRight:12,gap:5}}>

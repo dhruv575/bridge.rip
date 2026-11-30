@@ -1,7 +1,7 @@
 "use client";
 
 import { type ButtonHTMLAttributes, type Ref, useEffect, useState } from "react";
-import { CosignLoader } from "./CosignLoader";
+import { DotLoader } from "./DotLoader";
 import motion from "./motion.module.css";
 import styles from "./Button.module.css";
 
@@ -353,7 +353,7 @@ export function buttonClassName(
   return `${focusRing} ${radius} inline-flex cursor-pointer items-center justify-center border font-medium transition-[color,background-color,border-color,text-decoration-color,opacity,transform] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 ${press} ${appearance[variant]} ${sizes[size]} ${extra}`;
 }
 
-/** The same check the cosign button draws, arriving out of the ring. */
+/** A check arriving out of the ring. */
 function SettledCheck() {
   return (
     <svg viewBox="0 0 24 24" className={motion.settledCheck}>
@@ -371,7 +371,7 @@ function SettledCheck() {
 }
 
 /**
- * The one button. Labels state the result ("Cosign", "Save profile").
+ * The one button. Labels state the result ("Save", "Save profile").
  * `pending` swaps the label and disables the control by default so every
  * form shows the same in-flight state.
  *
@@ -469,10 +469,10 @@ export function Button({
           }`}
         >
           {state === "pending" ? (
-            <CosignLoader size={14} />
+            <DotLoader size={14} />
           ) : (
             <>
-              <span className={motion.loaderSettling}><CosignLoader size={14} /></span>
+              <span className={motion.loaderSettling}><DotLoader size={14} /></span>
               <SettledCheck />
             </>
           )}

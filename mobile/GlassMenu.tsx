@@ -19,8 +19,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./Ui";
 import { GlassSurface } from "./GlassSurface";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 export function GlassMenu({
   visible,
   onClose,

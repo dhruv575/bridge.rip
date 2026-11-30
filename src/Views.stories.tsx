@@ -27,7 +27,7 @@ const photo =
 const groups = [
   {
     id: "1",
-    name: "Cosign builders",
+    name: "Bridge builders",
     avatar: photo,
     allowed: true,
     preview: "See you on Thursday.",

@@ -10,7 +10,6 @@
 - Bounded multiline keyboard-aware composer with native glass where supported, opaque accessibility fallback, attachment sheet, inline reply preview, and send feedback. Failed sends preserve content and request IDs.
 - Dark mention/action sheets, photo grids with paged/pinch-zoom viewing, native video/audio playback, richer link/library previews, media loading/retry, bounded account-scoped decrypted memory cache, and cleanup of decrypted playback temporary files.
 - QR account pairing included from the preceding work.
-- Reusable skill: `C:/Users/dhruv/.codex/skills/bridge-ios-chat/SKILL.md`.
 
 ## Validation
 

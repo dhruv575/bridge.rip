@@ -1,6 +1,8 @@
 # Bridge
 
-A standalone, passwordless inbox for your selected Signal groups. React web app, Electron desktop shell, Expo/React Native iOS client, and a Node 24/Fastify backend. No dependency on the Cosign application, Convex, or Beeper.
+A standalone, passwordless inbox for your selected Signal groups. React web app, Electron desktop shell, Expo/React Native iOS client, and a Node 24/Fastify backend. The clients and backend build from this repository alone.
+
+Contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md). Security reporting: [SECURITY.md](SECURITY.md). Fork and hosting setup: [SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
 Deployment and current iOS release status: [deployment guide](docs/DEPLOYMENT.md). Historical release notes are point-in-time records.
 
@@ -64,13 +66,11 @@ Before calling real messaging validated: link two consenting test accounts; sele
 
 To revoke the bridge, remove **Coslack** from Signal’s Linked devices first. Then an operator can remove the corresponding app sessions, message records, and Signal directory. There is no destructive account-unregister endpoint: unregistering a primary Signal account is never part of this app’s workflow.
 
-## Cosign design system
+## Shared UI
 
-Web and native use the actual Cosign primitives, semantic tokens, and bundled Geist fonts in `vendor/cosign-ui`. The snapshot is independent of the Cosign backend. `provenance.json` records upstream paths, hashes and commit; `npm run ui:sync -- C:/dev/a16z/cosign` refreshes the snapshot. Do not edit vendored components directly. Native components are extracted with TypeScript from their canonical owner, with required dependencies preserved.
+Web and native share local components, tokens and bundled Geist fonts in `packages/ui`. Edit these components here; no external repository or sync command is needed. `npm run storybook` renders the actual screens and `npm run build-storybook` validates the catalog.
 
-Follow Cosign?s `design.md`, `.agents/skills/cosign-ui/SKILL.md`, and the `cosign-ios-interactions` skill when changing screens. Signal-specific rows are local compositions because Cosign?s person rows depend on profile identity. Buttons, fields, status messages, loaders, native controls and color tokens retain their canonical owners. `npm run storybook` renders the actual screen components; `npm run build-storybook` validates the catalog.
-
-Photos use authenticated, no-store endpoints and never the public Cosign CDN. Message deletion, expiration, deselection, and membership removal cascade to stored photos. Group pictures are fetched from the linked Signal account and are available only for joined, unblocked groups. Older photos skipped by the previous release cannot be recovered by this application.
+Photos use authenticated, no-store endpoints. Deletion, expiration, deselection and membership removal cascade to stored photos. Group pictures come from the linked Signal account and are available only for joined, unblocked groups.
 
 ## Existing Signal history
 
@@ -80,14 +80,14 @@ The bridge uses signal-cli 0.14.10, which does not implement the official phone-
 2. Run `npx tsx scripts/export-desktop-history.ts <selection.json> <history.json>` on that Windows computer. Keep output outside Git (for example `.tools/history/`).
 3. In the linked web/desktop Bridge session, choose **Import history**, select the export, then import. The server rejects a mismatched Signal account or any unselected group. Retries are idempotent. Delete the temporary history export afterward.
 
-The importer preserves available text, sender names, original timestamps, outgoing attribution, and conservative expiry. It excludes view-once, erased/deleted, expired content and system events. Historical attachment-only messages retain a label pointing to Signal Desktop; historical attachment bytes are not imported. It cannot recover content absent from that desktop. New photo handling is unchanged. Profiles use authenticated Signal avatar reads and Cosign?s person Avatar, with an anonymous fallback when Signal has no accessible picture.
+The importer preserves available text, sender names, original timestamps, outgoing attribution, and conservative expiry. It excludes view-once, erased/deleted, expired content and system events. Historical attachment-only messages retain a label pointing to Signal Desktop; historical attachment bytes are not imported. It cannot recover content absent from that desktop. New photo handling is unchanged. Profiles use authenticated Signal avatar reads and the shared person avatar, with an anonymous fallback when Signal has no accessible picture.
 
 Web and iOS support older-message paging beyond 200 messages. Loaded history survives polling; expiry and deletion are rechecked. The import UI is on desktop web, while imported history is available to clients using that linked connection, including paired native app sessions.
 
 
 ## Slack-style workspace and rich messages
 
-The clients use a server rail, compact channel guide, server-scoped DMs, Signal-style message bubbles and icon-based contextual menus. Search expands inline; encrypted history is indexed on the client. Shared low-level controls remain vendored, but Bridge has independent branding and no runtime dependency on the Cosign service.
+The clients use a server rail, compact channel guide, server-scoped DMs, Signal-style message bubbles and icon-based contextual menus. Search expands inline; encrypted history is indexed on the client. Shared low-level controls are maintained in this repository.
 
 Attach, drop, or paste up to 10 files totaling 25 MB per send. Original bytes download through authenticated private routes; photos receive sanitized previews, and supported audio/video can play inline on web. Unknown or active formats are download-only. Pending uploads expire after one hour and are bound to the linked session and conversation. Links are clickable; received Signal preview cards and images render, and the link composer can send a native preview. Plain URL cards show the URL/hostname without fetching arbitrary websites. Type @ to choose a channel member; mention offsets use Signal's UTF-16 positions. Incoming bold, italic, monospace, strike, and spoiler ranges render on web. Native supports file picking/sharing, links, and mention selection; it requires a new signed build for the added Expo native modules.
 

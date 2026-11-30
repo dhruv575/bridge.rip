@@ -1,8 +1,8 @@
 import {useRef} from "react";
 import type {ConversationOrigin} from "./ConversationMotion";
 import {ScrollView,View,Pressable} from "react-native";
-import {Body} from "../vendor/cosign-ui/src/native";
-import {colors} from "../vendor/cosign-ui/src/native/tokens";
+import {Body} from "../packages/ui/src/native";
+import {colors} from "../packages/ui/src/native/tokens";
 import {conversationSuggestions} from "../src/conversationSuggestions";
 import type {Group} from "../src/api";
 import {ActionButton,Icon} from "./Ui";

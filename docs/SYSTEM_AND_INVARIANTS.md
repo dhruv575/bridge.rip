@@ -87,7 +87,6 @@ The local source runs `node --import tsx scripts/history-source.ts <protected-co
 - [signal-cli 0.14.10 command reference](https://github.com/AsamK/signal-cli/blob/v0.14.10/man/signal-cli.1.adoc): local contact listing versus recipient profile refresh; available linking commands.
 - [Signal linked devices](https://support.signal.org/hc/en-us/articles/360007320551-Linked-Devices): official client transfer behavior, which must not be confused with this adapter's capabilities.
 - Agent Comms `apps/mobile/src/Chat.tsx`: inverted list, latest positioning, inline search and gesture boundaries.
-- Cosign `packages/ui/src/native/routes/conversation.tsx` and native drawers: grouped bubbles, loading continuity, keyboard and modal geometry.
 
 
 ## Search navigation and unread state

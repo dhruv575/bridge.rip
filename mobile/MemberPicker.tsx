@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
-import { Body } from "../vendor/cosign-ui/src/native";
-import { colors } from "../vendor/cosign-ui/src/native/tokens";
+import { Body } from "../packages/ui/src/native";
+import { colors } from "../packages/ui/src/native/tokens";
 import type { Member } from "../src/api";
 import { AppSheet, EmptyState, Icon, LoadingRows } from "./Ui";
 import { saveServerWithDeadline } from "./serverSave";

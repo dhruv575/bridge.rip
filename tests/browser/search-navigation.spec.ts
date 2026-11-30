@@ -3,10 +3,10 @@ test("search returns to its origin and stays bounded to the selected chat or ser
  test.setTimeout(60000);
  await page.goto("/");await page.getByRole("button",{name:"Connect Signal",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Build your first server"})).toBeVisible({timeout:15000});
- await page.getByRole("checkbox",{name:"Cosign builders"}).check();
+ await page.getByRole("checkbox",{name:"Bridge builders"}).check();
  await page.getByRole("checkbox",{name:"San Francisco"}).check();
  await page.getByRole("button",{name:"Open inbox"}).click();
- await expect(page.getByRole("heading",{name:"Cosign builders",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
  await expect(page.locator(".channel-row.has-unread")).toHaveCount(0,{timeout:10000});
  await page.request.post("/api/messages",{data:{group:"builders",body:"scopedneedle builders",requestId:crypto.randomUUID()}});
  await page.request.post("/api/messages",{data:{group:"sf",body:"scopedneedle sf",requestId:crypto.randomUUID()}});
@@ -15,12 +15,12 @@ test("search returns to its origin and stays bounded to the selected chat or ser
  await expect(page.locator(".inline-result")).toHaveCount(1);
  await expect(page.locator(".inline-result")).toContainText("builders");
  await page.getByRole("button",{name:"Close search"}).click();
- await expect(page.getByRole("heading",{name:"Cosign builders",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
  await page.getByRole("navigation",{name:"Workspace navigation"}).getByRole("button",{name:"Search",exact:true}).click();
  await page.getByRole("searchbox",{name:"Search messages"}).fill("scopedneedle");
  await expect(page.locator(".inline-result")).toHaveCount(2);
  await page.getByRole("searchbox",{name:"Search messages"}).press("Escape");
- await expect(page.getByRole("heading",{name:"Cosign builders",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Bridge builders",exact:true})).toBeVisible();
  await page.screenshot({path:"test-results/signal-desktop-chat.png"});
  await page.setViewportSize({width:390,height:844});
 

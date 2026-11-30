@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CosignLoader } from "./CosignLoader";
+import { DotLoader } from "./DotLoader";
 import motion from "./motion.module.css";
 
 const tones = {
@@ -36,7 +36,7 @@ export function StatusMessage({
     return (
       <p role="status" className={`inline-flex text-muted-strong ${className}`}>
         <span aria-hidden="true" className="inline-flex size-4 shrink-0">
-          <CosignLoader size={16} />
+          <DotLoader size={16} />
         </span>
         <span className="sr-only">{children}</span>
       </p>
@@ -50,7 +50,7 @@ export function StatusMessage({
       {pending ? (
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="inline-flex size-4 shrink-0">
-            <CosignLoader size={16} />
+            <DotLoader size={16} />
           </span>
           {children}
         </span>
